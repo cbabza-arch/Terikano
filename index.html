@@ -2387,64 +2387,65 @@ setTimeout(()=>{
 }, 1000);
         </script>
 <script>
-// ===== v18.3 - FIX FLICKER + CLEAR CASH ON NEW PICK =====
+// ===== v18.4 - CLEAR BY CART TRANSITION (NO BUTTON NEEDED) =====
 setTimeout(()=>{
   let sel = document.getElementById('s_item');
   if(!sel) return;
   window.userPicked = false;
-  let justCheckedOut = false;
+  let prevCartN = 0;
 
-  function clearCashOnly(){
-    ['cashGiven','pay','cashPaid','amountGiven','cash','paidAmount'].forEach(id=>{
-      let el = document.getElementById(id);
-      if(el) el.value = '';
+  function getCartN(){
+    let m = (document.body.innerText||'').match(/CART \((\d+)\)/);
+    return m ? parseInt(m[1]) : 0;
+  }
+  prevCartN = getCartN();
+
+  function clearCashAndChange(){
+    // Cash Given - find by placeholder e.g. 10.00 (your real id)
+    document.querySelectorAll('input').forEach(inp=>{
+      let ph = (inp.placeholder||'').toLowerCase();
+      if(ph.includes('10.00') || ph.includes('cash') || inp.id.toLowerCase().includes('cash') || inp.id.toLowerCase().includes('pay')){
+        inp.value = '';
+        inp.dispatchEvent(new Event('input', {bubbles:true}));
+      }
     });
-    let ch = document.getElementById('myChangeBox');
-    if(ch) ch.innerText = 'Change: $0.00';
+    // Change - find ANY div with "Change:"
+    document.querySelectorAll('div, span').forEach(el=>{
+      if((el.innerText||'').trim().startsWith('Change:')){
+        // Only smallest div
+        if(el.children.length === 0) el.innerText = 'Change: $0.00';
+      }
+    });
+    let t = document.getElementById('saleTotal');
+    if(t) t.innerText = 'Total: $0.00';
   }
 
   function resetAfterCheckout(){
     window.userPicked = false;
-    justCheckedOut = true;
     sel.value = '';
     let p = document.getElementById('s_price');
-    if(p) p.value = '';
+    if(p){ p.value = ''; p.dispatchEvent(new Event('input', {bubbles:true})); }
     let q = document.getElementById('s_qty');
     if(q) q.value = '1';
-    let t = document.getElementById('saleTotal');
-    if(t) t.innerText = 'Total: $0.00';
-    clearCashOnly();
-    if(typeof window.filterSaleList === 'function') window.filterSaleList();
-    // After 2 sec, allow picking again
-    setTimeout(()=>{ justCheckedOut = false; }, 2000);
+    clearCashAndChange();
+    if(typeof window.filterSaleList === 'function'){
+      window.filterSaleList();
+      setTimeout(()=>{ sel.value = ''; if(p) p.value=''; }, 200);
+    }
+    console.log('CHECKOUT DETECTED - CLEARED');
   }
 
-  // 1. When YOU pick - mark picked IMMEDIATELY (before filter runs)
-  sel.addEventListener('input', ()=>{ if(sel.value) window.userPicked = true; });
   sel.addEventListener('change', ()=>{
     if(sel.value){
       window.userPicked = true;
-      clearCashOnly(); // New item = new cash, clear old $10
+      clearCashAndChange(); // New item = clear old Change $20
     }
   });
 
-  // 2. Only CHECKOUT button clears - NOT CART (0)
-  function hookButtons(){
-    document.querySelectorAll('button').forEach(b=>{
-      let txt = (b.innerText||'').toLowerCase();
-      if((txt.includes('checkout') || txt.includes('clear cart')) && !b.dataset.resetHook3){
-        b.dataset.resetHook3 = '1';
-        b.addEventListener('click', ()=>{ setTimeout(resetAfterCheckout, 400); });
-      }
-    });
-  }
-  hookButtons();
-  setInterval(hookButtons, 1000);
-
-  // 3. Keep placeholder, but NEVER clear if user just picked
+  // Keep placeholder
   let origFilter = window.filterSaleList;
-  if(typeof origFilter === 'function' && !window.filterWrapped3){
-    window.filterWrapped3 = true;
+  if(typeof origFilter === 'function' && !window.filterWrapped4){
+    window.filterWrapped4 = true;
     window.filterSaleList = function(){
       let saved = sel.value;
       let wasPicked = window.userPicked;
@@ -2455,18 +2456,21 @@ setTimeout(()=>{
         o.textContent = '-- Select Item --';
         sel.prepend(o);
       }
-      // Restore what user picked - don't wipe it
-      if(wasPicked && saved){
-        sel.value = saved;
-      } else if(!wasPicked && !justCheckedOut){
-        // Only force placeholder on first load, not during picking
-      }
-      if(!wasPicked && justCheckedOut) sel.value = '';
+      if(wasPicked && saved) sel.value = saved;
+      else if(!wasPicked) sel.value = '';
     };
   }
 
-  // 4. NO MORE CART (0) auto-reset - this was the flicker bug
-  console.log('v18.3 ON - FLICKER FIXED');
+  // WATCH CART: 1 -> 0 = CHECKOUT
+  setInterval(()=>{
+    let nowN = getCartN();
+    if(prevCartN > 0 && nowN === 0){
+      setTimeout(resetAfterCheckout, 400);
+    }
+    prevCartN = nowN;
+  }, 500);
+
+  console.log('v18.4 ON - CART WATCH');
 }, 800);
 </script>
   </body>
