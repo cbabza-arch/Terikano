@@ -176,7 +176,7 @@ function checkoutCart(){
   // NO confirm() - Go straight, no Cancel trap
   cart.forEach(c=>{let it=stock.find(x=>x.name===c.name);if(it){it.qty-=c.qty;if(it.qty===0)stock=stock.filter(x=>x!==it);}});
   if(tips>0){wallet.cash+=tips;addHist('TIPS','Tips Income - $'+tips.toFixed(2)+' from CART: '+cartDesc,tips);}
-  if(pay==='cash'){wallet.cash+=tot;addHist('SALE','Sold CART: '+cartDesc+' - CASH'+(noCoins&&ch>0?' - CHANGE OWE $'+ch.toFixed(2):''),tot);if(noCoins&&ch>0){addNoteAuto('OWE CHANGE $'+ch.toFixed(2)+' - Cart: '+cartDesc);alert('No Coins! $'+ch.toFixed(2)+' to Notepad!');}else if(ch>0)alert('Give Change $'+ch.toFixed(2));else alert('Exact! Done!');}
+  if(pay==='cash'){wallet.cash+=tot;addHist('SALE','Sold CART: '+cartDesc+' - CASH'+(noCoins&&ch>0?' - CHANGE OWE $'+ch.toFixed(2):''),tot);if(noCoins&&ch>0){addNoteAuto('OWE CHANGE $'+ch.toFixed(2)+' - TO: '+cname+' - Cart: '+cartDesc);alert('No Coins! $'+ch.toFixed(2)+' to Notepad!');}else if(ch>0)alert('Give Change $'+ch.toFixed(2));else alert('Exact! Done!');}
   else if(pay==='bank'){wallet.bank+=tot;addHist('SALE','Sold CART: '+cartDesc+' - BANK',tot);alert('Bank +$'+tot.toFixed(2));}
   else if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;wallet.g1+=g1;wallet.g2+=g2;addHist('SALE','Sold CART: '+cartDesc+' - COCO G1:'+g1+' G2:'+g2,g1/3+g2/4);document.getElementById('cocoG1').value=0;document.getElementById('cocoG2').value=0;alert('Coco Done!');}
   else if(pay==='credit'){credits.push({name:cname,item:cartDesc,amount:tot});addHist('CREDIT','Sold CART: '+cartDesc+' on CREDIT to '+cname,tot);alert(cname+' owes $'+tot.toFixed(2));}
