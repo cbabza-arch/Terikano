@@ -75,7 +75,7 @@
 <button class="btn-green" onclick="addToCart()">🛍️ ADD TO CART</button><h3>🧺 CART (<span id="cartCount">0</span>) - Many items = 1 Customer</h3><div id="cartList"></div><div class="total" id="cartTotal">Cart Total: $0.00</div>
 <label>Customer Pays With</label><select id="s_pay" onchange="showPayBox()"><option value="cash">Cash</option><option value="bank">Banking IB</option><option value="coco">Coco</option><option value="credit">Credit (Pay Later)</option></select>
 <div id="cocoPayBox" class="hidden" style="background:#3e2723;padding:10px;border-radius:8px"><div class="total" id="autoCocoHint">Auto Coco</div><div class="row"><div><button class="btn-brown" onclick="autoCocoG1()">AUTO: G1</button></div><div><button class="btn-brown" onclick="autoCocoG2()">AUTO: G2</button></div></div><label>G1 (3=$1)</label><input id="cocoG1" type="number" value="0"><label>G2 (4=$1)</label><input id="cocoG2" type="number" value="0"><div class="total" id="cocoValueInfo">Coco Value: $0.00</div></div>
-<div id="creditBox" class="hidden"><label>Customer Name</label><input id="creditName" placeholder="Who owes?"></div>
+<div id="creditBox"><label>Customer Name</label><input id="creditName" placeholder="Who owes?"></div>
 <div id="cashPayBox"><label>💵 Cash Given $</label><input id="cashGiven" type="number" step="0.05" placeholder="e.g. 10.00" oninput="calcChange()"><div class="total" id="changeInfo">Change: $0.00</div><label>💰 Tips Income $ (Optional)</label><input id="tipsAmt" type="number" step="0.05" value="0" placeholder="0.00"><label><input type="checkbox" id="noCoinsCheck" style="width:auto"> No coins - Write change owe to Notepad</label></div>
 <button class="btn-green" onclick="checkoutCart()">✅ CHECKOUT</button><button class="btn-red" onclick="clearCart()">🧹 Clear Cart</button>
 </div>
@@ -162,8 +162,17 @@ function getCartTotal(){let t=0;cart.forEach(c=>t+=c.price*c.qty);return t;}
 function renderCart(){document.getElementById('cartCount').innerText=cart.length;document.getElementById('cartList').innerHTML=cart.length===0?'<div class="small">Cart empty</div>':cart.map((c,i)=>`<div class="cartItem"><span>${c.qty} x ${c.name} @ $${c.price.toFixed(2)} = <b>$${(c.price*c.qty).toFixed(2)}</b></span><button onclick="removeCart(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">❌</button></div>`).join('');document.getElementById('cartTotal').innerText='Cart Total: $'+getCartTotal().toFixed(2);calcChange();if(document.getElementById('s_pay').value==='coco')autoCocoG1();}
 function removeCart(i){cart.splice(i,1);renderCart();}function clearCart(){cart=[];renderCart();}
 function addToCart(){let sel=document.getElementById('s_item'),it=stock.find(x=>x.name===sel.value);if(!it){alert('No stock');return;}let q=parseInt(document.getElementById('s_qty').value)||0,p=parseFloat(document.getElementById('s_price').value)||0;if(it.qty<=0){document.getElementById('outOfStockWarn').classList.remove('hidden');alert('OUT OF STOCK! '+it.name);return;}document.getElementById('outOfStockWarn').classList.add('hidden');if(q<=0){alert('Qty wrong');return;}let inC=cart.find(c=>c.name===it.name),al=inC?inC.qty:0;if(al+q>it.qty){alert('Not enough stock! '+it.name+' has only '+it.qty);return;}if(inC)inC.qty+=q;else cart.push({name:it.name,price:p,qty:q});renderCart();alert('Added! '+q+' x '+it.name);}
-function calcChange(){let tot=getCartTotal(),g=parseFloat(document.getElementById('cashGiven').value)||0,ch=g-tot,el=document.getElementById('changeInfo');if(document.getElementById('s_pay').value!=='cash'){el.innerText='Change: N/A';return;}if(g===0){el.innerText='Change: $0.00';return;}if(ch<0)el.innerText='Need $'+Math.abs(ch).toFixed(2)+' more!';else el.innerText='Change: $'+ch.toFixed(2);}
-function checkoutCart(){ 
+function calcChange(){
+  let tot=getCartTotal(), el=document.getElementById('changeInfo');
+  let g=parseFloat(document.getElementById('cashGiven').value)||0;
+  if(g>0) window._savedCash=g;
+  if(document.getElementById('s_pay').value!=='cash'){el.innerText='Change: N/A';return;}
+  if(g===0){el.innerText='Change: $0.00';return;}
+  let ch=g-tot;
+  if(ch<0)el.innerText='Need $'+Math.abs(ch).toFixed(2)+' more!';
+  else el.innerText='Change: $'+ch.toFixed(2);
+  }
+  function checkoutCart(){ 
   if(cart.length===0){alert('Cart empty!');return;}
   let tot=getCartTotal(),pay=document.getElementById('s_pay').value,
   cname=document.getElementById('creditName').value.trim()||'Unknown',
@@ -215,9 +224,16 @@ function fillSale(){let sel=document.getElementById('s_item'),it=stock.find(x=>x
 function getSaleTotal(){return (parseFloat(document.getElementById('s_price').value)||0)*(parseInt(document.getElementById('s_qty').value)||0);}
 function updateSaleTotal(){document.getElementById('saleTotal').innerText='Total: $'+getSaleTotal().toFixed(2);if(document.getElementById('s_pay').value==='coco')autoCocoG1();}
 document.getElementById('s_price').addEventListener('input',updateSaleTotal);document.getElementById('s_qty').addEventListener('input',updateSaleTotal);
-function showPayBox(){let v=document.getElementById('s_pay').value;document.getElementById('cocoPayBox').classList.toggle('hidden',v!=='coco');document.getElementById('creditBox').classList.remove('hidden'); // ALWAYS SHOW NAME BOX
+function showPayBox(){
+  let v=document.getElementById('s_pay').value;
+  document.getElementById('cocoPayBox').classList.toggle('hidden',v!=='coco');
+  document.getElementById('creditBox').classList.remove('hidden');
   document.getElementById('cashPayBox').classList.toggle('hidden',v!=='cash');
-  if(v==='coco')autoCocoG1();else updateCocoInfo();calcChange();}
+  if(window._savedCash && !document.getElementById('cashGiven').value){
+    document.getElementById('cashGiven').value=window._savedCash;
+  }
+  if(v==='coco')autoCocoG1();else updateCocoInfo();calcChange();
+}
 function autoCocoG1(){let tot=cart.length>0?getCartTotal():getSaleTotal(),need=Math.ceil(tot*3);document.getElementById('cocoG1').value=need;document.getElementById('cocoG2').value=0;document.getElementById('autoCocoHint').innerText='AUTO: $'+tot.toFixed(2)+' → G1 '+need;updateCocoInfo();}
 function autoCocoG2(){let tot=cart.length>0?getCartTotal():getSaleTotal(),need=Math.ceil(tot*4);document.getElementById('cocoG1').value=0;document.getElementById('cocoG2').value=need;document.getElementById('autoCocoHint').innerText='AUTO: $'+tot.toFixed(2)+' → G2 '+need;updateCocoInfo();}
 function updateCocoInfo(){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0,val=g1/3+g2/4,tot=cart.length>0?getCartTotal():getSaleTotal();document.getElementById('cocoValueInfo').innerText='Coco Value: $'+val.toFixed(2)+' | Need $'+tot.toFixed(2);}
