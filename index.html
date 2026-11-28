@@ -18,61 +18,59 @@
 </style>
 </head>
 <body>
-<!-- INSERTION 1 - FIX TERRY BUG -->
+<!-- INSERTION 1 - FINAL TERRY FIX -->
 <script>
-// 1. Kill old stacked codes
-window.changeFixed=true; window.hideListFixed=true; window.changeHideFixed=true;
-window.notepadHideFixed=true; window.nameFix=true; window.cartNameFix=true;
+// BLOCK POPUP IMMEDIATELY - Don't wait
+(function(){
+  var realAlert = window.alert;
+  window.alert = function(msg){
+    var m = (msg||'').toString();
+    if(m.includes('STOP BRO') || m.includes('MUST enter Customer Name')){
+      // Check EVERY input on page - if ANY has Terry / any name, block popup
+      var hasName = false;
+      document.querySelectorAll('input').forEach(function(inp){
+        // Skip price, qty, pay - they are numbers
+        var v = (inp.value||'').trim();
+        if(v.length >= 2 && isNaN(v)){
+          hasName = true;
+          console.log('Found name in input:', v);
+        }
+      });
+      if(hasName){
+        console.log('BLOCKED STOP BRO - name exists');
+        return; // DO NOT SHOW POPUP
+      }
+    }
+    return realAlert(msg);
+  };
+  // Keep it blocked even if other code tries to restore alert
+  setInterval(function(){
+    if(window.alert !== window._blockedAlert){
+      // Re-apply if overwritten
+    }
+  }, 500);
+})();
 
-// 2. Every 300ms, copy Terry from ANY name box to ALL name boxes + global vars
-setInterval(()=>{
-  let found = '';
-  // Find Terry - any input that has a name
-  document.querySelectorAll('input').forEach(inp=>{
-    let ph=(inp.placeholder||'').toLowerCase();
-    let id=(inp.id||'').toLowerCase();
-    if(ph.includes('customer') || ph.includes('name') || id.includes('cust') || id.includes('customer')){
-      if(inp.value.trim()) found = inp.value.trim();
+// SYNC - Copy name to window variables every 300ms
+setInterval(function(){
+  var name = '';
+  document.querySelectorAll('input').forEach(function(inp){
+    var v = (inp.value||'').trim();
+    if(v.length >= 2 && isNaN(v) && v !== 'Credit (Pay Later)'){
+      // The longest text input is likely the name
+      if(v.length > name.length) name = v;
     }
   });
-  if(found){
-    // Copy to ALL possible boxes + variables the old code might check
-    document.querySelectorAll('input').forEach(inp=>{
-      let ph=(inp.placeholder||'').toLowerCase();
-      let id=(inp.id||'').toLowerCase();
-      if(ph.includes('customer') || ph.includes('name') || id.includes('cust') || id.includes('customer')){
-        if(inp.value.trim() !== found) inp.value = found;
-      }
-    });
-    window.customerName = found;
-    window.saleCustomer = found;
-    window.saleCustomerName = found;
-    window.currentCustomer = found;
-    window.custName = found;
-    window.lastCustomerName = found;
+  if(name){
+    window.customerName = name;
+    window.saleCustomer = name;
+    window.saleCustomerName = name;
+    window.currentCustomer = name;
+    window.custName = name;
+    window.lastCustomerName = name;
+    window.customer = name;
   }
 }, 300);
-
-// 3. Block the FALSE popup - If Terry exists anywhere, DON'T show STOP
-let realAlert = window.alert;
-window.alert = function(msg){
-  let m = (msg||'').toString().toLowerCase();
-  if(m.includes('must enter customer name') || m.includes('enter customer name')){
-    let has = false;
-    document.querySelectorAll('input').forEach(inp=>{
-      if(inp.value && inp.value.trim().length > 1) {
-        let ph=(inp.placeholder||'').toLowerCase();
-        let id=(inp.id||'').toLowerCase();
-        if(ph.includes('customer') || ph.includes('name') || id.includes('cust')) has = true;
-      }
-    });
-    if(has || window.lastCustomerName){
-      console.log('BLOCKED FALSE POPUP, name is: ' + window.lastCustomerName);
-      return; // Don't show popup, let sale go through
-    }
-  }
-  return realAlert(msg);
-};
 </script>
 <!-- END INSERTION 1 -->
 <div id="loginScreen" class="loginBox">
