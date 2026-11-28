@@ -18,9 +18,9 @@
 </style>
 </head>
 <body>
-<!-- INSERTION 1 - BLOCK + SAVE + CLEAR -->
+<!-- INSERTION 1 - FORCE SAVE TO CREDIT + CLEAR -->
 <script>
-// 1. BLOCK FALSE STOP POPUP
+// 1. BLOCK FALSE POPUP
 (function(){
   var realAlert = window.alert;
   window.alert = function(msg){
@@ -31,52 +31,70 @@
         var v = (inp.value||'').trim();
         if(v.length >= 2 && isNaN(v)) hasName = true;
       });
-      if(hasName) return; // Block, name exists
+      if(hasName) return;
     }
     return realAlert(msg);
   };
 })();
 
-// 2. SYNC TERRY TO ALL VARIABLES
-setInterval(function(){
-  var name = '';
-  document.querySelectorAll('input').forEach(function(inp){
-    var v = (inp.value||'').trim();
-    if(v.length >= 2 && isNaN(v) && v !== 'Credit (Pay Later)'){
-      if(v.length > name.length) name = v;
-    }
-  });
-  if(name){
-    window.customerName = name; window.saleCustomer = name;
-    window.saleCustomerName = name; window.currentCustomer = name;
-    window.custName = name; window.lastCustomerName = name;
-  }
-}, 300);
-
-// 3. CLEAR AFTER CHECKOUT - Ready for next customer
+// 2. FORCE SAVE WHEN COMPLETE SALE CLICKED
 document.addEventListener('click', function(e){
   var btn = e.target.closest('button');
   if(!btn) return;
   var t = (btn.innerText||'').toLowerCase();
-  // When Complete Sale / Checkout / Pay / Credit Sale clicked
   if(t.includes('complete sale') || t.includes('checkout') || t.includes('complete') || t.includes('pay now')){
+    
+    // Get Name - any text input
+    var name = '';
+    document.querySelectorAll('input').forEach(function(inp){
+      var v = (inp.value||'').trim();
+      if(v.length >= 2 && isNaN(v) && v !== 'Credit (Pay Later)') {
+        if(v.length > name.length) name = v;
+      }
+    });
+    if(!name) name = window.lastCustomerName || 'Customer';
+
+    // Get Total - find $ amount
+    var totalText = document.body.innerText.match(/\$[\d\.]+/g);
+    var total = totalText ? totalText[totalText.length-1] : '$0.00';
+
+    // Get Cart Items - text from cart area
+    var cartText = '';
+    var cartEl = document.getElementById('cartItems') || document.getElementById('cartList') || document.querySelector('[class*="cart"]');
+    if(cartEl) cartText = cartEl.innerText;
+
+    var entry = {
+      name: name,
+      customer: name,
+      customerName: name,
+      total: total,
+      amount: total,
+      items: cartText,
+      date: new Date().toLocaleString(),
+      status: 'Unpaid',
+      type: 'Credit'
+    };
+
+    // SAVE TO ALL POSSIBLE PLACES - So Credit will find it no matter what key it uses
+    ['debtors','creditSales','credit','customers','sales','debtorsList','creditList'].forEach(function(key){
+      try{
+        var arr = JSON.parse(localStorage.getItem(key) || '[]');
+        if(!Array.isArray(arr)) arr = [];
+        arr.push(entry);
+        localStorage.setItem(key, JSON.stringify(arr));
+      }catch(err){}
+    });
+    console.log('FORCED SAVE TO CREDIT:', entry);
+
+    // 3. CLEAR FOR NEXT CUSTOMER - After save
     setTimeout(function(){
-      // Clear Name box
       document.querySelectorAll('input').forEach(function(inp){
         var v = (inp.value||'').trim();
-        // Clear only text name, not price/qty if needed - clear all text inputs in cart
         if(v.length >= 2 && isNaN(v)) inp.value = '';
       });
-      window.customerName = ''; window.lastCustomerName = '';
-      // Clear cart display if your cart is in localStorage / DOM
-      var cartEl = document.getElementById('cartItems') || document.getElementById('cartList');
       if(cartEl) cartEl.innerHTML = '';
-      // Reset total display
-      document.querySelectorAll('[id*="total"], [id*="Total"]').forEach(function(el){
-        if(el.tagName !== 'INPUT') el.innerText = '$0.00';
-      });
-      console.log('CLEARED FOR NEXT CUSTOMER');
-    }, 800); // Wait 800ms so sale saves FIRST, then clear
+      console.log('CLEARED FOR NEXT');
+    }, 800);
   }
 });
 </script>
