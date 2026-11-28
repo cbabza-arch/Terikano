@@ -1926,33 +1926,27 @@ document.getElementById('r_cocoG2').addEventListener('input', function(){
 });
 console.log('COCO G2 FIX v13 ON');
   </script>
-  <script>
-// === STRICT NAME CHECK - v15 - CREDIT OR CHANGE MUST HAVE NAME ===
+<script>
+// === STRICT NAME CHECK - v16 FIXED - USES REAL creditName ===
 function getSaleName(){
-  let el = document.getElementById('s_customer') || document.getElementById('custName') || document.getElementById('customerName');
+  let el = document.getElementById('creditName'); // REAL ID from your HTML
   return el ? {el: el, val: el.value.trim()} : {el: null, val: ''};
 }
-function getSaleChange(){
-  let change = 0;
-  let el = document.getElementById('changeAmt') || document.getElementById('saleChange') || document.getElementById('change');
-  if(el) change = parseFloat(el.innerText.replace(/[^0-9.-]/g,'')) || parseFloat(el.value) || 0;
-  return change;
-}
 function getPayType(){
-  let el = document.getElementById('s_pay') || document.getElementById('payType');
+  let el = document.getElementById('s_pay');
   return el ? el.value.toLowerCase() : '';
 }
 document.addEventListener('click', function(e){
   let btn = e.target.closest('button');
   if(!btn) return;
-  if(!/checkout|complete sale|save sale|done/i.test(btn.innerText)) return;
+  if(!/checkout/i.test(btn.innerText)) return; // Only CHECKOUT button
   let name = getSaleName();
   let pay = getPayType();
-  let change = getSaleChange();
-  let needsName = (pay === 'credit' || change > 0.01);
+  // ONLY Credit needs name. Cash with change does NOT need name.
+  let needsName = (pay === 'credit');
   if(needsName && !name.val){
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    alert('⚠️ STOP BRO!\n\nThis sale has ' + (pay==='credit' ? 'CREDIT' : 'CHANGE $'+change.toFixed(2)) + '\n\nYou MUST enter Customer Name first.\n\nWho will come back for change / pay credit?');
+    alert('⚠️ STOP BRO!\n\nCredit sale - You MUST enter Customer Name first.');
     if(name.el){
       name.el.style.border = '3px solid red';
       name.el.style.background = '#ffe0e0';
@@ -1962,13 +1956,9 @@ document.addEventListener('click', function(e){
     }
     return false;
   }
-  if(!name.val && name.el){
-    name.el.value = 'Walk-in';
-    let noteEl = document.getElementById('s_note') || document.getElementById('saleNote');
-    if(noteEl && !noteEl.value) noteEl.value = 'Walk-in - Cash Exact - No Change';
-  }
+  // If name typed, LET IT PASS - Do not block
 }, true);
-console.log('STRICT NAME v15 ON');
+console.log('STRICT NAME v16 FIXED - creditName ON');
 </script>
 
 <script>
