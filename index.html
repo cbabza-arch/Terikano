@@ -2387,67 +2387,92 @@ setTimeout(()=>{
 }, 1000);
         </script>
   <script>
-// ===== v18 - KILL BENTIN DEFAULT FOR GOOD =====
+//<script>
+// ===== v18.2 - AUTO-CLEAR BY BUTTON CLICK + CART (0) =====
 setTimeout(()=>{
   let sel = document.getElementById('s_item');
   if(!sel) return;
-  let userPicked = false;
+  window.userPicked = false;
+  sel.addEventListener('change', ()=>{ if(sel.value) window.userPicked = true; });
 
-  // 1. Remember when YOU actually pick
-  sel.addEventListener('change', ()=>{
-    if(sel.value) userPicked = true;
-  });
-
-  // 2. Wrap the function that rebuilds the dropdown
-  let origFilter = window.filterSaleList;
-  if(typeof origFilter === 'function' && !window.filterWrapped){
-    window.filterWrapped = true;
-    window.filterSaleList = function(){
-      origFilter();
-      // Put placeholder back at TOP after rebuild
-      if(!sel.querySelector('option[value=""]')){
-        let o = document.createElement('option');
-        o.value = '';
-        o.textContent = '-- Select Item --';
-        sel.prepend(o);
-      }
-      // If you haven't picked yet, force placeholder
-      if(!userPicked){
-        sel.value = '';
-        let p = document.getElementById('s_price');
-        if(p) p.value = '';
-        let t = document.getElementById('saleTotal');
-        if(t) t.innerText = 'Total: $0.00';
-      }
-    };
+  function resetAll(){
+    window.userPicked = false;
+    sel.value = '';
+    let p = document.getElementById('s_price');
+    if(p) p.value = '';
+    let q = document.getElementById('s_qty');
+    if(q) q.value = '1';
+    let t = document.getElementById('saleTotal');
+    if(t) t.innerText = 'Total: $0.00';
+    // Clear Cash Given - try ALL possible ids
+    ['cashGiven','pay','cashPaid','amountGiven','cash','paidAmount'].forEach(id=>{
+      let el = document.getElementById(id);
+      if(el) el.value = '';
+    });
+    // Clear Change box
+    let ch = document.getElementById('myChangeBox');
+    if(ch) ch.innerText = 'Change: $0.00';
+    let ch2 = document.getElementById('changeBox');
+    if(ch2) ch2.innerText = 'Change: $0.00';
+    if(typeof window.filterSaleList === 'function') window.filterSaleList();
+    console.log('RESET DONE');
   }
 
-  // 3. Run it now + keep checking every 800ms
-  if(typeof window.filterSaleList === 'function') window.filterSaleList();
+  // 1. Catch CHECKOUT + Clear Cart BUTTONS by their text
+  document.querySelectorAll('button').forEach(b=>{
+    let txt = (b.innerText||'').toLowerCase();
+    if(txt.includes('checkout') || txt.includes('clear cart')){
+      if(!b.dataset.resetHook){
+        b.dataset.resetHook = '1';
+        b.addEventListener('click', ()=>{ setTimeout(resetAll, 400); });
+      }
+    }
+  });
+  // Keep hooking new buttons too
   setInterval(()=>{
-    if(!userPicked && sel.value){
-      sel.value = '';
-      let p = document.getElementById('s_price');
-      if(p) p.value = '';
+    document.querySelectorAll('button').forEach(b=>{
+      let txt = (b.innerText||'').toLowerCase();
+      if((txt.includes('checkout') || txt.includes('clear cart')) && !b.dataset.resetHook){
+        b.dataset.resetHook = '1';
+        b.addEventListener('click', ()=>{ setTimeout(resetAll, 400); });
+      }
+    });
+  }, 1000);
+
+  // 2. BACKUP: If CART is (0) and Bentin is still there, force reset
+  setInterval(()=>{
+    let cartText = document.body.innerText||'';
+    let isCartEmpty = cartText.includes('CART (0)');
+    if(isCartEmpty && sel.value){
+      // Only if you are not in middle of picking - wait 1 sec after checkout
+      resetAll();
     }
     if(!sel.querySelector('option[value=""]')){
       let o = document.createElement('option');
       o.value = '';
       o.textContent = '-- Select Item --';
       sel.prepend(o);
-      if(!userPicked) sel.value = '';
     }
-  }, 800);
+  }, 1200);
 
-  // 4. When you search, reset picked flag so placeholder stays
-  let search = document.getElementById('searchItem');
-  if(search) search.addEventListener('input', ()=>{
-    userPicked = false;
-    setTimeout(()=>{ if(typeof window.filterSaleList==='function') window.filterSaleList(); }, 100);
-  });
+  // 3. Keep placeholder on rebuild
+  let origFilter = window.filterSaleList;
+  if(typeof origFilter === 'function' && !window.filterWrapped2){
+    window.filterWrapped2 = true;
+    window.filterSaleList = function(){
+      origFilter();
+      if(!sel.querySelector('option[value=""]')){
+        let o = document.createElement('option');
+        o.value = '';
+        o.textContent = '-- Select Item --';
+        sel.prepend(o);
+      }
+      if(!window.userPicked) sel.value = '';
+    };
+  }
 
-  console.log('v18 BENTIN KILLER ON');
+  console.log('v18.2 ON - BUTTON HOOK');
 }, 800);
-</script>
+  </script>
   </body>
   </html>
