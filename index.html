@@ -2386,5 +2386,34 @@ setTimeout(()=>{
   console.log('v17 CLEAN ON - Only this code runs');
 }, 1000);
         </script>
+  <script>
+// ===== FIX BENTIN DEFAULT - SHOW SELECT ITEM =====
+setTimeout(()=>{
+  let sel = document.getElementById('s_item');
+  if(!sel) return;
+
+  function fix(){
+    // 1. If no placeholder, add it at TOP
+    if(!sel.querySelector('option[value=""]')){
+      let o = document.createElement('option');
+      o.value = '';
+      o.textContent = '-- Select Item --';
+      sel.prepend(o);
+    }
+    // 2. If you haven't chosen yet, show placeholder
+    if(!sel.value && sel.selectedIndex !== 0){
+      sel.selectedIndex = 0;
+    }
+  }
+  fix();
+  setInterval(fix, 1000);
+
+  // 3. When you type in Search, don't jump back to Bentin
+  let search = document.getElementById('searchItem');
+  if(search) search.addEventListener('input', ()=>{ setTimeout(fix, 100); });
+
+  console.log('BENTIN FIX ON');
+}, 800);
+  </script>
   </body>
   </html>
