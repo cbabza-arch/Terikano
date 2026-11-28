@@ -18,6 +18,16 @@
 </style>
 </head>
 <body>
+  <!-- INSERTION 1 - RESET -->
+<script>
+window.changeFixed=true;
+window.hideListFixed=true;
+window.changeHideFixed=true;
+window.notepadHideFixed=true;
+window.nameFix=true;
+window.cartNameFix=true;
+</script>
+<!-- END INSERTION 1 -->
 <div id="loginScreen" class="loginBox">
 <h1>🏪 <span class="storeNameTxt">TERIKANO STORE</span></h1>
 <div id="cloudStatusLogin" class="small" style="color:#00e676">☁️ Cloud: Connecting to terikano-3d137...</div>
@@ -2437,5 +2447,85 @@ setTimeout(()=>{
   console.log('v16.19 NAME FIX ON - Found ' + nameInputs.length + ' name boxes');
 }, 1000);
   </script>
+  <script>
+// ===== v17 CLEAN - ALL IN ONE - NOTHING ELSE NEEDED =====
+setTimeout(()=>{
+  // 1. FIND BOXES
+  let pay = document.getElementById('s_pay');
+  let price = document.getElementById('s_price');
+  let qty = document.getElementById('s_qty');
+
+  // 2. QTY decimal + background
+  if(qty){ qty.type='number'; qty.step='any'; qty.style.background='#ffffcc'; }
+
+  // 3. CHANGE + NAME
+  function getCartName(){
+    let name = '';
+    document.querySelectorAll('input').forEach(inp=>{
+      let ph = (inp.placeholder||'').toLowerCase();
+      let id = (inp.id||'').toLowerCase();
+      if((ph.includes('customer') || id.includes('cust')) && inp.value.trim()){
+        name = inp.value.trim();
+      }
+    });
+    return name || 'Walk-in';
+  }
+
+  function updateChange(){
+    if(!pay || !price || !qty) return;
+    let total = (parseFloat(price.value)||0) * (parseFloat(qty.value)||1);
+    let paid = parseFloat(pay.value)||0;
+    let ch = paid - total;
+    let tot = document.getElementById('saleTotal');
+    if(tot) tot.innerText = 'Total: $' + total.toFixed(2);
+    let box = document.getElementById('myChangeBox');
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'myChangeBox';
+      box.style.cssText = 'background:#e8ffe8;padding:6px;border-radius:6px;margin-top:5px;font-weight:bold;';
+      pay.parentNode.appendChild(box);
+    }
+    box.innerText = getCartName() + ' - Change: $' + (ch>0?ch.toFixed(2):'0.00');
+  }
+  if(pay) pay.addEventListener('input', updateChange);
+
+  // 4. NOTEPAD Hide/Show - on NOTEPAD header only
+  let notepad = null;
+  document.querySelectorAll('div').forEach(d=>{
+    if((d.innerText||'').includes('NOTEPAD - Seen by BOTH')){
+      if(!notepad || d.innerText.length < notepad.innerText.length) notepad = d;
+    }
+  });
+  if(notepad && !document.getElementById('notepadHideBtn')){
+    let btn = document.createElement('button');
+    btn.id = 'notepadHideBtn';
+    btn.innerText = 'Hide ⬆️';
+    btn.style.cssText = 'float:right;background:#222;color:#fff;border:none;padding:4px 12px;border-radius:6px;';
+    notepad.children[0].appendChild(btn);
+    let hidden = false;
+    btn.addEventListener('click', ()=>{
+      hidden = !hidden;
+      for(let i=1;i<notepad.children.length;i++) notepad.children[i].style.display = hidden?'none':'';
+      btn.innerText = hidden?'Show ⬇️':'Hide ⬆️';
+    });
+  }
+
+  // 5. FIX FALSE "Enter Customer Name" popup
+  let realAlert = window.alert;
+  window.alert = function(msg){
+    let m = (msg||'').toString().toLowerCase();
+    if(m.includes('must enter customer name') || m.includes('enter customer name')){
+      let hasName = false;
+      document.querySelectorAll('input').forEach(inp=>{
+        if(inp.value && inp.value.trim().length > 1 && ((inp.placeholder||'').toLowerCase().includes('customer') || (inp.id||'').toLowerCase().includes('cust'))) hasName = true;
+      });
+      if(hasName) return; // block false popup
+    }
+    return realAlert(msg);
+  };
+
+  console.log('v17 CLEAN ON - Only this code runs');
+}, 1000);
+        </script>
   </body>
   </html>
