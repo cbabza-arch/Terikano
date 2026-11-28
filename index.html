@@ -1874,54 +1874,6 @@ console.log('STRICT NAME v16 FIXED - creditName ON');
 </script>
 
 <script>
-// ===== COMBINED v15.1 - STRICT NAME + OWE TRACK - v16 REMOVED FROM HERE =====
-document.addEventListener('click', function(e){
-  let btn = e.target.closest('button');
-  if(!btn) return;
-  if(!/checkout|complete sale|save sale|done/i.test(btn.innerText)) return;
-  let nameEl = document.getElementById('s_customer') || document.getElementById('custName') || document.getElementById('customerName');
-  let name = nameEl ? nameEl.value.trim() : '';
-  let payEl = document.getElementById('s_pay') || document.getElementById('payType');
-  let pay = payEl ? payEl.value.toLowerCase() : '';
-  function getNum(ids){
-    for(let id of ids){
-      let el = document.getElementById(id);
-      if(el){ let v = parseFloat((el.innerText||el.value||'').replace(/[^0-9.-]/g,''))||0; if(v>0) return v; }
-    } return 0;
-  }
-  let change = getNum(['changeAmt','saleChange','change']);
-  let owe = getNum(['oweAmt','saleOwe','owe','balance','due','remaining','toPay','payLater']);
-  let reason = '';
-  if(pay==='credit') reason='CREDIT';
-  else if(change>0.01) reason='CHANGE $'+change.toFixed(2);
-  else if(owe>0.01) reason='OWE $'+owe.toFixed(2)+' - Pay Later';
-  else if(pay.includes('later')||pay.includes('owe')) reason='PAY LATER / OWE';
-  if(reason && !name){
-    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    alert('⚠️ STOP BRO!\n\nSale has '+reason+'\n\nMUST enter Customer Name!\nWho will come back to pay / collect?');
-    if(nameEl){
-      nameEl.style.border='3px solid red'; nameEl.style.background='#ffe0e0'; nameEl.focus();
-      nameEl.placeholder='TYPE NAME HERE - REQUIRED!';
-      nameEl.addEventListener('input', function(){ this.style.border=''; this.style.background=''; }, {once:true});
-    }
-    return false;
-  }
-  if(!name && nameEl) nameEl.value='Walk-in';
-  if(reason){
-    let noteEl = document.getElementById('s_note') || document.getElementById('saleNote');
-    if(noteEl){
-      let finalName = nameEl ? nameEl.value : 'Walk-in';
-      let time = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-      if(!noteEl.value.includes('OWE') && !noteEl.value.includes('CHANGE')){
-        noteEl.value = (noteEl.value + ' ['+time+' - '+reason+' - '+finalName+']').trim();
-      }
-    }
-  }
-}, true);
-console.log('COMBINED v15.1 ON - v16 REMOVED');
-</script>
-
-<script>
 // ===== v17 - PAID BUTTON ADDS TO CASH, NOT TO SALES =====
 document.addEventListener('click', function(e){
   let btn = e.target.closest('button');
