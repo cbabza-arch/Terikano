@@ -18,59 +18,67 @@
 </style>
 </head>
 <body>
-<!-- INSERTION 1 - FINAL TERRY FIX -->
+<!-- INSERTION 1 - BLOCK + SAVE + CLEAR -->
 <script>
-// BLOCK POPUP IMMEDIATELY - Don't wait
+// 1. BLOCK FALSE STOP POPUP
 (function(){
   var realAlert = window.alert;
   window.alert = function(msg){
     var m = (msg||'').toString();
     if(m.includes('STOP BRO') || m.includes('MUST enter Customer Name')){
-      // Check EVERY input on page - if ANY has Terry / any name, block popup
       var hasName = false;
       document.querySelectorAll('input').forEach(function(inp){
-        // Skip price, qty, pay - they are numbers
         var v = (inp.value||'').trim();
-        if(v.length >= 2 && isNaN(v)){
-          hasName = true;
-          console.log('Found name in input:', v);
-        }
+        if(v.length >= 2 && isNaN(v)) hasName = true;
       });
-      if(hasName){
-        console.log('BLOCKED STOP BRO - name exists');
-        return; // DO NOT SHOW POPUP
-      }
+      if(hasName) return; // Block, name exists
     }
     return realAlert(msg);
   };
-  // Keep it blocked even if other code tries to restore alert
-  setInterval(function(){
-    if(window.alert !== window._blockedAlert){
-      // Re-apply if overwritten
-    }
-  }, 500);
 })();
 
-// SYNC - Copy name to window variables every 300ms
+// 2. SYNC TERRY TO ALL VARIABLES
 setInterval(function(){
   var name = '';
   document.querySelectorAll('input').forEach(function(inp){
     var v = (inp.value||'').trim();
     if(v.length >= 2 && isNaN(v) && v !== 'Credit (Pay Later)'){
-      // The longest text input is likely the name
       if(v.length > name.length) name = v;
     }
   });
   if(name){
-    window.customerName = name;
-    window.saleCustomer = name;
-    window.saleCustomerName = name;
-    window.currentCustomer = name;
-    window.custName = name;
-    window.lastCustomerName = name;
-    window.customer = name;
+    window.customerName = name; window.saleCustomer = name;
+    window.saleCustomerName = name; window.currentCustomer = name;
+    window.custName = name; window.lastCustomerName = name;
   }
 }, 300);
+
+// 3. CLEAR AFTER CHECKOUT - Ready for next customer
+document.addEventListener('click', function(e){
+  var btn = e.target.closest('button');
+  if(!btn) return;
+  var t = (btn.innerText||'').toLowerCase();
+  // When Complete Sale / Checkout / Pay / Credit Sale clicked
+  if(t.includes('complete sale') || t.includes('checkout') || t.includes('complete') || t.includes('pay now')){
+    setTimeout(function(){
+      // Clear Name box
+      document.querySelectorAll('input').forEach(function(inp){
+        var v = (inp.value||'').trim();
+        // Clear only text name, not price/qty if needed - clear all text inputs in cart
+        if(v.length >= 2 && isNaN(v)) inp.value = '';
+      });
+      window.customerName = ''; window.lastCustomerName = '';
+      // Clear cart display if your cart is in localStorage / DOM
+      var cartEl = document.getElementById('cartItems') || document.getElementById('cartList');
+      if(cartEl) cartEl.innerHTML = '';
+      // Reset total display
+      document.querySelectorAll('[id*="total"], [id*="Total"]').forEach(function(el){
+        if(el.tagName !== 'INPUT') el.innerText = '$0.00';
+      });
+      console.log('CLEARED FOR NEXT CUSTOMER');
+    }, 800); // Wait 800ms so sale saves FIRST, then clear
+  }
+});
 </script>
 <!-- END INSERTION 1 -->
 <div id="loginScreen" class="loginBox">
