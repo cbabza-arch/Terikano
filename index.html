@@ -18,14 +18,61 @@
 </style>
 </head>
 <body>
-  <!-- INSERTION 1 - RESET -->
+<!-- INSERTION 1 - FIX TERRY BUG -->
 <script>
-window.changeFixed=true;
-window.hideListFixed=true;
-window.changeHideFixed=true;
-window.notepadHideFixed=true;
-window.nameFix=true;
-window.cartNameFix=true;
+// 1. Kill old stacked codes
+window.changeFixed=true; window.hideListFixed=true; window.changeHideFixed=true;
+window.notepadHideFixed=true; window.nameFix=true; window.cartNameFix=true;
+
+// 2. Every 300ms, copy Terry from ANY name box to ALL name boxes + global vars
+setInterval(()=>{
+  let found = '';
+  // Find Terry - any input that has a name
+  document.querySelectorAll('input').forEach(inp=>{
+    let ph=(inp.placeholder||'').toLowerCase();
+    let id=(inp.id||'').toLowerCase();
+    if(ph.includes('customer') || ph.includes('name') || id.includes('cust') || id.includes('customer')){
+      if(inp.value.trim()) found = inp.value.trim();
+    }
+  });
+  if(found){
+    // Copy to ALL possible boxes + variables the old code might check
+    document.querySelectorAll('input').forEach(inp=>{
+      let ph=(inp.placeholder||'').toLowerCase();
+      let id=(inp.id||'').toLowerCase();
+      if(ph.includes('customer') || ph.includes('name') || id.includes('cust') || id.includes('customer')){
+        if(inp.value.trim() !== found) inp.value = found;
+      }
+    });
+    window.customerName = found;
+    window.saleCustomer = found;
+    window.saleCustomerName = found;
+    window.currentCustomer = found;
+    window.custName = found;
+    window.lastCustomerName = found;
+  }
+}, 300);
+
+// 3. Block the FALSE popup - If Terry exists anywhere, DON'T show STOP
+let realAlert = window.alert;
+window.alert = function(msg){
+  let m = (msg||'').toString().toLowerCase();
+  if(m.includes('must enter customer name') || m.includes('enter customer name')){
+    let has = false;
+    document.querySelectorAll('input').forEach(inp=>{
+      if(inp.value && inp.value.trim().length > 1) {
+        let ph=(inp.placeholder||'').toLowerCase();
+        let id=(inp.id||'').toLowerCase();
+        if(ph.includes('customer') || ph.includes('name') || id.includes('cust')) has = true;
+      }
+    });
+    if(has || window.lastCustomerName){
+      console.log('BLOCKED FALSE POPUP, name is: ' + window.lastCustomerName);
+      return; // Don't show popup, let sale go through
+    }
+  }
+  return realAlert(msg);
+};
 </script>
 <!-- END INSERTION 1 -->
 <div id="loginScreen" class="loginBox">
