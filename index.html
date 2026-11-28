@@ -2224,61 +2224,7 @@ setTimeout(()=>{
   console.log('v16.14 DECIMAL QTY ON');
 }, 500);
   </script>
-  
-<script>
-// ===== v16.18 - HIDE/SHOW BUTTON ON NOTEPAD HEADER =====
-setTimeout(()=>{
-  if(window.notepadHideFixed) return;
-  window.notepadHideFixed = true;
 
-  // 1. Find NOTEPAD by its text in your screenshot
-  let notepadBox = null;
-  document.querySelectorAll('div').forEach(d=>{
-    if((d.innerText||'').includes('NOTEPAD - Seen by BOTH')){
-      // Pick the smallest div that still contains NOTEPAD
-      if(!notepadBox || d.innerText.length < notepadBox.innerText.length){
-        notepadBox = d;
-      }
-    }
-  });
-  if(!notepadBox){
-    console.log('NOTEPAD NOT FOUND');
-    return;
-  }
-
-  // 2. Find the content inside Notepad - the Write note... + No notes part
-  // We will hide everything EXCEPT the header
-  let header = notepadBox.children[0];
-  let contentParts = [];
-  for(let i=1; i<notepadBox.children.length; i++){
-    contentParts.push(notepadBox.children[i]);
-  }
-  // If no children, hide inner divs
-  if(contentParts.length === 0){
-    notepadBox.querySelectorAll('input, button').forEach(el=>{
-      if(el.parentNode !== notepadBox) contentParts.push(el.parentNode);
-    });
-  }
-
-  // 3. Create Hide/Show button RIGHT ON NOTEPAD header
-  let btn = document.createElement('button');
-  btn.innerText = 'Hide ⬆️';
-  btn.style.cssText = 'float:right;background:#222;color:#fff;border:none;padding:4px 12px;border-radius:6px;font-size:13px;';
-  // Put button inside header / top of Notepad
-  if(header) header.appendChild(btn);
-  else notepadBox.prepend(btn);
-
-  let hidden = false;
-  btn.addEventListener('click', ()=>{
-    hidden = !hidden;
-    contentParts.forEach(el=>{ el.style.display = hidden ? 'none' : ''; });
-    // Also hide any "No notes" text node
-    btn.innerText = hidden ? 'Show ⬇️' : 'Hide ⬆️';
-  });
-
-  console.log('v16.18 NOTEPAD HIDE/SHOW ON');
-}, 1000);
-</script>
   <script>
 // ===== v16.19 - FIX CUSTOMER NAME FOR CHANGE + DEBIT =====
 setTimeout(()=>{
