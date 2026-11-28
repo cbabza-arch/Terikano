@@ -2387,90 +2387,112 @@ setTimeout(()=>{
 }, 1000);
         </script>
 <script>
-// ===== v18.4 - CLEAR BY CART TRANSITION (NO BUTTON NEEDED) =====
+<script>
+// ===== v18.5 - CLEAR ALL COPIES + CASH BY LABEL =====
 setTimeout(()=>{
-  let sel = document.getElementById('s_item');
-  if(!sel) return;
-  window.userPicked = false;
-  let prevCartN = 0;
+  function getAllItemSelects(){
+    let out = [];
+    document.querySelectorAll('select').forEach(s=>{
+      let txt = (s.innerText||'');
+      if(txt.includes('Bentin') || txt.includes('Select Item') || s.id.includes('s_item') || s.id.includes('item')){
+        out.push(s);
+      }
+    });
+    return out;
+  }
 
   function getCartN(){
     let m = (document.body.innerText||'').match(/CART \((\d+)\)/);
     return m ? parseInt(m[1]) : 0;
   }
-  prevCartN = getCartN();
+  let prevCartN = getCartN();
 
-  function clearCashAndChange(){
-    // Cash Given - find by placeholder e.g. 10.00 (your real id)
+  function clearCashGiven(){
+    // By LABEL - find "Cash Given" text, then next input
     document.querySelectorAll('input').forEach(inp=>{
-      let ph = (inp.placeholder||'').toLowerCase();
-      if(ph.includes('10.00') || ph.includes('cash') || inp.id.toLowerCase().includes('cash') || inp.id.toLowerCase().includes('pay')){
+      // Cash input is the one right after "Cash Given" label / has value 20 and is near Change
+      let parentTxt = (inp.parentElement?.innerText||'').toLowerCase();
+      if(parentTxt.includes('cash given') || inp.id.toLowerCase().includes('cash') || inp.id.toLowerCase().includes('pay') || inp.id.toLowerCase().includes('given')){
         inp.value = '';
         inp.dispatchEvent(new Event('input', {bubbles:true}));
+        inp.dispatchEvent(new Event('change', {bubbles:true}));
       }
     });
-    // Change - find ANY div with "Change:"
-    document.querySelectorAll('div, span').forEach(el=>{
-      if((el.innerText||'').trim().startsWith('Change:')){
-        // Only smallest div
-        if(el.children.length === 0) el.innerText = 'Change: $0.00';
+    // Brute force: if Cash still 20, find input with value 20 that is NOT qty/tips
+    // Tips input is 0, Qty is 1, so 20 is Cash
+    document.querySelectorAll('input').forEach(inp=>{
+      if(inp.value === '20' || inp.value === '20.00'){
+        // Check if its label area says Cash
+        let container = inp.closest('div');
+        if(container && container.innerText.includes('Cash')){
+          inp.value = '';
+          inp.dispatchEvent(new Event('input', {bubbles:true}));
+        }
       }
     });
-    let t = document.getElementById('saleTotal');
-    if(t) t.innerText = 'Total: $0.00';
   }
 
-  function resetAfterCheckout(){
-    window.userPicked = false;
-    sel.value = '';
-    let p = document.getElementById('s_price');
-    if(p){ p.value = ''; p.dispatchEvent(new Event('input', {bubbles:true})); }
-    let q = document.getElementById('s_qty');
-    if(q) q.value = '1';
-    clearCashAndChange();
-    if(typeof window.filterSaleList === 'function'){
-      window.filterSaleList();
-      setTimeout(()=>{ sel.value = ''; if(p) p.value=''; }, 200);
-    }
-    console.log('CHECKOUT DETECTED - CLEARED');
-  }
-
-  sel.addEventListener('change', ()=>{
-    if(sel.value){
-      window.userPicked = true;
-      clearCashAndChange(); // New item = clear old Change $20
-    }
-  });
-
-  // Keep placeholder
-  let origFilter = window.filterSaleList;
-  if(typeof origFilter === 'function' && !window.filterWrapped4){
-    window.filterWrapped4 = true;
-    window.filterSaleList = function(){
-      let saved = sel.value;
-      let wasPicked = window.userPicked;
-      origFilter();
+  function resetAll(){
+    // 1. Clear EVERY item dropdown, not just s_item
+    getAllItemSelects().forEach(sel=>{
       if(!sel.querySelector('option[value=""]')){
         let o = document.createElement('option');
         o.value = '';
         o.textContent = '-- Select Item --';
         sel.prepend(o);
       }
-      if(wasPicked && saved) sel.value = saved;
-      else if(!wasPicked) sel.value = '';
-    };
+      sel.value = '';
+      sel.selectedIndex = 0;
+      sel.dispatchEvent(new Event('change', {bubbles:true}));
+    });
+    // 2. Clear Price / Qty / Total
+    let p = document.getElementById('s_price');
+    if(p) p.value = '';
+    document.querySelectorAll('input').forEach(inp=>{
+      if((inp.placeholder||'').includes('0.00 - select')) inp.value = '';
+    });
+    let t = document.getElementById('saleTotal');
+    if(t) t.innerText = 'Total: $0.00';
+    // 3. Clear Cash + Change
+    clearCashGiven();
+    document.querySelectorAll('div, span').forEach(el=>{
+      if((el.innerText||'').trim().startsWith('Change:') && el.children.length===0){
+        el.innerText = 'Change: $0.00';
+      }
+    });
+    window.userPicked = false;
+    console.log('v18.5 RESET DONE - all selects cleared');
   }
 
-  // WATCH CART: 1 -> 0 = CHECKOUT
+  // When YOU pick, mark picked + clear old Cash
+  document.addEventListener('change', (e)=>{
+    if(e.target.tagName === 'SELECT' && e.target.value){
+      window.userPicked = true;
+      clearCashGiven();
+    }
+  });
+
+  // Watch CART: 1 -> 0 = CHECKOUT
   setInterval(()=>{
     let nowN = getCartN();
     if(prevCartN > 0 && nowN === 0){
-      setTimeout(resetAfterCheckout, 400);
+      setTimeout(resetAll, 500);
+      // Run twice - because filter rebuilds after 200ms
+      setTimeout(resetAll, 1200);
     }
     prevCartN = nowN;
+    // Keep placeholder on all selects
+    getAllItemSelects().forEach(sel=>{
+      if(!sel.querySelector('option[value=""]')){
+        let o = document.createElement('option');
+        o.value = '';
+        o.textContent = '-- Select Item --';
+        sel.prepend(o);
+      }
+    });
   }, 500);
 
-  console.log('v18.4 ON - CART WATCH');
+  console.log('v18.5 ON');
 }, 800);
 </script>
   </body>
