@@ -2388,64 +2388,30 @@ setTimeout(()=>{
         </script>
 <script>
 <script>
-// ===== v18.5 - CLEAR ALL COPIES + CASH BY LABEL =====
+// ===== v19 - FINAL: EMPTY ON LOAD + CLEAR ON ADD + CLEAR ON CHECKOUT =====
 setTimeout(()=>{
-  function getAllItemSelects(){
+  let sel = document.getElementById('s_item');
+  if(!sel) return;
+
+  function getAllSelects(){
     let out = [];
     document.querySelectorAll('select').forEach(s=>{
-      let txt = (s.innerText||'');
-      if(txt.includes('Bentin') || txt.includes('Select Item') || s.id.includes('s_item') || s.id.includes('item')){
-        out.push(s);
-      }
+      if((s.innerText||'').includes('Bentin') || (s.innerText||'').includes('Oil-50') || s.id.includes('item')) out.push(s);
     });
-    return out;
+    return out.length ? out : [sel];
   }
 
-  function getCartN(){
-    let m = (document.body.innerText||'').match(/CART \((\d+)\)/);
-    return m ? parseInt(m[1]) : 0;
-  }
-  let prevCartN = getCartN();
-
-  function clearCashGiven(){
-    // By LABEL - find "Cash Given" text, then next input
-    document.querySelectorAll('input').forEach(inp=>{
-      // Cash input is the one right after "Cash Given" label / has value 20 and is near Change
-      let parentTxt = (inp.parentElement?.innerText||'').toLowerCase();
-      if(parentTxt.includes('cash given') || inp.id.toLowerCase().includes('cash') || inp.id.toLowerCase().includes('pay') || inp.id.toLowerCase().includes('given')){
-        inp.value = '';
-        inp.dispatchEvent(new Event('input', {bubbles:true}));
-        inp.dispatchEvent(new Event('change', {bubbles:true}));
-      }
-    });
-    // Brute force: if Cash still 20, find input with value 20 that is NOT qty/tips
-    // Tips input is 0, Qty is 1, so 20 is Cash
-    document.querySelectorAll('input').forEach(inp=>{
-      if(inp.value === '20' || inp.value === '20.00'){
-        // Check if its label area says Cash
-        let container = inp.closest('div');
-        if(container && container.innerText.includes('Cash')){
-          inp.value = '';
-          inp.dispatchEvent(new Event('input', {bubbles:true}));
-        }
-      }
-    });
-  }
-
-  function resetAll(){
-    // 1. Clear EVERY item dropdown, not just s_item
-    getAllItemSelects().forEach(sel=>{
-      if(!sel.querySelector('option[value=""]')){
+  function clearPicker(){
+    getAllSelects().forEach(s=>{
+      if(!s.querySelector('option[value=""]')){
         let o = document.createElement('option');
         o.value = '';
         o.textContent = '-- Select Item --';
-        sel.prepend(o);
+        s.prepend(o);
       }
-      sel.value = '';
-      sel.selectedIndex = 0;
-      sel.dispatchEvent(new Event('change', {bubbles:true}));
+      s.value = '';
+      s.selectedIndex = 0;
     });
-    // 2. Clear Price / Qty / Total
     let p = document.getElementById('s_price');
     if(p) p.value = '';
     document.querySelectorAll('input').forEach(inp=>{
@@ -2453,47 +2419,78 @@ setTimeout(()=>{
     });
     let t = document.getElementById('saleTotal');
     if(t) t.innerText = 'Total: $0.00';
-    // 3. Clear Cash + Change
-    clearCashGiven();
-    document.querySelectorAll('div, span').forEach(el=>{
-      if((el.innerText||'').trim().startsWith('Change:') && el.children.length===0){
-        el.innerText = 'Change: $0.00';
-      }
-    });
-    window.userPicked = false;
-    console.log('v18.5 RESET DONE - all selects cleared');
+    // Cash + Change only on CHECKOUT, not on ADD (keep cash for checkout)
+    console.log('PICKER CLEARED');
   }
 
-  // When YOU pick, mark picked + clear old Cash
-  document.addEventListener('change', (e)=>{
-    if(e.target.tagName === 'SELECT' && e.target.value){
-      window.userPicked = true;
-      clearCashGiven();
-    }
-  });
+  function clearCashChange(){
+    document.querySelectorAll('input').forEach(inp=>{
+      let pt = (inp.parentElement?.innerText||'').toLowerCase();
+      if(pt.includes('cash given') || inp.id.toLowerCase().includes('cash') || inp.id.toLowerCase().includes('pay')) inp.value = '';
+    });
+    document.querySelectorAll('div, span').forEach(el=>{
+      if((el.innerText||'').trim().startsWith('Change:') && el.children.length===0) el.innerText = 'Change: $0.00';
+    });
+  }
 
-  // Watch CART: 1 -> 0 = CHECKOUT
-  setInterval(()=>{
-    let nowN = getCartN();
-    if(prevCartN > 0 && nowN === 0){
-      setTimeout(resetAll, 500);
-      // Run twice - because filter rebuilds after 200ms
-      setTimeout(resetAll, 1200);
-    }
-    prevCartN = nowN;
-    // Keep placeholder on all selects
-    getAllItemSelects().forEach(sel=>{
-      if(!sel.querySelector('option[value=""]')){
-        let o = document.createElement('option');
-        o.value = '';
-        o.textContent = '-- Select Item --';
-        sel.prepend(o);
+  // 1. STOP fillSale from forcing $2.00 when empty
+  if(typeof window.fillSale === 'function' && !window.fillWrapped19){
+    window.fillWrapped19 = true;
+    let origFill = window.fillSale;
+    window.fillSale = function(){
+      let s = document.getElementById('s_item');
+      if(!s || !s.value){
+        let p = document.getElementById('s_price');
+        if(p) p.value = '';
+        return; // DO NOT fill Bentin price
+      }
+      return origFill.apply(this, arguments);
+    };
+  }
+
+  // 2. STOP filterSaleList from auto-selecting first item
+  if(typeof window.filterSaleList === 'function' && !window.filterWrapped19){
+    window.filterWrapped19 = true;
+    let origFilter = window.filterSaleList;
+    window.filterSaleList = function(){
+      let wasEmpty = !sel.value;
+      origFilter();
+      getAllSelects().forEach(s=>{
+        if(!s.querySelector('option[value=""]')){
+          let o = document.createElement('option');
+          o.value = '';
+          o.textContent = '-- Select Item --';
+          s.prepend(o);
+        }
+      });
+      if(wasEmpty) clearPicker();
+    };
+  }
+
+  // 3. Hook ADD TO CART + CHECKOUT buttons
+  function hookBtns(){
+    document.querySelectorAll('button').forEach(b=>{
+      let txt = (b.innerText||'').toLowerCase();
+      if(txt.includes('add to cart') && !b.dataset.hook19a){
+        b.dataset.hook19a = '1';
+        b.addEventListener('click', ()=>{ setTimeout(clearPicker, 500); });
+      }
+      if(txt.includes('checkout') && !b.dataset.hook19b){
+        b.dataset.hook19b = '1';
+        b.addEventListener('click', ()=>{ setTimeout(()=>{ clearPicker(); clearCashChange(); }, 500); });
       }
     });
-  }, 500);
+  }
+  hookBtns();
+  setInterval(hookBtns, 1000);
 
-  console.log('v18.5 ON');
-}, 800);
+  // 4. FORCE EMPTY ON FIRST OPEN - run 3 times, late
+  setTimeout(clearPicker, 500);
+  setTimeout(clearPicker, 1500);
+  setTimeout(clearPicker, 3000);
+
+  console.log('v19 ON');
+}, 1000);
 </script>
   </body>
   </html>
