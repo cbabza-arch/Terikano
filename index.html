@@ -2356,5 +2356,86 @@ setTimeout(()=>{
   console.log('v16.18 NOTEPAD HIDE/SHOW ON');
 }, 1000);
 </script>
+  <script>
+// ===== v16.19 - FIX CUSTOMER NAME FOR CHANGE + DEBIT =====
+setTimeout(()=>{
+  if(window.nameFix) return;
+  window.nameFix = true;
+
+  // 1. Find ALL possible Customer Name boxes
+  function findNameInputs(){
+    let list = [];
+    document.querySelectorAll('input, select, textarea').forEach(el=>{
+      let id = (el.id||'').toLowerCase();
+      let ph = (el.placeholder||'').toLowerCase();
+      let nm = (el.name||'').toLowerCase();
+      if(id.includes('cust') || ph.includes('cust') || ph.includes('customer') || nm.includes('cust') || id.includes('name') || ph.includes('name')){
+        list.push(el);
+      }
+    });
+    return list;
+  }
+
+  // 2. Sync them - Type in ONE, copy to ALL - so Debit check never fails
+  let nameInputs = findNameInputs();
+  nameInputs.forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      let val = inp.value;
+      nameInputs.forEach(other=>{
+        if(other !== inp) other.value = val;
+      });
+      // Save also for Change
+      window.lastCustomerName = val;
+    });
+  });
+
+  // 3. When you click ANY Add / Debit / Sale / Pay button, force name into Change + Notepad
+  document.addEventListener('click', (e)=>{
+    let btnText = (e.target.innerText||'').toLowerCase();
+    if(btnText.includes('add to cart') || btnText.includes('debit') || btnText.includes('sale') || btnText.includes('pay') || btnText.includes('add note') || btnText.includes('save')){
+      
+      // Get name from ANY box, or saved
+      let name = '';
+      findNameInputs().forEach(inp=>{ if(inp.value.trim()) name = inp.value.trim(); });
+      if(!name) name = window.lastCustomerName || '';
+      
+      // If still no name, use "Walk-in" so it NEVER blocks
+      // For DEBIT we need name, so if empty, ask ONCE and fill all boxes
+      if(!name && btnText.includes('debit')){
+        name = prompt('Customer name for DEBIT?');
+        if(!name) return; // user cancelled
+        findNameInputs().forEach(inp=>{ inp.value = name; });
+        window.lastCustomerName = name;
+      }
+      if(!name) name = 'Walk-in';
+
+      // 4. Put name into Notepad / Change text
+      // Find Notepad input - Write note...
+      let noteInputs = document.querySelectorAll('input');
+      noteInputs.forEach(ni=>{
+        let ph = (ni.placeholder||'').toLowerCase();
+        if(ph.includes('note') || ph.includes('write')){
+          // If note is empty or just "Change paid", add name
+          if(!ni.value.includes(name)){
+            // Don't overwrite if user typed own note, just prefix
+            if(ni.value.trim() === '' || ni.value.toLowerCase().includes('change')){
+              ni.value = name + ' - Change paid - ' + ni.value;
+            }
+          }
+        }
+      });
+
+      // 5. Also fix the "Enter customer name" check:
+      // If code checks a hidden field, fill it too
+      let hidden = document.getElementById('customerName') || document.getElementById('s_customer') || document.getElementById('custName');
+      if(hidden) hidden.value = name;
+
+      console.log('v16.19 NAME FIX - Name used:', name);
+    }
+  });
+
+  console.log('v16.19 NAME FIX ON - Found ' + nameInputs.length + ' name boxes');
+}, 1000);
+  </script>
   </body>
   </html>
