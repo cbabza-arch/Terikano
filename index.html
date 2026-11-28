@@ -2387,33 +2387,67 @@ setTimeout(()=>{
 }, 1000);
         </script>
   <script>
-// ===== FIX BENTIN DEFAULT - SHOW SELECT ITEM =====
+// ===== v18 - KILL BENTIN DEFAULT FOR GOOD =====
 setTimeout(()=>{
   let sel = document.getElementById('s_item');
   if(!sel) return;
+  let userPicked = false;
 
-  function fix(){
-    // 1. If no placeholder, add it at TOP
+  // 1. Remember when YOU actually pick
+  sel.addEventListener('change', ()=>{
+    if(sel.value) userPicked = true;
+  });
+
+  // 2. Wrap the function that rebuilds the dropdown
+  let origFilter = window.filterSaleList;
+  if(typeof origFilter === 'function' && !window.filterWrapped){
+    window.filterWrapped = true;
+    window.filterSaleList = function(){
+      origFilter();
+      // Put placeholder back at TOP after rebuild
+      if(!sel.querySelector('option[value=""]')){
+        let o = document.createElement('option');
+        o.value = '';
+        o.textContent = '-- Select Item --';
+        sel.prepend(o);
+      }
+      // If you haven't picked yet, force placeholder
+      if(!userPicked){
+        sel.value = '';
+        let p = document.getElementById('s_price');
+        if(p) p.value = '';
+        let t = document.getElementById('saleTotal');
+        if(t) t.innerText = 'Total: $0.00';
+      }
+    };
+  }
+
+  // 3. Run it now + keep checking every 800ms
+  if(typeof window.filterSaleList === 'function') window.filterSaleList();
+  setInterval(()=>{
+    if(!userPicked && sel.value){
+      sel.value = '';
+      let p = document.getElementById('s_price');
+      if(p) p.value = '';
+    }
     if(!sel.querySelector('option[value=""]')){
       let o = document.createElement('option');
       o.value = '';
       o.textContent = '-- Select Item --';
       sel.prepend(o);
+      if(!userPicked) sel.value = '';
     }
-    // 2. If you haven't chosen yet, show placeholder
-    if(!sel.value && sel.selectedIndex !== 0){
-      sel.selectedIndex = 0;
-    }
-  }
-  fix();
-  setInterval(fix, 1000);
+  }, 800);
 
-  // 3. When you type in Search, don't jump back to Bentin
+  // 4. When you search, reset picked flag so placeholder stays
   let search = document.getElementById('searchItem');
-  if(search) search.addEventListener('input', ()=>{ setTimeout(fix, 100); });
+  if(search) search.addEventListener('input', ()=>{
+    userPicked = false;
+    setTimeout(()=>{ if(typeof window.filterSaleList==='function') window.filterSaleList(); }, 100);
+  });
 
-  console.log('BENTIN FIX ON');
+  console.log('v18 BENTIN KILLER ON');
 }, 800);
-  </script>
+</script>
   </body>
   </html>
