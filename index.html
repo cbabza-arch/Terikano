@@ -2265,7 +2265,19 @@ setTimeout(()=>{
 
   console.log('v17 CLEAN ON - Only this code runs');
 }, 1000);
-        </script>
+ </script>
+  <script>
+// v22 - Clear flag
+document.addEventListener('click', function(e){
+  let b=e.target.closest('button'); if(!b) return;
+  let t=(b.innerText||'').toLowerCase();
+  if(t.includes('add to cart') || t.includes('checkout')){
+    window.__clearSaleNext=true;
+    document.getElementById('searchItem').value='';
+    setTimeout(()=>{ filterSaleList(); if(t.includes('checkout')){ document.querySelectorAll('input').forEach(i=>{ if((i.parentElement?.innerText||'').toLowerCase().includes('cash given')) i.value=''; }); } }, 400);
+  }
+}, true);
+  </script>
 
 
   </body>
