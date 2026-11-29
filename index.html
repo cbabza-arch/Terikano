@@ -2388,109 +2388,58 @@ setTimeout(()=>{
         </script>
 
 <script>
-// ===== v19 - FINAL: EMPTY ON LOAD + CLEAR ON ADD + CLEAR ON CHECKOUT =====
+// ===== v21 - ONLY CLEAR ON ADD / CHECKOUT, LET USER PICK =====
 setTimeout(()=>{
   let sel = document.getElementById('s_item');
   if(!sel) return;
 
-  function getAllSelects(){
-    let out = [];
-    document.querySelectorAll('select').forEach(s=>{
-      if((s.innerText||'').includes('Bentin') || (s.innerText||'').includes('Oil-50') || s.id.includes('item')) out.push(s);
-    });
-    return out.length ? out : [sel];
-  }
-
   function clearPicker(){
-    getAllSelects().forEach(s=>{
-      if(!s.querySelector('option[value=""]')){
-        let o = document.createElement('option');
-        o.value = '';
-        o.textContent = '-- Select Item --';
-        s.prepend(o);
-      }
-      s.value = '';
-      s.selectedIndex = 0;
-    });
+    sel.value = '';
+    sel.selectedIndex = 0;
     let p = document.getElementById('s_price');
     if(p) p.value = '';
-    document.querySelectorAll('input').forEach(inp=>{
-      if((inp.placeholder||'').includes('0.00 - select')) inp.value = '';
-    });
     let t = document.getElementById('saleTotal');
     if(t) t.innerText = 'Total: $0.00';
-    // Cash + Change only on CHECKOUT, not on ADD (keep cash for checkout)
-    console.log('PICKER CLEARED');
   }
-
   function clearCashChange(){
     document.querySelectorAll('input').forEach(inp=>{
       let pt = (inp.parentElement?.innerText||'').toLowerCase();
-      if(pt.includes('cash given') || inp.id.toLowerCase().includes('cash') || inp.id.toLowerCase().includes('pay')) inp.value = '';
+      if(pt.includes('cash given')) inp.value = '';
     });
     document.querySelectorAll('div, span').forEach(el=>{
       if((el.innerText||'').trim().startsWith('Change:') && el.children.length===0) el.innerText = 'Change: $0.00';
     });
   }
 
-  // 1. STOP fillSale from forcing $2.00 when empty
-  if(typeof window.fillSale === 'function' && !window.fillWrapped19){
-    window.fillWrapped19 = true;
-    let origFill = window.fillSale;
-    window.fillSale = function(){
-      let s = document.getElementById('s_item');
-      if(!s || !s.value){
-        let p = document.getElementById('s_price');
-        if(p) p.value = '';
-        return; // DO NOT fill Bentin price
-      }
-      return origFill.apply(this, arguments);
-    };
+  // Make sure placeholder exists ONCE, but don't force it
+  if(!sel.querySelector('option[value=""]')){
+    let o = document.createElement('option');
+    o.value = ''; o.textContent = '-- Select Item --';
+    sel.prepend(o);
   }
 
-  // 2. STOP filterSaleList from auto-selecting first item
-  if(typeof window.filterSaleList === 'function' && !window.filterWrapped19){
-    window.filterWrapped19 = true;
-    let origFilter = window.filterSaleList;
-    window.filterSaleList = function(){
-      let wasEmpty = !sel.value;
-      origFilter();
-      getAllSelects().forEach(s=>{
-        if(!s.querySelector('option[value=""]')){
-          let o = document.createElement('option');
-          o.value = '';
-          o.textContent = '-- Select Item --';
-          s.prepend(o);
-        }
-      });
-      if(wasEmpty) clearPicker();
-    };
-  }
+  // 1. ONLY clear ONCE on load (after 1 sec) - then STOP, let user pick
+  setTimeout(()=>{
+    // Only if user hasn't picked yet
+    if(!sel.value || sel.value === 'Bentin'){
+      // If it's still the auto Bentin on load, clear it once
+      clearPicker();
+    }
+  }, 1000);
 
-  // 3. Hook ADD TO CART + CHECKOUT buttons
-  function hookBtns(){
-    document.querySelectorAll('button').forEach(b=>{
-      let txt = (b.innerText||'').toLowerCase();
-      if(txt.includes('add to cart') && !b.dataset.hook19a){
-        b.dataset.hook19a = '1';
-        b.addEventListener('click', ()=>{ setTimeout(clearPicker, 500); });
-      }
-      if(txt.includes('checkout') && !b.dataset.hook19b){
-        b.dataset.hook19b = '1';
-        b.addEventListener('click', ()=>{ setTimeout(()=>{ clearPicker(); clearCashChange(); }, 500); });
-      }
-    });
-  }
-  hookBtns();
-  setInterval(hookBtns, 1000);
+  // 2. Hook buttons ONLY - no interval, no filter wrap, no watcher
+  document.querySelectorAll('button').forEach(b=>{
+    let txt = (b.innerText||'').toLowerCase();
+    if(txt.includes('add to cart')){
+      b.addEventListener('click', ()=>{ setTimeout(clearPicker, 500); });
+    }
+    if(txt.includes('checkout')){
+      b.addEventListener('click', ()=>{ setTimeout(()=>{ clearPicker(); clearCashChange(); }, 500); });
+    }
+  });
 
-  // 4. FORCE EMPTY ON FIRST OPEN - run 3 times, late
-  setTimeout(clearPicker, 500);
-  setTimeout(clearPicker, 1500);
-  setTimeout(clearPicker, 3000);
-
-  console.log('v19 ON');
-}, 1000);
+  console.log('v21 ON - LET USER PICK');
+}, 800);
 </script>
   </body>
   </html>
