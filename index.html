@@ -18,6 +18,16 @@
 </style>
 </head>
 <body>
+  <div id="activationScreen" class="loginBox">
+  <h1>🏪 TERIKANO STORE</h1>
+  <div style="color:#ff3b30;font-weight:bold;margin:10px 0">🔒 ACTIVATION LOCKED</div>
+  <div class="small">This copy is not activated. Enter Activation Code from Owner to use this app.</div><br>
+  <label>Activation Code</label>
+  <input id="activationCodeInput" type="text" placeholder="Enter Activation Code">
+  <button class="btn-green" onclick="checkActivation()">✅ ACTIVATE APP</button>
+  <div class="small" id="activationError" style="color:#ff3b30"></div>
+  <div class="small">No code? Contact Owner only.</div>
+</div>
 <div id="loginScreen" class="loginBox">
 <h1>🏪 <span class="storeNameTxt">TERIKANO STORE</span></h1>
 <div id="cloudStatusLogin" class="small" style="color:#00e676">☁️ Cloud: Connecting to terikano-3d137...</div>
@@ -2278,7 +2288,38 @@ document.addEventListener('click', function(e){
   }
 }, true);
   </script>
-
+<script>
+// ===== ACTIVATION LOCK - BY TIIB'AA =====
+var VALID_CODES = ["TERIKANO-2026", "TIIBAA-2026"];
+function checkActivation(){
+  var code = document.getElementById('activationCodeInput').value.trim().toUpperCase();
+  if(VALID_CODES.indexOf(code) !== -1){
+    localStorage.setItem('terikano_activated','YES');
+    localStorage.setItem('terikano_activation_code',code);
+    showAppAfterActivation();
+  } else {
+    document.getElementById('activationError').innerText = "❌ Wrong Code bro. Ask Owner for correct code.";
+  }
+}
+function showAppAfterActivation(){
+  document.getElementById('activationScreen').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+(function(){
+  // Run after 500ms so original code loads first
+  setTimeout(function(){
+    if(localStorage.getItem('terikano_activated') === 'YES'){
+      var a = document.getElementById('activationScreen');
+      if(a) a.classList.add('hidden');
+    } else {
+      // NOT ACTIVATED - LOCK EVERYTHING
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('activationScreen').classList.remove('hidden');
+    }
+  }, 500);
+})();
+</script>
 
   </body>
   </html>
