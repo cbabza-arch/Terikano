@@ -2380,5 +2380,47 @@ function showAppAfterActivation(){
   guardCloud();
 })();
 </script>
+  <script>
+// V-REBUILD-STOCK-FROM-LOG - If Stock is 0 but Purchases exist, rebuild it
+(function(){
+  setTimeout(function(){
+    try{
+      var log = window.purchaseLog || [];
+      // Also try localStorage log
+      if(log.length===0){
+        try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
+      }
+      if(!log || log.length===0) return;
+      if(typeof stock !== 'undefined' && stock.length > 0){
+        console.log('Stock already there, no rebuild needed: ' + stock.length);
+        return;
+      }
+      console.log('REBUILDING STOCK FROM ' + log.length + ' PURCHASES');
+      var map = {};
+      for(var i=0;i<log.length;i++){
+        var p = log[i];
+        var name = (p.name||'').trim();
+        if(!name) continue;
+        var key = name.toLowerCase();
+        if(!map[key]) map[key] = {name:name, cost:p.cost||0, sell:0, qty:0, exp:'', clearPrice:0};
+        map[key].qty += (p.qty||0);
+        map[key].cost = p.cost||map[key].cost;
+        // Sell = cost + markup if calcMySell exists, else cost x 1.3
+        try{
+          if(typeof calcMySell==='function') map[key].sell = calcMySell(map[key].cost);
+          else map[key].sell = Math.round(map[key].cost*1.3*20)/20;
+        }catch(e){ map[key].sell = map[key].cost; }
+      }
+      var rebuilt = Object.keys(map).map(function(k){ return map[k]; });
+      stock = rebuilt;
+      if(typeof render==='function') render();
+      if(typeof renderDashboard==='function') renderDashboard();
+      if(typeof window.save==='function') window.save();
+      if(typeof window.saveToCloud==='function') window.saveToCloud();
+      alert('✅ REBUILT STOCK: ' + rebuilt.length + ' items from Purchases!\n\nCheck Dashboard now. If Sell Price is wrong, edit it in Stock.');
+    }catch(e){ console.log('Rebuild err', e); }
+  }, 3000);
+})();
+</script>
   </body>
   </html>
