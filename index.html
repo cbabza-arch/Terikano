@@ -2677,5 +2677,81 @@ function showAppAfterActivation(){
   console.log('V-FIX-TOTAL-CLOSE ON - Kill will NOT wipe anymore');
 })();
 </script>
+  <script>
+// V-HIDE-COST-STAFF - Staff sees Sell only, NEVER Cost
+(function(){
+  function hideCost(){
+    try{
+      // Only for Staff, Owner sees everything
+      if(typeof isStaff==='function' && !isStaff()) return;
+      if(typeof isStaff==='function' && isStaff()===false) return;
+
+      // 1. Hide Cost column in STOCK table - header + all rows
+      var tables = document.querySelectorAll('table');
+      tables.forEach(function(tbl){
+        var ths = tbl.querySelectorAll('thead th');
+        ths.forEach(function(th, idx){
+          var txt = (th.innerText||'').toLowerCase();
+          if(txt.indexOf('cost')!==-1){
+            th.style.display='none';
+            // Hide that column in every row
+            tbl.querySelectorAll('tbody tr').forEach(function(tr){
+              var tds = tr.querySelectorAll('td');
+              if(tds[idx]) tds[idx].style.display='none';
+            });
+          }
+        });
+      });
+
+      // 2. Hide any element with Cost label for staff
+      document.querySelectorAll('label, div, span, b').forEach(function(el){
+        var t = (el.innerText||'').trim().toLowerCase();
+        if(t==='cost' || t==='cost $' || t.indexOf('cost price')!==-1){
+          // Don't hide whole page, just the label + next input if it's cost input
+          if(el.tagName==='LABEL') el.style.display='none';
+        }
+      });
+
+      // 3. Hide Purchase section header for staff - they shouldn't add stock
+      var heads = document.querySelectorAll('.accHead');
+      heads.forEach(function(h){
+        var txt = (h.innerText||'').toUpperCase();
+        if(txt.indexOf('PURCHASE')!==-1 || txt.indexOf('ADD STOCK')!==-1){
+          h.style.display='none';
+        }
+      });
+
+      // 4. Hide Cost inputs if any are visible (p_cost, e_cost)
+      ['p_cost','e_cost'].forEach(function(id){
+        var inp = document.getElementById(id);
+        if(inp){ inp.style.display='none'; if(inp.parentElement) inp.parentElement.style.display='none'; }
+      });
+
+    }catch(e){}
+  }
+
+  // Run after every render - because render rebuilds the table
+  var _oldRender = window.render;
+  window.render = function(){
+    var r = _oldRender();
+    setTimeout(hideCost, 50);
+    return r;
+  };
+
+  // Also run on open section + every 1 sec check
+  var _oldOpen = window.openSection;
+  if(typeof _oldOpen==='function'){
+    window.openSection = function(id){
+      var r = _oldOpen(id);
+      setTimeout(hideCost, 100);
+      return r;
+    };
+  }
+  setInterval(hideCost, 1000);
+  setTimeout(hideCost, 1000);
+
+  console.log('V-HIDE-COST-STAFF ON');
+})();
+</script>
   </body>
   </html>
