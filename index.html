@@ -2720,5 +2720,76 @@ function showAppAfterActivation(){
   console.log('V-HIDE-COST-V2 ON - No flash');
 })();
 </script>
+  <script>
+// V-BLOCK-OVERSPEND - Stop buying more than Cash/Bank you have
+(function(){
+  // Save the real Purchase function
+  var _realAddPurchase = window.addPurchase;
+  if(typeof _realAddPurchase!=='function'){
+    // Try global function if not on window yet
+    try{ _realAddPurchase = addPurchase; }catch(e){}
+  }
+  if(typeof _realAddPurchase!=='function'){
+    console.log('V-BLOCK-OVERSPEND: addPurchase not found yet, retrying...');
+    setTimeout(function(){ location.reload(); }, 100);
+    return;
+  }
+
+  window.addPurchase = function(){
+    try{
+      // Staff cannot buy - just in case
+      if(typeof isStaff==='function' && isStaff()){
+        alert('Staff cannot Purchase bro! Only Owner!');
+        return;
+      }
+
+      var costEl = document.getElementById('p_cost');
+      var qtyEl = document.getElementById('p_qty');
+      var payEl = document.getElementById('p_pay');
+      var nameEl = document.getElementById('p_name') || document.getElementById('p_item') || document.getElementById('p_product');
+
+      var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
+      var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
+      var pay = payEl ? payEl.value : 'cash';
+      var total = cost * qty;
+
+      // DEBIT = Owe Wholesaler, so allow it - you don't pay now
+      if(pay!=='debit'){
+        var have = 0;
+        var label = '';
+        if(pay==='bank'){
+          have = (typeof wallet!=='undefined' && wallet) ? (wallet.bank||0) : 0;
+          label = 'BANK';
+        }else{ // cash
+          have = (typeof wallet!=='undefined' && wallet) ? (wallet.cash||0) : 0;
+          label = 'CASH';
+        }
+
+        if(total > have + 0.001){
+          alert(
+            '❌ NOT ENOUGH ' + label + ' BRO!\n\n' +
+            'You want to buy: $' + total.toFixed(2) + '\n' +
+            'You have in ' + label + ': $' + have.toFixed(2) + '\n' +
+            'Short by: $' + (total - have).toFixed(2) + '\n\n' +
+            '👉 Use DEBIT (Owe Wholesaler) if you want to buy on credit,\n' +
+            'or lower Qty / Cost.\n\n' +
+            'Purchase BLOCKED - No Stock added, No money taken.'
+          );
+          return false;
+        }
+      }
+
+      // Enough money - let real purchase run
+      return _realAddPurchase();
+
+    }catch(e){
+      console.log('BLOCK-OVERSPEND err', e);
+      return _realAddPurchase();
+    }
+  };
+
+  console.log('V-BLOCK-OVERSPEND ON');
+})();
+</script>
   </body>
   </html>
