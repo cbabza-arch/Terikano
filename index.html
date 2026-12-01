@@ -2502,5 +2502,23 @@ function showAppAfterActivation(){
   console.log('V-FINAL-ONE-SAVE LOADED - Fighting over');
 })();
 </script>
+  <script>
+// V-KILL-REBUILT-POPUP - Stop that annoying popup, keep the rebuild silent
+(function(){
+  var _realAlert = window.alert;
+  window.alert = function(msg){
+    try{
+      var m = String(msg||'');
+      // If it's the Rebuilt popup, DON'T show it, just log it
+      if(m.indexOf('REBUILT STOCK')!==-1 || m.indexOf('REBUILT')!==-1){
+        console.log('Rebuilt popup blocked silently');
+        return;
+      }
+    }catch(e){}
+    return _realAlert(msg);
+  };
+  console.log('V-KILL-REBUILT-POPUP ON');
+})();
+</script>
   </body>
   </html>
