@@ -110,6 +110,7 @@
 <div id="secBackup" class="box accSec hidden"><div class="row"><div><button class="btn-green" onclick="exportBackup()">💾 DOWNLOAD BACKUP</button></div><div><button class="btn-blue" onclick="document.getElementById('importFile').click()">📂 RESTORE</button></div></div><input type="file" id="importFile" accept=".json" class="hidden" onchange="importBackup(event)"><hr><button class="btn-red" onclick="clearAllData()">🗑️ CLEAR ALL DATA</button><button class="btn-green" onclick="manualCloudSync()">☁️ UPLOAD TO CLOUD NOW</button></div>
 </div>
 </div><script>
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyCUlQDoaPYSD-ZVFtyc_uBnI9galYEe9qs",
   authDomain: "terikano-3d137.firebaseapp.com",
@@ -120,7 +121,6 @@ const firebaseConfig = {
   appId: "1:906871391351:web:d6acfb65cecd19ebbd3272",
   measurementId: "G-W3SHGN7W6R"
 };
-let cloudReady=false, cloudRef=null;
 function updateCloudStatus(msg){ let a=document.getElementById('cloudStatus'); if(a) a.innerText=msg; let b=document.getElementById('cloudStatusLogin'); if(b) b.innerText=msg; }
 try{
   if(firebaseConfig.apiKey && firebaseConfig.apiKey.indexOf('PASTE')===-1){
