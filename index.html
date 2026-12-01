@@ -2520,5 +2520,94 @@ function showAppAfterActivation(){
   console.log('V-KILL-REBUILT-POPUP ON');
 })();
 </script>
+  <script>
+// V-NO-WIPE-ON-LOAD + SAVE-ALL-LEDGER - The real fix for close-and-gone
+(function(){
+  window._APP_LOADED = false;
+  window._LOADING_DONE = false;
+
+  // 1. BLOCK all saves for first 8 seconds - stop empty wipe
+  var _realSaveToCloud = window.saveToCloud;
+  window.saveToCloud = async function(){
+    if(!window._APP_LOADED){
+      console.log('BLOCKED SAVE - Still loading, not wiping Cloud');
+      return false;
+    }
+    // Never save empty stock if we have purchases or phone backup
+    try{
+      if(typeof stock!=='undefined' && stock.length===0){
+        var log = window.purchaseLog || [];
+        try{ if(log.length===0) log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
+        var backup = null;
+        try{ backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
+        if(log.length>0 || (backup && backup.stock && backup.stock.length>0)){
+          console.log('BLOCKED EMPTY STOCK SAVE - Have backup, not wiping');
+          return false;
+        }
+      }
+    }catch(e){}
+    return _realSaveToCloud();
+  };
+
+  // 2. SAVE EVERYTHING - including Bank Ledger, not just stock
+  var _origSave = window.saveToCloud;
+  window.saveToCloud = async function(){
+    if(!window._APP_LOADED) return false;
+    try{
+      var db = null;
+      try{ if(window.db) db = window.db; }catch(e){}
+      try{ if(!db && typeof firebase!=='undefined' && firebase.database) db = firebase.database(); }catch(e){}
+      if(!db) return _origSave();
+      // Collect ALL phone storage - Bank Ledger, everything
+      var allLocal = {};
+      try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); allLocal[k]=localStorage.getItem(k); } }catch(e){}
+      var data = {
+        stock: (typeof stock!=='undefined'?stock:[]),
+        wallet: (typeof wallet!=='undefined'?wallet:{cash:0,bank:0,g1:0,g2:0}),
+        debits: (typeof debits!=='undefined'?debits:[]),
+        history: (typeof history!=='undefined'?history:[]),
+        purchaseLog: (typeof window.purchaseLog!=='undefined'?window.purchaseLog:[]),
+        credits: (typeof credits!=='undefined'?credits:[]),
+        ALL_LOCAL: allLocal,
+        time: new Date().toISOString()
+      };
+      await db.ref('shop').set(data);
+      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Saved - All incl Bank Ledger'; st.style.background='#4caf50'; }
+      return true;
+    }catch(e){ console.log('SAVE ALL FAIL',e); return _origSave(); }
+  };
+
+  // 3. After load finishes, allow saves + restore phone backup if Cloud empty
+  setTimeout(function(){
+    try{
+      // If stock still 0 but phone has backup, restore from phone
+      if(typeof stock!=='undefined' && stock.length===0){
+        try{
+          var b = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null');
+          if(b && b.stock && b.stock.length>0){
+            stock = b.stock;
+            if(b.wallet) wallet = b.wallet;
+            if(b.debits) debits = b.debits;
+            if(b.history) history = b.history;
+            if(typeof render==='function') render();
+            if(typeof renderDashboard==='function') renderDashboard();
+            console.log('RESTORED FROM PHONE BACKUP: '+stock.length);
+          }
+        }catch(e){}
+      }
+    }catch(e){}
+    window._APP_LOADED = true;
+    console.log('V-NO-WIPE ON - Saves now allowed, Bank Ledger included');
+  }, 8000);
+
+  // 4. When you close, save FIRST - don't let phone kill it
+  window.addEventListener('beforeunload', function(){
+    try{ if(window._APP_LOADED) window.saveToCloud(); }catch(e){}
+  });
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){ try{ if(window._APP_LOADED) window.saveToCloud(); }catch(e){} }
+  });
+})();
+</script>
   </body>
   </html>
