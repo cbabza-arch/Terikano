@@ -2347,6 +2347,57 @@ function showAppAfterActivation(){
   }, 500);
 })();
 </script>
+<script>
+// FINAL GUARD - MUST BE LAST - BLOCK EMPTY WIPE
+(function(){
+  window._cloudLoaded = false;
+  window._hasRealData = false;
 
+  // 1. Mark when cloud is really loaded
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    if(d && d.stock && d.stock.length > 0) window._hasRealData = true;
+    if(d && d.stock) window._cloudLoaded = true;
+    if(typeof _origApply === 'function') return _origApply(d);
+  };
+
+  // 2. Guarded save - NEVER save empty over good data
+  window.save = function(){
+    try{
+      var d = window.getAllData ? window.getAllData() : {stock: stock, wallet: wallet};
+      // If stock is empty BUT phone backup has 820, DO NOT save to cloud
+      var bak = null;
+      try{ bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}'); }catch(e){}
+      var backupHasStock = bak && bak.stock && bak.stock.length > 0;
+      var nowEmpty = !d.stock || d.stock.length === 0;
+
+      // Always save to phone
+      try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
+
+      // BLOCK cloud save if: we just opened and cloud not loaded yet, AND backup has data, AND now is empty
+      if(nowEmpty && backupHasStock && !window._cloudLoaded){
+        console.log('BLOCKED EMPTY WIPE - restoring backup instead');
+        // Restore backup into memory instead of wiping cloud
+        if(typeof applyCloudData === 'function') applyCloudData(bak);
+        return;
+      }
+      // BLOCK if now empty and we already had real data before
+      if(nowEmpty && window._hasRealData){
+        console.log('BLOCKED - would wipe real data');
+        return;
+      }
+      // Otherwise - safe to save to ONE locker only: terikano_v1
+      if(typeof cloudRef !== 'undefined' && cloudRef){
+        cloudRef.set(d).then(function(){
+          try{ updateCloudStatus('☁️ Cloud: Synced ✅ ' + new Date().toLocaleTimeString()); }catch(e){}
+        }).catch(function(){});
+      }
+    }catch(e){ console.log('guard save err', e); }
+  };
+  window.saveToCloud = window.save;
+  window.saveNow = window.save;
+  console.log('FINAL GUARD ON - empty wipe blocked');
+})();
+</script>
   </body>
   </html>
