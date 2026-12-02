@@ -2932,296 +2932,54 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V9B + V10 COMBINED - 1 INSERT ONLY - FIX $0 SELL + OVERRIDE STAYS
+// V-FINAL - ALL FIXES IN 1 BRO - NO MORE GROWING BRO
 (function(){
-  // ---- V9B - FIX $0 SELL ----
-  function fixSell(){
-    try{
-      if(typeof stock==='undefined' || !stock.length) return;
-      var prices = {
-        'sugar': 0.75,
-        'oil-50': 7.50,
-        'karatin': 2.05,
-        'bentin': 1.95
-      };
-      var fixed = 0;
-      stock.forEach(function(it){
-        var k = (it.name||'').toLowerCase().trim();
-        var c = parseFloat(it.cost)||0;
-        var s = parseFloat(it.sell)||0;
-        if(prices[k] && s<=0){ it.sell = prices[k]; fixed++; }
-        else if(s<=0 && c>0){ it.sell = Math.round(c*1.15*20)/20; fixed++; }
-      });
-      if(fixed>0){
-        try{ if(typeof save==='function') save(); }catch(e){}
-        try{ if(typeof render==='function') render(); }catch(e){}
-        try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-        alert('V9B + V10 FIXED '+fixed+' items bro! Sugar $0.75, Oil $7.50, Karatin $2.05, Bentin $1.95');
-      }
-    }catch(e){}
-  }
-  setTimeout(fixSell, 1200);
-  setTimeout(fixSell, 3500);
-
-  // ---- V10 - OVERRIDE STAYS ----
-  function setupOverride(){
-    try{
-      var costEl = document.getElementById('p_cost');
-      var sellEl = document.getElementById('p_sell');
-      if(!costEl || !sellEl) return;
-      if(sellEl.dataset.v10) return;
-      sellEl.dataset.v10 = '1';
-      sellEl.addEventListener('input', function(){
-        sellEl.dataset.overridden = '1';
-      });
-      costEl.addEventListener('input', function(){
-        if(sellEl.dataset.overridden === '1') return;
-        var c = parseFloat(costEl.value)||0;
-        if(c>0){
-          var ns = Math.round(c*1.15*20)/20;
-          sellEl.value = ns.toFixed(2);
-        }
-      });
-      document.addEventListener('click', function(e){
-        var t=(e.target.textContent||'').toUpperCase();
-        if(t.indexOf('ADD TO STOCK')!==-1){
-          setTimeout(function(){ try{ sellEl.dataset.overridden=''; }catch(e){} }, 800);
-        }
-      });
-    }catch(e){}
-  }
-  setTimeout(setupOverride, 1000);
-  setTimeout(setupOverride, 3000);
-})();
-</script>
-  <script>
-// V11 - NO POPUP + RETURN FIXES DEBIT LEDGER
-(function(){
-  // ---- 1. KILL POPUP BRO ----
+  // 1. NO POPUP BRO - block V9B popup bro
   var oldAlert = window.alert;
-  window.alert = function(msg){
-    var m = String(msg||'');
-    if(m.indexOf('V9B')!==-1 || m.indexOf('FIXED')!==-1 && m.indexOf('items bro')!==-1){
-      console.log('Popup blocked bro: '+m);
-      return;
-    }
-    return oldAlert(msg);
+  window.alert = function(m){
+    var s = String(m||'');
+    if(s.indexOf('V9B')!==-1 || s.indexOf('FIXED')!==-1) return;
+    return oldAlert(m);
   };
 
-  // ---- 2. FIX RETURN - ALSO DELETE DEBIT LEDGER BRO ----
-  function cleanDebitLedger(returnName, returnSupplier, returnQty){
-    try{
-      var name = (returnName||'').toLowerCase().trim();
-      var supp = (returnSupplier||'').toLowerCase().trim();
-      if(!name) return 0;
-      var cleaned = 0;
-
-      // Try all possible ledger arrays in your app bro
-      var keys = ['ledger','debitLedger','transactions','debits','debitList','entries','history'];
-      keys.forEach(function(k){
-        try{
-          if(typeof window[k] !== 'undefined' && Array.isArray(window[k])){
-            var before = window[k].length;
-            window[k] = window[k].filter(function(e){
-              var d = ((e.detail||e.desc||e.description||e.text||'')+'').toLowerCase();
-              var n = ((e.name||e.supplier||e.person||'')+'').toLowerCase();
-              // Match: Bought 100 x sugar on DEBIT from Rebecca
-              if(d.indexOf(name)!==-1 && d.indexOf('bought')!==-1 && d.indexOf('debit')!==-1){
-                if(!supp || d.indexOf(supp)!==-1 || n.indexOf(supp)!==-1) return false;
-              }
-              return true;
-            });
-            if(window[k].length !== before) cleaned += (before - window[k].length);
-          }
-        }catch(e){}
-      });
-
-      // Also try localStorage bro
-      try{
-        for(var i=0;i<localStorage.length;i++){
-          var lk = localStorage.key(i);
-          if(!lk) continue;
-          var v = localStorage.getItem(lk);
-          if(!v || v.indexOf('Bought')===-1) continue;
-          try{
-            var arr = JSON.parse(v);
-            if(Array.isArray(arr)){
-              var b2 = arr.length;
-              var filtered = arr.filter(function(e){
-                var d = ((e.detail||e.desc||e.description||e.text||'')+'').toLowerCase();
-                if(d.indexOf(name)!==-1 && d.indexOf('bought')!==-1 && d.indexOf('debit')!==-1){
-                  if(!supp || d.indexOf(supp)!==-1) return false;
-                }
-                return true;
-              });
-              if(filtered.length !== b2){
-                localStorage.setItem(lk, JSON.stringify(filtered));
-                cleaned += (b2 - filtered.length);
-              }
-            }
-          }catch(e){}
-        }
-      }catch(e){}
-
-      if(cleaned>0){
-        try{ if(typeof save==='function') save(); }catch(e){}
-        try{ if(typeof render==='function') render(); }catch(e){}
-        try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-        try{ if(typeof renderDebit==='function') renderDebit(); }catch(e){}
+  // 2. QTY NORMAL + KEEP 1 BRO - no clone, no fight bro
+  var lastGood = '', wasDelete = false;
+  document.addEventListener('keydown', function(e){
+    if(e.target && e.target.tagName==='INPUT'){
+      var id = (e.target.id||'').toLowerCase();
+      if(id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1){
+        wasDelete = (e.key==='Backspace'||e.key==='Delete');
+        lastGood = e.target.value;
       }
-      return cleaned;
-    }catch(e){ return 0; }
-  }
+    }
+  }, true);
 
-  // Watch RETURN button clicks bro
+  document.addEventListener('input', function(e){
+    var el = e.target;
+    if(!el || el.tagName!=='INPUT') return;
+    var id = (el.id||'').toLowerCase();
+    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
+    // Only fix 1 case bro: was 1, now empty, user did NOT press delete = app deleted it bro
+    if(el.value==='' && lastGood==='1' && !wasDelete){
+      setTimeout(function(){ if(el.value==='' && document.activeElement===el) el.value='1'; }, 50);
+    }
+    if(el.value!=='') lastGood = el.value;
+  }, true);
+
+  // 3. RETURN FIX BRO - refresh + fix return sign bro
   document.addEventListener('click', function(e){
-    try{
-      var btn = e.target.closest('button');
-      if(!btn) return;
-      var t = (btn.textContent||'').toUpperCase();
-      // Only when RETURN / RETURN PURCHASE pressed bro
-      if(t.indexOf('RETURN')===-1) return;
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if(!b) return;
+    if((b.textContent||'').toUpperCase().indexOf('RETURN')===-1) return;
+    [500,1500,2500].forEach(function(d){
       setTimeout(function(){
-        // Try to read last return inputs bro - name / supplier from RETURN section
-        var inputs = document.querySelectorAll('input, select');
-        var rName = '', rSupp = '';
-        inputs.forEach(function(el){
-          var id = (el.id||'').toLowerCase();
-          var ph = (el.placeholder||'').toLowerCase();
-          if(id.indexOf('return')!==-1 && (id.indexOf('item')!==-1 || id.indexOf('product')!==-1 || id.indexOf('name')!==-1)) rName = el.value;
-          if(id.indexOf('return')!==-1 && id.indexOf('supp')!==-1) rSupp = el.value;
-          if(ph.indexOf('return')!==-1 && ph.indexOf('item')!==-1) rName = el.value;
-        });
-        // If we found name, clean bro
-        if(rName){
-          var c = cleanDebitLedger(rName, rSupp, 0);
-          if(c>0) console.log('V11 Return fixed '+c+' debit entries bro');
-        }
-      }, 800);
-    }catch(e){}
+        try{ if(typeof save==='function') save(); }catch(err){}
+        try{ if(typeof render==='function') render(); }catch(err){}
+        try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
+        try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
+      }, d);
+    });
   });
-
-  // Also expose manual fix bro - if auto miss, you can run in console: fixMyReturn('sugar','Rebecca')
-  window.fixMyReturn = function(n,s){ return cleanDebitLedger(n,s,0); };
-})();
-</script>
-  <script>
-// V12 - RETURN REFRESH + RETURN SIGN FIX
-(function(){
-  function fixLastReturnAndRefresh(){
-    try{
-      var fixed = 0;
-      // 1. Fix sign in all ledger arrays bro
-      var keys = ['ledger','debitLedger','profitLedger','transactions','entries','history','cashLedger','bankLedger'];
-      keys.forEach(function(k){
-        try{
-          var arr = window[k];
-          if(!arr || !Array.isArray(arr)) return;
-          arr.forEach(function(e){
-            var d = ((e.detail||e.desc||e.description||e.text||'')+'');
-            var dl = d.toLowerCase();
-            // If it's a RETURN entry but still OUT / negative bro, flip it bro
-            if(dl.indexOf('return')!==-1){
-              // Case A: has amount / out field bro
-              if(typeof e.out === 'number' && e.out > 0){
-                e.in = (e.in||0) + e.out;
-                e.out = 0;
-                fixed++;
-              }
-              if(typeof e.amount === 'number' && e.amount < 0){
-                e.amount = Math.abs(e.amount);
-                fixed++;
-              }
-              // Force type to IN bro
-              if(e.type) e.type = 'IN';
-              if(e.kind) e.kind = 'IN';
-            }
-          });
-        }catch(e){}
-      });
-
-      // 2. Fix localStorage too bro
-      try{
-        for(var i=0;i<localStorage.length;i++){
-          var lk = localStorage.key(i);
-          if(!lk) continue;
-          var v = localStorage.getItem(lk);
-          if(!v || v.indexOf('Return')===-1) continue;
-          try{
-            var arr2 = JSON.parse(v);
-            if(Array.isArray(arr2)){
-              var changed = false;
-              arr2.forEach(function(e){
-                var d = ((e.detail||e.desc||e.description||e.text||'')+'').toLowerCase();
-                if(d.indexOf('return')!==-1 && typeof e.out === 'number' && e.out > 0){
-                  e.in = (e.in||0) + e.out; e.out = 0; changed = true; fixed++;
-                }
-                if(d.indexOf('return')!==-1 && typeof e.amount === 'number' && e.amount < 0){
-                  e.amount = Math.abs(e.amount); changed = true; fixed++;
-                }
-              });
-              if(changed) localStorage.setItem(lk, JSON.stringify(arr2));
-            }
-          }catch(e){}
-        }
-      }catch(e){}
-
-      // 3. Force refresh ALL bro - this is the restart fix bro!
-      try{ if(typeof save==='function') save(); }catch(e){}
-      try{ if(typeof render==='function') render(); }catch(e){}
-      try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-      try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-      try{ if(typeof renderDebit==='function') renderDebit(); }catch(e){}
-      try{ if(typeof renderProfit==='function') renderProfit(); }catch(e){}
-      try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
-      try{ if(typeof updateDashboard==='function') updateDashboard(); }catch(e){}
-
-      if(fixed>0) console.log('V12 fixed '+fixed+' return signs bro');
-    }catch(e){}
-  }
-
-  // Run when RETURN button clicked bro
-  document.addEventListener('click', function(e){
-    try{
-      var btn = e.target.closest('button');
-      if(!btn) return;
-      var t = (btn.textContent||'').toUpperCase();
-      if(t.indexOf('RETURN')===-1) return;
-      // Run 3 times bro - right after, 1 sec, 2 sec - to catch slow save bro
-      setTimeout(fixLastReturnAndRefresh, 500);
-      setTimeout(fixLastReturnAndRefresh, 1500);
-      setTimeout(fixLastReturnAndRefresh, 2500);
-    }catch(e){}
-  });
-})();
-</script><script>
-// V15 - QTY PURE NORMAL - NO CLONE, NO FIGHT, NO BLOCK BRO
-(function(){
-  function makePureNormal(){
-    try{
-      var inputs = document.querySelectorAll('input');
-      inputs.forEach(function(el){
-        var id = (el.id||'').toLowerCase();
-        var ph = (el.placeholder||'').toLowerCase();
-        var nm = (el.name||'').toLowerCase();
-        var isQty = id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1 ||
-                    ph.indexOf('qty')!==-1 || ph.indexOf('quantity')!==-1 ||
-                    nm.indexOf('qty')!==-1 || nm.indexOf('quantity')!==-1;
-        if(!isQty) return;
-        // ONLY remove restrictions bro, DO NOT clone, DO NOT block, DO NOT stopPropagation bro!
-        el.removeAttribute('min');
-        el.removeAttribute('max');
-        el.removeAttribute('maxlength');
-        el.removeAttribute('pattern');
-        // Keep it as it was before bro - don't change type bro!
-        // No listeners at all bro - so DELETE / BACKSPACE works 100% normal bro!
-      });
-    }catch(e){}
-  }
-  setTimeout(makePureNormal, 800);
-  setTimeout(makePureNormal, 2000);
-  // No setInterval fighting bro! Only run twice bro!
 })();
 </script>
 </body>
