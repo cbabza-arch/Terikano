@@ -2447,5 +2447,16 @@ function showAppAfterActivation(){
   console.log('STOP-CLOUD-WIPE ON');
 })();
 </script>
+  <script>
+(function(){
+  setTimeout(function(){
+    var h = window.history||[];
+    var bank = h.filter(function(x){ return (x.detail||'').includes('BANK'); });
+    var purch = h.filter(function(x){ return x.type==='PURCHASE'; });
+    var last5 = purch.slice(0,5).map(function(x){ return x.type+' | '+x.detail; }).join('\n');
+    alert('REAL DATA CHECK BRO:\n\nTotal History: '+h.length+'\nTotal PURCHASE: '+purch.length+'\nTotal with BANK word: '+bank.length+'\n\nLast 5 PURCHASE details:\n'+(last5 || 'NO PURCHASE AT ALL')+'\n\nIf BANK = 0, then Bank Ledger empty is CORRECT - you never bought via Bank!');
+  }, 1500);
+})();
+</script>
 </body>
 </html>
