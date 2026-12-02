@@ -2863,5 +2863,91 @@ function showAppAfterActivation(){
   console.log('V40 ON BRO - AUTO 1 BLOCKED, YOU DECIDE BRO!');
 })();
 </script>
+  <script>
+// V41 - BACKGROUND = QTY BRO, JUMP IN = AUTO 1 + SELECTED BRO, TYPE = REPLACES BRO, NO DELETE BRO!
+(function(){
+  function setup(el){
+    if(!el || el._v41) return;
+    el._v41 = true;
+    el.placeholder = 'QTY'; // Background bro = QTY bro!
+    el.setAttribute('inputmode','numeric');
+
+    // JUMP IN BRO - tap / focus bro!
+    el.addEventListener('focus', function(){
+      // If empty bro, auto put 1 bro!
+      if(el.value === '' || el.value === null){
+        try{ el.value = '1'; }catch(e){}
+      }
+      // SELECT ALL bro! So when you type '5' bro, it replaces '1' bro! No delete needed bro!
+      setTimeout(function(){
+        try{ el.select(); }catch(e){}
+        try{ el.setSelectionRange(0, el.value.length); }catch(e){}
+      }, 50);
+    }, true);
+
+    // Also on click / touch bro - if empty, auto 1 + select bro!
+    el.addEventListener('click', function(){
+      if(el.value === ''){
+        try{ el.value = '1'; }catch(e){}
+        setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
+      } else {
+        // If already has 1 bro, select it bro so typing replaces bro!
+        setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
+      }
+    }, true);
+
+    // LEAVE bro - if you left it empty bro, show QTY background bro!
+    el.addEventListener('blur', function(){
+      if(el.value === ''){
+        el.placeholder = 'QTY';
+      }
+    }, true);
+  }
+
+  setInterval(function(){
+    var q = document.getElementById('s_qty');
+    var pq = document.getElementById('p_qty');
+    if(q){
+      setup(q);
+      // Background bro - if NOT focused and empty bro, make sure placeholder QTY bro, not '1' bro!
+      if(document.activeElement !== q && q.value === '' ){
+        q.placeholder = 'QTY';
+      }
+      // If NOT focused and value is '1' but you never typed bro? Keep it? No bro - V41 wants background QTY bro!
+      // So if NOT focused and you didn't type bro, clear to QTY bro!
+      if(document.activeElement !== q && q.value === '1' && !q.dataset.youTyped){
+        // Don't force clear if you just left it as 1 on purpose bro - only clear on first load bro!
+        if(!q.dataset.v41First){
+          q.dataset.v41First = '1';
+          try{ q.value = ''; }catch(e){}
+          q.placeholder = 'QTY';
+        }
+      }
+    }
+    if(pq){
+      setup(pq);
+      if(document.activeElement !== pq && pq.value === ''){
+        pq.placeholder = 'QTY';
+      }
+      if(document.activeElement !== pq && pq.value === '1' && !pq.dataset.youTyped){
+        if(!pq.dataset.v41First){
+          pq.dataset.v41First = '1';
+          try{ pq.value = ''; }catch(e){}
+          pq.placeholder = 'QTY';
+        }
+      }
+    }
+  }, 800);
+
+  // Remember you typed bro, so we don't clear your '1' bro!
+  document.addEventListener('input', function(e){
+    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
+      if(e.target.value !== '') e.target.dataset.youTyped = '1';
+    }
+  }, true);
+
+  console.log('V41 ON BRO - BACKGROUND QTY, JUMP IN AUTO 1 SELECTED BRO!');
+})();
+</script>
 </body>
 </html>
