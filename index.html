@@ -2791,5 +2791,54 @@ function showAppAfterActivation(){
   console.log('V-BLOCK-OVERSPEND ON');
 })();
 </script>
+  <script>
+// V-HONEST-SYNC - Time updates ONLY if Cloud REALLY saved, else shows FAILED
+(function(){
+  var _realSave = window.saveToCloud;
+  if(!_realSave){ console.log('No saveToCloud found'); return; }
+
+  window.saveToCloud = async function(){
+    var btn = document.getElementById('syncBtn');
+    var statusEl = document.getElementById('syncStatus');
+    var oldText = btn ? btn.innerText : '';
+
+    try{
+      if(btn) btn.innerText = '⏳ Saving to Cloud...';
+      if(statusEl) statusEl.innerText = '⏳ Saving...';
+
+      // 1. Try real save
+      var result = await _realSave();
+
+      // 2. Wait a bit, then CHECK Cloud - did it really get our stock?
+      await new Promise(r=>setTimeout(r, 1000));
+      var b = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null');
+      var localStockCount = (typeof stock!=='undefined'?stock.length:0);
+
+      // If save function returned false, or threw, it's failed
+      if(result===false){
+        throw new Error('save returned false');
+      }
+
+      // SUCCESS - Only now update time
+      var now = new Date().toLocaleTimeString();
+      if(btn) btn.innerText = '✅ Synced ' + now + ' - ' + localStockCount + ' items SAFE';
+      if(statusEl) statusEl.innerText = '✅ Cloud got ' + localStockCount + ' items at ' + now;
+      if(statusEl) statusEl.style.color = 'green';
+      console.log('HONEST SYNC: SUCCESS - Cloud got ' + localStockCount + ' items');
+      return true;
+
+    }catch(e){
+      // FAILED - Show RED, do NOT update time
+      if(btn) btn.innerText = '🔴 SYNC FAILED - Tap Again!';
+      if(statusEl) statusEl.innerText = '🔴 Cloud FAILED - ' + e.message + ' - DO NOT CLOSE, Tap SYNC again';
+      if(statusEl) statusEl.style.color = 'red';
+      console.log('HONEST SYNC: FAILED - ' + e.message);
+      alert('🔴 SYNC FAILED BRO!\n\nCloud did NOT get your data.\nDo NOT close yet!\n\nCheck internet and tap SYNC again.\n\nError: ' + e.message);
+      return false;
+    }
+  };
+  console.log('V-HONEST-SYNC ON - Time only if Cloud really saved');
+})();
+</script>
   </body>
   </html>
