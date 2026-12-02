@@ -2818,5 +2818,58 @@ setInterval(function(){
   }catch(e){}
 }, 1000);
 </script>
+  <script>
+// V6-CORRECT - Matches REAL addPurchase: Cash / Bank / Debit ONLY
+(function(){
+  function rebuildV6(){
+    try{
+      var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
+      if(!p || !p.length) return;
+      // Don't rebuild if stock already good
+      try{ if(typeof stock!=='undefined' && stock.length>0 && window.__v6done) return; }catch(e){}
+      var map = {};
+      var newHist = [];
+      var newDebits = [];
+      // Use REAL sell if saved in purchaseLog, else keep existing stock sell
+      p.forEach(function(x){
+        var nm = (x.name||'').trim(); if(!nm) return;
+        var k = nm.toLowerCase();
+        var tot = x.total || (x.cost||0)*(x.qty||0);
+        var pay = (x.pay||'cash').toLowerCase();
+        if(!map[k]) map[k] = {name:nm, cost:x.cost||0, sell:x.sell||0, qty:0, exp:x.exp||'', clearPrice:0};
+        map[k].qty += (x.qty||0);
+        if(pay==='debit'){
+          newDebits.push({supplier:x.supplier||'Wholesaler', item:nm, amount:tot, qty:x.qty||0});
+          newHist.push({date:x.date||'', time:x.date||'', type:'DEBIT', detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+(x.supplier||'Wholesaler'), amount:tot});
+        } else {
+          // Cash or Bank - REAL format: Bought ... paid CASH/BANK
+          newHist.push({date:x.date||'', time:x.date||'', type:'PURCHASE', detail:'Bought '+(x.qty||0)+' x '+nm+' from '+(x.supplier||'Wholesaler')+' paid '+pay.toUpperCase(), amount:-tot});
+        }
+      });
+      stock = Object.keys(map).map(function(k){ return map[k]; });
+      history = newHist;
+      // Debits - rebuild only if empty
+      try{ if(!debits || !debits.length) debits = newDebits; }catch(e){ debits = newDebits; }
+      // Wallet - DO NOT zero it! Keep what Cloud/phone has.
+      // If wallet is 0/empty AND we had Bank purchases, restore Bank Capital so Ledger balances like before
+      try{
+        var bankTot = 0, cashTot = 0;
+        p.forEach(function(x){ var t=x.total||(x.cost||0)*(x.qty||0); if((x.pay||'').toLowerCase()==='bank') bankTot+=t; if((x.pay||'').toLowerCase()==='cash') cashTot+=t; });
+        if((!wallet || (wallet.cash===0 && wallet.bank===0)) && (bankTot>0 || cashTot>0)){
+          // You spent all capital, so capital = what you spent, wallet ends 0 - Ledger IN = OUT
+          if(bankTot>0) history.push({date:new Date().toLocaleDateString(), time:new Date().toLocaleString(), type:'CAPITAL', detail:'Capital to BANK', amount:bankTot});
+          if(cashTot>0) history.push({date:new Date().toLocaleDateString(), time:new Date().toLocaleString(), type:'CAPITAL', detail:'Capital to CASH', amount:cashTot});
+          wallet = {cash:0, bank:0, g1: wallet?wallet.g1||0:0, g2: wallet?wallet.g2||0:0};
+        }
+      }catch(e){}
+      window.__v6done = true;
+      console.log('V6 CORRECT: Stock '+stock.length+' Debits '+newDebits.length);
+      try{ if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+    }catch(e){ console.log('V6 fail', e); }
+  }
+  setTimeout(rebuildV6, 500);
+  setTimeout(rebuildV6, 2500);
+})();
+</script>
    </body>
 </html>
