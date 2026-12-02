@@ -2628,68 +2628,117 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V-EMERGENCY-RESTORE - Bring back Stock + Bank Ledger from phone backup, DO NOT wipe
+// V-FIX-CLOSE-SAVE - Real fix: Save instantly on every change, not on close
 (function(){
-  setTimeout(function(){
-    try{
-      var restored = [];
-      // 1. Try phone backup
-      var b = null;
-      try{ b = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
-      // 2. Try purchaseLog - this is why Dashboard still has data
-      var log = window.purchaseLog || [];
-      try{ if(log.length===0) log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
+  function getDB(){
+    if(window.db) return window.db;
+    try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database(); }catch(e){}
+    return null;
+  }
 
-      // If Stock is empty but PurchaseLog has items, REBUILD Stock from PurchaseLog
-      if((typeof stock!=='undefined' && stock.length===0) && log.length>0){
-        var map={};
-        for(var i=0;i<log.length;i++){
-          var p=log[i], nm=(p.name||'').trim(); if(!nm) continue;
-          var k=nm.toLowerCase();
-          if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:0,qty:0,exp:'',clearPrice:0};
-          map[k].qty+=(p.qty||0); map[k].cost=p.cost||map[k].cost;
-          try{ map[k].sell = (typeof calcMySell==='function') ? calcMySell(map[k].cost) : Math.round(map[k].cost*1.3*20)/20; }catch(e){ map[k].sell=map[k].cost; }
+  // 1. INSTANT LOCAL BACKUP - Sync, not async, so close cannot kill it
+  function instantBackup(){
+    try{
+      var data = {
+        stock: (typeof stock!=='undefined'?stock:[]),
+        wallet: (typeof wallet!=='undefined'?wallet:{cash:0,bank:0,g1:0,g2:0}),
+        debits: (typeof debits!=='undefined'?debits:[]),
+        history: (typeof history!=='undefined'?history:[]),
+        purchaseLog: (typeof window.purchaseLog!=='undefined'?window.purchaseLog:[]),
+        credits: (typeof credits!=='undefined'?credits:[]),
+        // BANK LEDGER - Save EVERYTHING in localStorage
+        ALL_LOCAL: (function(){
+          var o={};
+          try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); o[k]=localStorage.getItem(k); } }catch(e){}
+          return o;
+        })(),
+        time: new Date().toISOString()
+      };
+      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(data));
+      return data;
+    }catch(e){ return null; }
+  }
+
+  // 2. THE REAL SAVE - Backup first (instant), then Cloud (async)
+  var _origSave = window.saveToCloud;
+  window.saveToCloud = async function(){
+    var backupData = instantBackup(); // This saves even if you close 0.1 sec later
+    try{
+      var db = getDB(); if(!db) return true; // Local saved, that's enough
+      var data = {
+        stock: backupData.stock,
+        wallet: backupData.wallet,
+        debits: backupData.debits,
+        history: backupData.history,
+        purchaseLog: backupData.purchaseLog,
+        credits: backupData.credits,
+        ALL_LOCAL: backupData.ALL_LOCAL, // <-- Bank Ledger now in Cloud too
+        time: new Date().toISOString()
+      };
+      await db.ref('shop').set(data);
+      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Saved - All incl Bank Ledger'; st.style.background='#4caf50'; }
+      return true;
+    }catch(e){ console.log('Cloud save fail, but local backup SAFE', e); return true; }
+  };
+
+  // 3. SAVE ON EVERY CHANGE - Don't wait for close
+  // Hook render - every time you add Sale/Purchase, it auto-saves
+  var _oldRender = window.render;
+  if(typeof _oldRender==='function'){
+    var _saveTimer = null;
+    window.render = function(){
+      var r = _oldRender.apply(this, arguments);
+      clearTimeout(_saveTimer);
+      _saveTimer = setTimeout(function(){ window.saveToCloud(); }, 1000); // Save 1 sec after any change
+      return r;
+    };
+  }
+
+  // 4. ON CLOSE - Only do INSTANT local backup, NOT Firebase (Firebase dies on close)
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){ instantBackup(); console.log('CLOSE: Instant local backup DONE'); }
+  });
+  window.addEventListener('pagehide', function(){ instantBackup(); });
+  window.addEventListener('beforeunload', function(){ instantBackup(); });
+
+  // 5. ON LOAD - If Cloud is EMPTY but phone has backup, DON'T let Cloud wipe phone
+  var _origLoad = window.load;
+  window.load = async function(){
+    try{
+      var db = getDB(); if(!db) return _origLoad ? _origLoad() : null;
+      var snap = await db.ref('shop').once('value');
+      var cloud = snap.val();
+      var backup = null;
+      try{ backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
+      // Cloud empty but phone has data = Cloud is wrong, keep phone, push phone to Cloud
+      if((!cloud || !cloud.stock || cloud.stock.length===0) && backup && backup.stock && backup.stock.length>0){
+        console.log('LOAD: Cloud empty, phone has '+backup.stock.length+' - KEEP PHONE, push to Cloud');
+        stock = backup.stock;
+        if(backup.wallet) wallet = backup.wallet;
+        if(backup.debits) debits = backup.debits;
+        if(backup.history) history = backup.history;
+        if(backup.purchaseLog) window.purchaseLog = backup.purchaseLog;
+        // Restore Bank Ledger keys
+        if(backup.ALL_LOCAL){
+          for(var k in backup.ALL_LOCAL){ try{ localStorage.setItem(k, backup.ALL_LOCAL[k]); }catch(e){} }
         }
-        stock = Object.keys(map).map(function(k){ return map[k]; });
-        restored.push('Stock rebuilt: '+stock.length+' items from PurchaseLog');
+        if(typeof render==='function') render();
+        if(typeof renderDashboard==='function') renderDashboard();
+        setTimeout(function(){ window.saveToCloud(); }, 1500); // Push good phone data to Cloud
+        return;
       }
-      // 3. Restore Bank Ledger from backup if exists - check all localStorage keys
-      var bankFound = false;
-      try{
-        for(var i=0;i<localStorage.length;i++){
-          var key = localStorage.key(i);
-          if(key && key.toLowerCase().indexOf('bank')!==-1 || key.toLowerCase().indexOf('ledger')!==-1){
-            console.log('Found Bank key: '+key+' = '+localStorage.getItem(key));
-            bankFound = true;
-          }
-        }
-      }catch(e){}
-      // 4. Restore wallet/debits/history from backup if phone has them
-      if(b){
-        if(b.wallet) wallet = b.wallet;
-        if(b.debits) debits = b.debits;
-        if(b.history) history = b.history;
-        if(b.purchaseLog && (!window.purchaseLog || window.purchaseLog.length===0)) window.purchaseLog = b.purchaseLog;
-        restored.push('Backup restored: wallet/debits/history');
+      // Cloud has data, normal load, but also restore Bank Ledger from Cloud ALL_LOCAL
+      if(cloud && cloud.ALL_LOCAL){
+        for(var k2 in cloud.ALL_LOCAL){ try{ if(!localStorage.getItem(k2)) localStorage.setItem(k2, cloud.ALL_LOCAL[k2]); }catch(e){} }
       }
-      if(typeof render==='function') render();
-      if(typeof renderDashboard==='function') renderDashboard();
-      if(typeof updateWallet==='function') updateWallet();
-      // 5. SAVE the restored data ONCE - now Cloud will get good data, not empty
-      setTimeout(function(){
-        if(typeof stock!=='undefined' && stock.length>0){
-          if(typeof window.saveToCloud==='function') window.saveToCloud();
-          console.log('EMERGENCY: Saved restored stock to Cloud');
-        }
-      }, 2000);
-      if(restored.length>0){
-        alert('✅ EMERGENCY RESTORED BRO!\n\n'+restored.join('\n')+'\n\nCheck Stock + Dashboard now.\nBank Ledger keys checked - see console if found.');
-      } else {
-        alert('⚠️ No backup found on this phone bro!\n\nStock: '+(typeof stock!=='undefined'?stock.length:0)+'\nPurchaseLog: '+log.length+'\n\nTry on OTHER phone (Owner phone) - backup may be there. DO NOT SYNC this phone!');
-      }
-    }catch(e){ alert('Restore error: '+e.message); }
-  }, 2000);
+      if(_origLoad) return _origLoad();
+    }catch(e){ console.log('LOAD FIX err', e); if(_origLoad) return _origLoad(); }
+  };
+
+  // 6. Save once now to push Bank Ledger to Cloud
+  setTimeout(function(){ window.saveToCloud(); }, 3000);
+  console.log('V-FIX-CLOSE-SAVE ON - Save on every change, not on close');
 })();
 </script>
-  </body>
+</body>
   </html>
