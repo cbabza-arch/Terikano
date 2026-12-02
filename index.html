@@ -2445,109 +2445,45 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-FIX-EVERYTHING-STAY - Hooks renderLedger so Bank Ledger NEVER vanishes again!
+// V-FIX-LEDGER-V3-FIXED - Each tab shows ONLY its own! Bank != Coco != Cash != Credit
 (function(){
-  function getLog(name, fallbackKey){
-    try{ var v = window[name]; if(v && v.length>0) return v; }catch(e){}
-    try{ var s = JSON.parse(localStorage.getItem(fallbackKey||name)||'[]'); if(s && s.length>0) return s; }catch(e){}
-    return [];
+  function getLog(n){ try{ var v = window[n]; if(v && v.length>0) return v; }catch(e){} try{ var s = JSON.parse(localStorage.getItem(n)||'[]'); if(s && s.length>0) return s; }catch(e){} return []; }
+  function getActive(){
+    var els = document.querySelectorAll('*');
+    for(var i=0;i<els.length;i++){ var el = els[i]; if(el.children.length===0){ var t = (el.textContent||'').toUpperCase(); if(t.indexOf('LEDGER')!==-1 && t.indexOf('IN $')!==-1){ if(t.indexOf('COCO')!==-1) return {el:el,want:'coco'}; if(t.indexOf('BANK')!==-1) return {el:el,want:'bank'}; if(t.indexOf('CASH')!==-1) return {el:el,want:'cash'}; if(t.indexOf('CREDIT')!==-1) return {el:el,want:'credit'}; if(t.indexOf('DEBIT')!==-1) return {el:el,want:'debit'}; if(t.indexOf('PROFIT')!==-1) return {el:el,want:'profit'}; } } }
+    return {el:null,want:'bank'};
   }
   function drawAll(){
     try{
-      var purchaseLog = getLog('purchaseLog','purchaseLog');
-      var saleLog = getLog('saleLog','saleLog');
-      try{ if(saleLog.length===0) saleLog = getLog('sales','sales'); }catch(e){}
+      var purchaseLog = getLog('purchaseLog'); var saleLog = getLog('saleLog');
       if(purchaseLog.length===0 && saleLog.length===0) return;
-      var bodyText = document.body.innerText||'';
-      var isLedgerPage = bodyText.indexOf('LEDGER')!==-1 || bodyText.indexOf('Ledger')!==-1;
-      if(!isLedgerPage) return;
-      var wantPay = 'bank';
-      if(bodyText.indexOf('Cash Ledger')!==-1) wantPay = 'cash';
-      else if(bodyText.indexOf('Debit Ledger')!==-1 || bodyText.indexOf('Credit Ledger')!==-1) wantPay = 'credit';
-      else if(bodyText.indexOf('Bank Ledger')!==-1) wantPay = 'bank';
-      try{ if(window.location.hash.indexOf('cash')!==-1) wantPay='cash'; if(window.location.hash.indexOf('debit')!==-1 || window.location.hash.indexOf('credit')!==-1) wantPay='credit'; if(window.location.hash.indexOf('bank')!==-1) wantPay='bank'; }catch(e){}
-      var filteredBuy = []; var totalOut = 0;
-      for(var i=0;i<purchaseLog.length;i++){
-        var q = purchaseLog[i];
-        var pay = ((q.pay||q.method||'bank')+'').toLowerCase();
-        var norm = pay;
-        if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1) norm = 'credit';
-        if(norm===wantPay){ filteredBuy.push(q); totalOut += (q.cost||0)*(q.qty||0); }
-      }
-      var totalSaleIn = 0; var filteredSale = [];
-      for(var s=0;s<saleLog.length;s++){
-        var sl = saleLog[s];
-        var spay = ((sl.pay||sl.method||'cash')+'').toLowerCase();
-        if(spay===wantPay){ filteredSale.push(sl); totalSaleIn += (sl.total||sl.amount|| (sl.sell||0)*(sl.qty||0) || 0); }
-      }
-      var cap = 0;
-      if(wantPay==='bank'){ cap = 1498; try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap = wallet.capital; }catch(e){} }
-      var totalIn = cap + totalSaleIn;
-      var bal = totalIn - totalOut;
-      // Fix IN / OUT / BAL
-      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      var nodes = []; while(walker.nextNode()) nodes.push(walker.currentNode);
-      for(var n=0;n<nodes.length;n++){
-        var t = nodes[n].nodeValue||'';
-        if(t.indexOf('IN $')!==-1) nodes[n].nodeValue = t.replace(/IN \$[\d,\.]+/, 'IN $'+totalIn.toFixed(2));
-        if(t.indexOf('OUT $')!==-1) nodes[n].nodeValue = t.replace(/OUT \$[\d,\.]+/, 'OUT $'+totalOut.toFixed(2));
-        if(t.indexOf('BAL $')!==-1) nodes[n].nodeValue = t.replace(/BAL \$[\d,\.]+/, 'BAL $'+bal.toFixed(2));
-      }
-      // Fix No entries - also fix empty ledger container
-      var allEls = document.querySelectorAll('*');
-      for(var e=0;e<allEls.length;e++){
-        var el = allEls[e];
-        if(el.children.length===0 && (el.textContent||'').trim()==='No entries'){
-          var html = '';
-          if(cap>0) html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Capital added</span><span style="color:green">+$'+cap.toFixed(2)+'</span></div>';
-          for(var j=0;j<filteredBuy.length;j++){
-            var qq = filteredBuy[j]; var tot = (qq.cost||0)*(qq.qty||0);
-            html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Bought '+(qq.qty||0)+' x '+(qq.name||qq.item||'')+'</span><span style="color:red">-$'+tot.toFixed(2)+'</span></div>';
-          }
-          for(var k=0;k<filteredSale.length;k++){
-            var ss = filteredSale[k]; var stot = (ss.total||ss.amount|| (ss.sell||0)*(ss.qty||0) || 0);
-            html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Sold '+(ss.qty||0)+' x '+(ss.name||ss.item||'')+'</span><span style="color:green">+$'+stot.toFixed(2)+'</span></div>';
-          }
-          if(html==='') html = '<div style="padding:8px">No '+wantPay+' entries yet</div>';
-          el.innerHTML = html; el.style.textAlign='left'; break;
-        }
+      var info = getActive(); var wantPay = info.want; var headerEl = info.el; if(!headerEl) return; if(wantPay==='profit') return;
+      var filteredBuy=[]; var totalOut=0;
+      for(var i=0;i<purchaseLog.length;i++){ var q=purchaseLog[i]; var pay=((q.pay||q.method||'bank')+'').toLowerCase(); var norm=pay; if(pay.indexOf('credit')!==-1||pay.indexOf('debit')!==-1||pay.indexOf('later')!==-1) norm='credit'; if(pay.indexOf('coco')!==-1) norm='coco'; if(norm===wantPay){ filteredBuy.push(q); totalOut+=(q.cost||0)*(q.qty||0); } }
+      var totalSaleIn=0; var filteredSale=[];
+      for(var s=0;s<saleLog.length;s++){ var sl=saleLog[s]; var spay=((sl.pay||sl.method||'cash')+'').toLowerCase(); var snorm=spay; if(spay.indexOf('credit')!==-1||spay.indexOf('debit')!==-1) snorm='credit'; if(spay.indexOf('coco')!==-1) snorm='coco'; if(snorm===wantPay){ filteredSale.push(sl); totalSaleIn+=(sl.total||sl.amount||(sl.sell||0)*(sl.qty||0)||0); } }
+      var cap=0; if(wantPay==='bank'){ cap=1498; try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap=wallet.capital; }catch(e){} }
+      var totalIn=cap+totalSaleIn; var bal=totalIn-totalOut;
+      headerEl.textContent = wantPay.toUpperCase()+' LEDGER | IN $'+totalIn.toFixed(2)+' | OUT $'+totalOut.toFixed(2)+' | BAL $'+bal.toFixed(2);
+      var tables=document.querySelectorAll('table'); var ledgerTable=null;
+      for(var ti=0;ti<tables.length;ti++){ var thTxt=(tables[ti].innerText||'').toUpperCase(); if(thTxt.indexOf('DETAIL')!==-1 && thTxt.indexOf('BALANCE')!==-1){ ledgerTable=tables[ti]; break; } }
+      if(!ledgerTable) return;
+      var rowsHtml=''; var runningBal=0;
+      if(cap>0){ runningBal=cap; rowsHtml+='<tr><td></td><td>Capital added</td><td style="color:green">+$'+cap.toFixed(2)+'</td><td></td><td style="color:green">+$'+runningBal.toFixed(2)+'</td></tr>'; }
+      for(var j=0;j<filteredBuy.length;j++){ var qq=filteredBuy[j]; var tot=(qq.cost||0)*(qq.qty||0); runningBal-=tot; rowsHtml+='<tr><td></td><td>Bought '+(qq.qty||0)+' x '+(qq.name||qq.item||'')+'</td><td></td><td style="color:red">-$'+tot.toFixed(2)+'</td><td>'+(runningBal>=0?'+':'')+'$'+runningBal.toFixed(2)+'</td></tr>'; }
+      for(var k=0;k<filteredSale.length;k++){ var ss=filteredSale[k]; var stot=(ss.total||ss.amount||(ss.sell||0)*(ss.qty||0)||0); runningBal+=stot; rowsHtml+='<tr><td></td><td>Sold '+(ss.qty||0)+' x '+(ss.name||ss.item||'')+'</td><td style="color:green">+$'+stot.toFixed(2)+'</td><td></td><td>+$'+runningBal.toFixed(2)+'</td></tr>'; }
+      if(rowsHtml==='') rowsHtml='<tr><td colspan="5" style="text-align:center;padding:10px">No '+wantPay+' entries - Empty is correct bro!</td></tr>';
+      if(window.__lastLedgerTab!==wantPay || (ledgerTable.innerHTML.indexOf('Capital added')!==-1 && wantPay!=='bank')){
+        window.__lastLedgerTab=wantPay;
+        var thead=ledgerTable.querySelector('thead');
+        if(thead){ var oldBodies=ledgerTable.querySelectorAll('tbody'); for(var ob=0;ob<oldBodies.length;ob++) oldBodies[ob].remove(); var newBody=document.createElement('tbody'); newBody.innerHTML=rowsHtml; ledgerTable.appendChild(newBody); }
       }
     }catch(e){}
   }
-  // 1. HOOK renderLedger - Every time app re-renders, we redraw AFTER it! This stops vanish!
-  function hookRender(){
-    try{
-      if(typeof window.renderLedger==='function' && !window.renderLedger.__stayFixed){
-        var _orig = window.renderLedger;
-        var _nw = function(){ var r = _orig.apply(this, arguments); setTimeout(drawAll, 50); setTimeout(drawAll, 200); return r; };
-        _nw.__stayFixed = true; window.renderLedger = _nw;
-        console.log('HOOKED renderLedger - Vanish fixed!');
-      }
-      if(typeof window.render==='function' && !window.render.__stayFixed){
-        var _orig2 = window.render;
-        var _nw2 = function(){ var r = _orig2.apply(this, arguments); setTimeout(drawAll, 50); return r; };
-        _nw2.__stayFixed = true; window.render = _nw2;
-      }
-    }catch(e){}
-  }
-  // 2. WATCHER - If app wipes DOM, watcher redraws in 0.3 sec!
-  var _obs = null;
-  function startWatcher(){
-    try{
-      if(_obs) return;
-      _obs = new MutationObserver(function(){ setTimeout(drawAll, 100); });
-      _obs.observe(document.body, {childList:true, subtree:true});
-    }catch(e){}
-  }
-  hookRender();
-  setInterval(hookRender, 1000);
-  setInterval(drawAll, 1500); // Keep redrawing every 1.5s so it can NEVER vanish
-  setTimeout(startWatcher, 1500);
-  document.addEventListener('click', function(e){
-    var t = e.target.textContent||'';
-    if(t.indexOf('LEDGER')!==-1 || t.indexOf('Bank')!==-1 || t.indexOf('Cash')!==-1 || t.indexOf('Debit')!==-1 || t.indexOf('Credit')!==-1) setTimeout(drawAll, 400);
-  });
-  console.log('V-FIX-EVERYTHING-STAY ON - Never vanishes');
+  function hookRender(){ try{ if(typeof window.renderLedger==='function' && !window.renderLedger.__stayFixed3){ var _o=window.renderLedger; var _n=function(){ var r=_o.apply(this,arguments); setTimeout(drawAll,50); setTimeout(drawAll,250); return r; }; _n.__stayFixed3=true; window.renderLedger=_n; } if(typeof window.render==='function' && !window.render.__stayFixed3){ var _o2=window.render; var _n2=function(){ var r=_o2.apply(this,arguments); setTimeout(drawAll,50); return r; }; _n2.__stayFixed3=true; window.render=_n2; } }catch(e){} }
+  hookRender(); setInterval(hookRender,1000); setInterval(drawAll,1200);
+  document.addEventListener('click', function(e){ var t=e.target.textContent||''; if(t.indexOf('LEDGER')!==-1||t.indexOf('Bank')!==-1||t.indexOf('Cash')!==-1||t.indexOf('Coco')!==-1||t.indexOf('Debit')!==-1||t.indexOf('Credit')!==-1) setTimeout(drawAll,300); });
+  console.log('V-FIX-LEDGER-V3 ON - Each tab only its own!');
 })();
 </script>
 </body>
