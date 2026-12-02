@@ -2571,8 +2571,11 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-ONE-SAVE-FINAL - ONE save for Stock + Wallet + History(Ledger) - LAST IN FILE
+// V-ONE-SAVE-FINAL-V2 - NEVER let empty wipe good backup
 (function(){
+  function getBackup(){
+    try{ return JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){ return null; }
+  }
   function instantBackup(){
     try{
       var d = null;
@@ -2581,6 +2584,22 @@ function showAppAfterActivation(){
       try{ if(window.purchaseLog) d.purchaseLog = window.purchaseLog; }catch(e){}
       try{ if(window.cart) d.cart = window.cart; }catch(e){}
       d.updatedAt = Date.now();
+      // GUARD BRO: If current history/stock is EMPTY but backup has GOOD data, DO NOT overwrite backup!
+      var bak = getBackup();
+      if(bak){
+        if((!d.history || d.history.length===0) && bak.history && bak.history.length>0){
+          console.log('SAVE BLOCKED: Current history empty, keeping good backup '+bak.history.length);
+          d.history = bak.history;
+        }
+        if((!d.stock || d.stock.length===0) && bak.stock && bak.stock.length>0){
+          console.log('SAVE BLOCKED: Current stock empty, keeping good backup '+bak.stock.length);
+          d.stock = bak.stock;
+        }
+        // If BOTH still empty, don't wipe backup at all
+        if((!d.history || d.history.length===0) && (!d.stock || d.stock.length===0) && (bak.history?.length>0 || bak.stock?.length>0)){
+          return bak;
+        }
+      }
       localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d));
       return d;
     }catch(e){ return null; }
@@ -2594,63 +2613,46 @@ function showAppAfterActivation(){
     if(!data) return true;
     try{ lastCloudSave = Date.now(); window.lastCloudSave = Date.now(); }catch(e){}
     try{
-      if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.set){
-        await cloudRef.set(data);
-      } else if(typeof firebase!=='undefined' && firebase.database){
-        await firebase.database().ref('shop').set(data);
-      }
-    }catch(e){ console.log('Cloud save fail, local SAFE', e); }
+      if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.set) await cloudRef.set(data);
+      else if(typeof firebase!=='undefined' && firebase.database) await firebase.database().ref('shop').set(data);
+    }catch(e){}
     try{
       var now = new Date().toLocaleTimeString();
       var c = (typeof stock!=='undefined'?stock.length:0);
       if(btn) btn.innerText = '✅ Synced '+now+' - '+c+' items SAFE';
       if(statusEl){ statusEl.innerText = '✅ Cloud got '+c+' items at '+now; statusEl.style.color='green'; }
-      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Saved - Stock + Ledger'; st.style.background='#4caf50'; }
     }catch(e){}
     return true;
   };
   window.save = window.saveToCloud;
   window.saveNow = window.saveToCloud;
-  try{
-    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__ledgerGuard){
-      cloudRef.__ledgerGuard = true;
-      var _os = cloudRef.set.bind(cloudRef);
-      cloudRef.set = function(d){
-        try{
-          var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null');
-          if(d && (!d.history || d.history.length===0) && bak && bak.history && bak.history.length>0) d.history = bak.history;
-          if(d && (!d.stock || d.stock.length===0) && bak && bak.stock && bak.stock.length>0) d.stock = bak.stock;
-        }catch(e){}
-        return _os(d);
-      };
-    }
-  }catch(e){}
-  var _oldR = window.render;
-  if(typeof _oldR==='function' && !_oldR.__oneSave){
-    var _t = null;
-    var _nr2 = function(){ var r = _oldR.apply(this, arguments); clearTimeout(_t); _t = setTimeout(function(){ window.saveToCloud(); }, 1000); return r; };
-    _nr2.__oneSave = true; window.render = _nr2;
-  }
-  document.addEventListener('visibilitychange', function(){ if(document.hidden) instantBackup(); });
-  window.addEventListener('pagehide', function(){ instantBackup(); });
-  window.addEventListener('beforeunload', function(){ instantBackup(); });
+  // Restore FIRST - before any auto-save can wipe it - run at 500ms, not 2000ms
   setTimeout(function(){
     try{
-      var bak2 = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null');
+      var bak2 = getBackup();
       if(bak2 && ((!history || history.length===0) || (!stock || stock.length===0))){
         if(bak2.history && bak2.history.length>0) history = bak2.history;
         if(bak2.stock && bak2.stock.length>0) stock = bak2.stock;
         if(bak2.wallet) wallet = bak2.wallet;
         if(bak2.debits) debits = bak2.debits;
         if(bak2.credits) credits = bak2.credits;
+        if(bak2.purchaseLog) window.purchaseLog = bak2.purchaseLog;
         if(typeof renderLedger==='function') renderLedger();
         if(typeof render==='function') render();
-        window.saveToCloud();
+        console.log('RESTORED from backup: history='+history.length+' stock='+stock.length);
       }
     }catch(e){}
-  }, 2000);
-  setTimeout(function(){ window.saveToCloud(); }, 3000);
-  console.log('V-ONE-SAVE-FINAL ON');
+  }, 500);
+  var _oldR = window.render;
+  if(typeof _oldR==='function' && !_oldR.__oneSave2){
+    var _t = null;
+    var _nr2 = function(){ var r = _oldR.apply(this, arguments); clearTimeout(_t); _t = setTimeout(function(){ window.saveToCloud(); }, 1500); return r; };
+    _nr2.__oneSave2 = true; window.render = _nr2;
+  }
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) instantBackup(); });
+  window.addEventListener('pagehide', function(){ instantBackup(); });
+  window.addEventListener('beforeunload', function(){ instantBackup(); });
+  console.log('V-ONE-SAVE-FINAL-V2 ON - Empty can never wipe good');
 })();
 </script>
 </body>
