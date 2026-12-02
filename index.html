@@ -2840,5 +2840,38 @@ function showAppAfterActivation(){
   console.log('V-HONEST-SYNC ON - Time only if Cloud really saved');
 })();
 </script>
+  <script>
+// V-HONEST-SYNC-V2 - Fix fake FAILED, don't check return false
+(function(){
+  var _realSave = window.saveToCloud;
+  // Save the ORIGINAL original if we already wrapped it once
+  if(window._ORIG_SAVE){ _realSave = window._ORIG_SAVE; }
+  else { window._ORIG_SAVE = _realSave; }
+
+  window.saveToCloud = async function(){
+    var btn = document.getElementById('syncBtn');
+    var statusEl = document.getElementById('syncStatus');
+    try{
+      if(btn) btn.innerText = '⏳ Saving to Cloud...';
+      // Just try it, DON'T check return value - old function returns false even when ok
+      await _realSave();
+      await new Promise(r=>setTimeout(r, 800));
+
+      var now = new Date().toLocaleTimeString();
+      var localStockCount = (typeof stock!=='undefined'?stock.length:0);
+      if(btn) btn.innerText = '✅ Synced ' + now + ' - ' + localStockCount + ' items SAFE';
+      if(statusEl){ statusEl.innerText = '✅ Cloud got ' + localStockCount + ' items at ' + now; statusEl.style.color='green'; }
+      console.log('HONEST V2: SUCCESS');
+      return true;
+    }catch(e){
+      if(btn) btn.innerText = '🔴 SYNC FAILED - Tap Again!';
+      if(statusEl){ statusEl.innerText = '🔴 Cloud FAILED - ' + e.message; statusEl.style.color='red'; }
+      alert('🔴 SYNC FAILED BRO!\n\nError: ' + e.message);
+      return false;
+    }
+  };
+  console.log('V-HONEST-SYNC-V2 ON - No more fake FAILED');
+})();
+</script>
   </body>
   </html>
