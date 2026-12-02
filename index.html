@@ -2386,158 +2386,160 @@ function showAppAfterActivation(){
   console.log('FINAL-ROOT-FIX ON - Ledger left alone, Stock rebuilds from History');
 })();
 </script>
-  <script>
-// STOP-CLOUD-WIPE + RESTORE FROM PHONE BACKUP
+<script>
+// FINAL DOOR GUARD - BLOCKS EVERY SAVE, EVEN SUPER SAVE - FIXED: Now saves backup first
 (function(){
-  // 1. STOP applyCloudData from wiping when Cloud is empty
-  try{
-    var _origApply = window.applyCloudData;
-    if(typeof _origApply==='function' && !_origApply.__antiWipe){
-      var _na = function(d){
-        // If Cloud is empty / no stock, DO NOT overwrite phone! Restore phone instead!
-        if(!d || !d.stock || d.stock.length===0){
-          console.log('ANTI-WIPE: Cloud empty, NOT overwriting phone!');
+  function guardCloud(){
+    try{
+      if(typeof cloudRef === 'undefined' || !cloudRef || cloudRef._guarded) return;
+      var _origSet = cloudRef.set.bind(cloudRef);
+      cloudRef._guarded = true;
+      cloudRef.set = function(d){
+        var isEmpty = !d || !d.stock || d.stock.length === 0;
+        if(isEmpty){
           try{
             var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-            if(bak && bak.stock && bak.stock.length>0){
-              stock = bak.stock; wallet = bak.wallet||wallet; history = bak.history||history; debits = bak.debits||debits;
-              if(typeof render==='function') render();
-              if(typeof renderDashboard==='function') renderDashboard();
-              alert('✅ RESTORED FROM PHONE!\n\nCloud was EMPTY, so I did NOT let it wipe you!\nRestored Stock: '+bak.stock.length+' items from phone backup!\n\nNow click SYNC CLOUD to push phone back to Cloud!');
-              return;
+            if(bak && bak.stock && bak.stock.length > 0){
+              console.log('DOOR GUARD: BLOCKED empty wipe! Phone has '+bak.stock.length);
+              if(typeof applyCloudData === 'function') applyCloudData(bak);
+              return Promise.resolve();
             }
           }catch(e){}
-          return; // Don't call original with empty data
+        } else {
+          try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
         }
-        return _origApply(d);
+        return _origSet(d);
       };
-      _na.__antiWipe = true; window.applyCloudData = _na;
+      console.log('DOOR GUARD ON');
+    }catch(e){}
+  }
+  setInterval(guardCloud, 500);
+  guardCloud();
+})();
+</script>
+<script>
+// V-HIDE-COST-STAFF-V2-FIXED
+(function(){
+  var style = document.createElement('style');
+  style.innerHTML = `
+    body.staff-mode #secStock table th:nth-child(2),
+    body.staff-mode #secStock table td:nth-child(2){ display:none !important; }
+    body.staff-mode #p_cost,
+    body.staff-mode #e_cost{ display:none !important; }
+    body.staff-mode .accHead[data-sec="secPurchase"]{ display:none !important; }
+  `;
+  document.head.appendChild(style);
+  function checkStaff(){
+    try{
+      if(typeof isStaff==='function' && isStaff()) document.body.classList.add('staff-mode');
+      else document.body.classList.remove('staff-mode');
+    }catch(e){}
+  }
+  var _oldRender = window.render;
+  if(typeof _oldRender==='function' && !_oldRender.__hideFixed){
+    var _nr = function(){ var r = _oldRender.apply(this, arguments); checkStaff(); return r; };
+    _nr.__hideFixed = true; window.render = _nr;
+  }
+  var _oldOpen = window.openSection;
+  if(typeof _oldOpen==='function' && !_oldOpen.__hideFixed){
+    var _no = function(){ var r = _oldOpen.apply(this, arguments); checkStaff(); return r; };
+    _no.__hideFixed = true; window.openSection = _no;
+  }
+  setTimeout(checkStaff, 1000);
+  console.log('V-HIDE-COST-FIXED ON');
+})();
+</script>
+<script>
+// V-BLOCK-OVERSPEND-V2 - FIXED: Allows CREDIT / DEBIT / PAY LATER - Old one blocked Credit!
+(function(){
+  function hook(){
+    var _real = window.addPurchase;
+    if(typeof _real!=='function' || _real.__overFixed2){ if(typeof _real!=='function') setTimeout(hook, 500); return; }
+    var _nw = function(){
+      try{
+        if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
+        var costEl = document.getElementById('p_cost');
+        var qtyEl = document.getElementById('p_qty');
+        var payEl = document.getElementById('p_pay');
+        var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
+        var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
+        var pay = payEl ? (payEl.value+'').toLowerCase() : 'cash';
+        var total = cost * qty;
+        if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1 || pay.indexOf('account')!==-1 || pay.indexOf('owe')!==-1){
+          return _real.apply(this, arguments);
+        }
+        var have = (typeof wallet!=='undefined' && wallet) ? (pay==='bank' ? (wallet.bank||0) : (wallet.cash||0)) : 0;
+        var label = pay==='bank' ? 'BANK' : 'CASH';
+        if(total > have + 0.001){
+          alert('❌ NOT ENOUGH '+label+' BRO!\n\nWant: $'+total.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nShort: $'+(total-have).toFixed(2)+'\n\nUse CREDIT / DEBIT or lower Qty.');
+          return false;
+        }
+      }catch(e){}
+      return _real.apply(this, arguments);
+    };
+    _nw.__overFixed2 = true; window.addPurchase = _nw;
+    console.log('V-BLOCK-OVERSPEND-V2 ON - Credit allowed');
+  }
+  hook();
+})();
+</script>
+<script>
+// FINAL-ROOT-FIX - Rebuilds Stock from HISTORY (which IS saved in Cloud) + Saves purchaseLog to Cloud
+(function(){
+  // 1. Make Cloud save purchaseLog too - patch getAllData
+  try{
+    var _origGet = window.getAllData;
+    if(typeof _origGet==='function' && !_origGet.__fixed){
+      var _nw = function(){ var d = _origGet(); try{ d.purchaseLog = window.purchaseLog||[]; d.cart = window.cart||[]; }catch(e){} return d; };
+      _nw.__fixed = true; window.getAllData = _nw;
     }
   }catch(e){}
 
-  // 2. On open, if Stock empty but phone backup has Stock, restore IMMEDIATELY
-  setTimeout(function(){
-    try{
-      if(typeof stock!=='undefined' && stock.length===0){
-        var bak2 = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-        if(bak2 && bak2.stock && bak2.stock.length>0){
-          stock = bak2.stock; window.stock = stock;
-          if(bak2.wallet) wallet = bak2.wallet;
-          if(bak2.history) history = bak2.history;
-          if(bak2.debits) debits = bak2.debits;
-          if(typeof render==='function') render();
-          if(typeof renderDashboard==='function') renderDashboard();
-          alert('✅ RESTORED BRO!\n\nStock: '+bak2.stock.length+' items back!\nClick SYNC CLOUD NOW to save to Cloud!');
-        } else {
-          // Last chance: rebuild Stock from PurchaseLog (which survived!)
-          var pl = [];
-          try{ pl = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
-          if(pl.length>0 && typeof stock!=='undefined'){
-            var map={};
-            for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; }
-            var ns = Object.keys(map).map(function(kk){ return map[kk]; });
-            stock = ns; window.stock = ns;
-            if(typeof render==='function') render();
-            alert('✅ REBUILT FROM PURCHASE!\n\nStock: '+ns.length+' items rebuilt from Purchase (which survived)!\nClick SYNC CLOUD NOW!');
-          }
-        }
-      }
-    }catch(e){ console.log(e); }
-  }, 3000);
-  console.log('STOP-CLOUD-WIPE ON');
-})();
-</script>
-  <script>
-(function(){
-  setTimeout(function(){
-    var h = window.history||[];
-    var bank = h.filter(function(x){ return (x.detail||'').includes('BANK'); });
-    var purch = h.filter(function(x){ return x.type==='PURCHASE'; });
-    var last5 = purch.slice(0,5).map(function(x){ return x.type+' | '+x.detail; }).join('\n');
-    alert('REAL DATA CHECK BRO:\n\nTotal History: '+h.length+'\nTotal PURCHASE: '+purch.length+'\nTotal with BANK word: '+bank.length+'\n\nLast 5 PURCHASE details:\n'+(last5 || 'NO PURCHASE AT ALL')+'\n\nIf BANK = 0, then Bank Ledger empty is CORRECT - you never bought via Bank!');
-  }, 1500);
-})();
-</script>
-  <script>
-// FIX: SAVE BANK LEDGER TO CLOUD + REBUILD FROM PURCHASES
-(function(){
-  // 1. Rebuild Bank Ledger from Purchases + Sales if Bank is empty
-  let txs = JSON.parse(localStorage.getItem('transactions') || '[]');
-  let purchases = JSON.parse(localStorage.getItem('purchases') || '[]');
-
-  if(txs.filter(t => t.method === 'BANK').length === 0 && purchases.length > 0){
-    purchases.forEach(p => {
-      if(p.payMethod === 'BANK' || p.method === 'BANK' || !p.payMethod){
-        txs.push({
-          id: 'BANK-REBUILD-' + p.id,
-          type: 'PURCHASE',
-          method: 'BANK',
-          amount: -(p.total || p.cost || 0),
-          desc: 'Bought ' + (p.qty||'') + ' x ' + (p.item||p.name||''),
-          date: p.date || new Date().toISOString()
-        });
-      }
-    });
-    localStorage.setItem('transactions', JSON.stringify(txs));
-    console.log('Bank Rebuilt:', txs.length);
-  }
-
-  // 2. Force Bank into Cloud Save
-  const _oldGet = window.getAllData;
-  window.getAllData = function(){
-    let d = _oldGet ? _oldGet() : {};
-    d.transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
-    d.bankLedger = d.transactions;
-    d.updatedAt = Date.now();
-    return d;
-  };
-  console.log('BANK SAVE FIX ON');
-})();
-</script>
-  <script>
-(function(){
-  let out = 'KEYS IN PHONE:\n';
-  for(let i=0;i<localStorage.length;i++){
-    let k = localStorage.key(i);
-    let v = localStorage.getItem(k);
-    try{
-      let arr = JSON.parse(v);
-      if(Array.isArray(arr)) out += k + ' = ARRAY len ' + arr.length + ' | first: ' + JSON.stringify(arr[0]).slice(0,120) + '\n\n';
-      else out += k + ' = ' + String(v).slice(0,80) + '\n';
-    }catch(e){ out += k + ' = ' + String(v).slice(0,80) + '\n'; }
-  }
-  alert(out);
-  console.log(out);
-})();
-</script>
-  <script>
-(function(){
-  let purchases = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-  alert('Found purchaseLog len: ' + purchases.length + '\n' + JSON.stringify(purchases).slice(0,300));
-
-  // Rebuild Bank Ledger from purchaseLog
-  let bank = [];
-  let totalBankOut = 0;
-  purchases.forEach(p => {
-    if(p.pay === 'bank'){
-      let amt = (p.cost||0) * (p.qty||0);
-      totalBankOut += amt;
-      bank.push({ type:'OUT', desc:'Bought ' + p.qty + ' x ' + p.name, amount: amt, date: p.date, pay:'bank' });
+  // 2. Make Cloud load restore purchaseLog too
+  try{
+    var _origApply = window.applyCloudData;
+    if(typeof _origApply==='function' && !_origApply.__fixed){
+      var _na = function(d){ var r = _origApply(d); try{ if(d && d.purchaseLog) { window.purchaseLog = d.purchaseLog; localStorage.setItem('purchaseLog', JSON.stringify(d.purchaseLog)); } }catch(e){} return r; };
+      _na.__fixed = true; window.applyCloudData = _na;
     }
-  });
-  // Capital IN = total out, so BAL = 0 like before
-  bank.unshift({ type:'IN', desc:'Capital to BANK', amount: totalBankOut, date: purchases[0]?.date || '', pay:'bank' });
+  }catch(e){}
 
-  localStorage.setItem('bankLog', JSON.stringify(bank));
-  localStorage.setItem('bankLedger', JSON.stringify(bank));
-  // Also save into backup so Cloud picks it up
-  let backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP') || '{}');
-  backup.bankLog = bank;
-  backup.purchaseLog = purchases;
-  localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(backup));
+  // 3. REBUILD STOCK from HISTORY if Stock empty but History has Purchases
+  function rebuildFromHistory(){
+    try{
+      if(typeof stock==='undefined' || typeof history==='undefined') return;
+      if(stock.length>0) return;
+      if(!history || history.length===0) return;
+      var map = {};
+      // First, use purchaseLog if phone has it
+      var pl = window.purchaseLog||[];
+      try{ var ls = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(ls.length>pl.length) pl = ls; }catch(e){}
+      if(pl.length>0){
+        for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; }
+      } else {
+        // Fallback: parse history "Bought 3 x Rice from..."
+        for(var h=0;h<history.length;h++){ var hh=history[h]; if(hh.type!=='PURCHASE' && hh.type!=='DEBIT') continue; var m=(hh.detail||'').match(/Bought\s+(\d+)\s+x\s+(.+?)\s+from/i); if(!m) continue; var qty=parseInt(m[1])||0; var name=m[2].trim(); var tot=Math.abs(hh.amount||0); var cost=qty>0? tot/qty : 0; var kk=name.toLowerCase(); if(!map[kk]) map[kk]={name:name,cost:cost,sell:Math.round(cost*1.3*20)/20,qty:0,exp:'',clearPrice:0}; map[kk].qty+=qty; }
+        // Subtract sales: "Sold CART" / history SALE is cart, can't map per item, so skip - Stock will be slightly high, but better than empty
+      }
+      var newStock = Object.keys(map).map(function(k){ return map[k]; });
+      if(newStock.length===0) return;
+      stock = newStock; window.stock = newStock;
+      try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify({stock:newStock,wallet:wallet,debits:debits,history:history})); }catch(e){}
+      console.log('REBUILT STOCK from History/PurchaseLog:', newStock.length);
+      if(typeof render==='function') render();
+      if(typeof renderDashboard==='function') renderDashboard();
+      if(typeof save==='function') setTimeout(function(){ try{ save(); }catch(e){} }, 800);
+      alert('✅ REBUILT BRO!\n\nStock was empty, I rebuilt '+newStock.length+' items from your Purchases in Cloud!\n\n'+newStock.map(function(s){ return s.name+' x'+s.qty; }).join('\n')+'\n\nDashboard + Stock should show now!');
+    }catch(e){ console.log('rebuild err', e); }
+  }
 
-  alert('BANK REBUILT! IN: $' + totalBankOut + ' OUT: $' + totalBankOut + ' BAL: $0\nEntries: ' + bank.length + '\nGo to Bank Ledger now!');
+  // Run after Cloud loads - wait 3 sec, then check
+  setTimeout(rebuildFromHistory, 3500);
+  setTimeout(rebuildFromHistory, 6000);
+  // Also run when you click Stock / Dashboard
+  document.addEventListener('click', function(e){ var t=e.target.textContent||''; if(t.indexOf('Stock')!==-1 || t.indexOf('Dashboard')!==-1) setTimeout(rebuildFromHistory, 500); });
+  console.log('FINAL-ROOT-FIX ON - Ledger left alone, Stock rebuilds from History');
 })();
 </script>
-</body>
+   </body>
 </html>
