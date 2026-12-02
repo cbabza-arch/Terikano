@@ -2442,81 +2442,111 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-DIAGNOSE - Find REAL variable names your Stock + Ledger use
+// V-FINAL-FIX - Rebuild BEFORE save, Never save empty, + Diagnose
 (function(){
+  var cloudLoaded = false;
   function getDB(){
     if(window.db) return window.db;
     try{ if(typeof db!=='undefined' && db) return db; }catch(e){}
     try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database(); }catch(e){}
     return null;
   }
-  // Sync to ALL possible names - so WHATEVER your page reads, it finds data!
+  function rebuildFromLog(){
+    try{
+      var log = window.purchaseLog || [];
+      if(log.length===0){ try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){} }
+      if(log.length===0) return false;
+      var changed = false;
+      if((!stock || stock.length===0) && log.length>0){
+        var map = {};
+        for(var i=0;i<log.length;i++){
+          var p = log[i];
+          var nm = (p.name||p.item||'').trim(); if(!nm) continue;
+          var k = nm.toLowerCase();
+          if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
+          map[k].qty += (p.qty||0);
+          map[k].cost = p.cost||map[k].cost;
+          if(!map[k].sell){
+            try{ map[k].sell = (typeof calcMySell==='function') ? calcMySell(map[k].cost) : Math.round(map[k].cost*1.3*20)/20; }catch(e){ map[k].sell = map[k].cost; }
+          }
+        }
+        stock = Object.keys(map).map(function(k){ return map[k]; });
+        changed = true;
+      }
+      if((!history || history.length===0) && log.length>0){
+        history = [];
+        for(var j=0;j<log.length;j++){
+          var q = log[j];
+          var total = (q.cost||0)*(q.qty||0);
+          var pay = (q.pay||q.method||'bank').toLowerCase();
+          history.push({
+            type:'purchase', kind:'purchase', action:'purchase',
+            name:q.name||q.item||'', item:q.name||q.item||'',
+            qty:q.qty||0, quantity:q.qty||0,
+            cost:q.cost||0, price:q.cost||0,
+            total:total, amount:total, value:total,
+            pay:pay, method:pay, wallet:pay, account:pay,
+            date:q.date||q.time||new Date().toISOString(),
+            time:q.time||Date.now(), ts:Date.now(),
+            desc:'Bought '+(q.qty||0)+' x '+(q.name||''), note:'Bought '+(q.qty||0)+' x '+(q.name||'')
+          });
+        }
+        changed = true;
+      }
+      return changed;
+    }catch(e){ return false; }
+  }
   function syncAll(){
     try{
+      rebuildFromLog();
       var s = (typeof stock!=='undefined' ? stock : []);
       var h = (typeof history!=='undefined' ? history : []);
-      var pl = window.purchaseLog || [];
-      // Stock aliases
-      window.stock = s; window.inventory = s; window.items = s; window.products = s; window.stockList = s; window.allStock = s;
+      window.stock = s; window.inventory = s; window.items = s; window.products = s; window.stockList = s;
       try{ inventory = s; }catch(e){}
       try{ items = s; }catch(e){}
       try{ products = s; }catch(e){}
-      // Ledger aliases
-      window.history = h; window.transactions = h; window.ledger = h; window.ledgerHistory = h; window.allHistory = h; window.sales = h;
+      window.history = h; window.transactions = h; window.ledger = h; window.ledgerHistory = h;
       try{ transactions = h; }catch(e){}
       try{ ledger = h; }catch(e){}
-      window.purchaseLog = pl;
-      try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify({stock:s,history:h,purchaseLog:pl})); }catch(e){}
-    }catch(e){ console.log('sync err', e); }
+    }catch(e){}
   }
   window.syncAll = syncAll;
-
-  // DIAGNOSE button - Tap AFTER login, in STOCK page
-  setTimeout(function(){
-    try{
-      var b = document.getElementById('showDataBtn');
-      if(!b){
-        b = document.createElement('button');
-        b.id = 'showDataBtn';
-        b.style.cssText = 'position:fixed;top:5px;right:5px;z-index:99999;background:#ffcc00;color:#000;padding:8px 12px;border-radius:10px;font-weight:bold;border:2px solid #000;';
-        document.body.appendChild(b);
-      }
-      b.innerText = '🔍 DIAGNOSE';
-      b.onclick = function(){
-        syncAll();
-        try{ if(typeof render==='function') render(); }catch(e){}
-        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-        try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
-        // What is on screen right now?
-        var tables = document.querySelectorAll('table');
-        var tableInfo = 'Tables on page: '+tables.length+'\n';
-        for(var i=0;i<tables.length;i++){
-          var rows = tables[i].querySelectorAll('tr').length;
-          var txt = tables[i].innerText.substring(0,120).replace(/\n/g,' | ');
-          tableInfo += 'Table'+i+': '+rows+' rows - '+txt+'\n';
-        }
-        var sLen = (typeof stock!=='undefined'?stock.length:'?');
-        var hLen = (typeof history!=='undefined'?history.length:'?');
-        var plLen = window.purchaseLog?window.purchaseLog.length:0;
-        var winStock = window.stock?window.stock.length:'?';
-        alert('🔍 DIAGNOSE BRO\n\nMy stock var: '+sLen+'\nwindow.stock: '+winStock+'\nMy history var: '+hLen+'\nPurchaseLog: '+plLen+'\n\n'+tableInfo+'\n\nScreenshot this and send me bro!');
-      };
-    }catch(e){}
-  }, 2000);
-
-  // Keep syncing + saving to Cloud, no wipe
-  var cloudLoaded = false;
   window.saveToCloud = async function(){
-    if(!cloudLoaded) return false;
+    if(!cloudLoaded){
+      console.log('SAVE BLOCKED - Cloud not loaded yet');
+      return false;
+    }
+    // CRITICAL BRO: Rebuild FIRST, NEVER save empty if PurchaseLog has data!
+    var did = rebuildFromLog();
+    syncAll();
+    // If stock still 0 but PurchaseLog has 3, DO NOT SAVE - would wipe Cloud!
+    if((!stock || stock.length===0) && window.purchaseLog && window.purchaseLog.length>0){
+      console.log('SAVE BLOCKED - Stock 0 but PurchaseLog has data, would wipe Cloud!');
+      return false;
+    }
     try{
-      syncAll();
-      var d = {stock: (typeof stock!=='undefined'?stock:[]), wallet: (typeof wallet!=='undefined'?wallet:{}), history: (typeof history!=='undefined'?history:[]), credits: (typeof credits!=='undefined'?credits:[]), debits: (typeof debits!=='undefined'?debits:[]), notes: (typeof notes!=='undefined'?notes:[]), purchaseLog: window.purchaseLog||[], updatedAt: Date.now()};
-      try{ if(window.getAllData){ var g = window.getAllData(); if(g) d = Object.assign(d, g); } }catch(e){}
+      // DO NOT use getAllData bro - it returns empty and wipes Cloud! Build our own data only!
+      var d = {
+        stock: (typeof stock!=='undefined'?stock:[]),
+        wallet: (typeof wallet!=='undefined'?wallet:{}),
+        history: (typeof history!=='undefined'?history:[]),
+        credits: (typeof credits!=='undefined'?credits:[]),
+        debits: (typeof debits!=='undefined'?debits:[]),
+        notes: (typeof notes!=='undefined'?notes:[]),
+        purchaseLog: window.purchaseLog||[],
+        cart: window.cart||[],
+        updatedAt: Date.now()
+      };
+      try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify(d)); }catch(e){}
       var db = getDB(); if(db) await db.ref('shop').set(d);
+      var btn = document.getElementById('syncBtn');
+      if(btn) btn.innerText = '✅ Saved to Cloud - '+d.stock.length+' items';
+      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Cloud Saved'; st.style.background='#4caf50'; }
       return true;
     }catch(e){ return false; }
   };
   window.save = window.saveToCloud;
+  window.saveNow = window.saveToCloud;
   window.load = async function(){
     try{
       var db = getDB(); if(!db) return;
@@ -2531,27 +2561,51 @@ function showAppAfterActivation(){
       if(cd.notes) notes = cd.notes;
       if(cd.purchaseLog) window.purchaseLog = cd.purchaseLog;
       if(cd.cart) window.cart = cd.cart;
+      var did = rebuildFromLog();
       syncAll();
       cloudLoaded = true;
       if(typeof render==='function') render();
       if(typeof renderLedger==='function') renderLedger();
       if(typeof renderDashboard==='function') renderDashboard();
-      alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger History: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+'\n\nTap OK, Login OWNER, Go to STOCK, Tap 🔍 DIAGNOSE button top-right, Screenshot that popup!');
+      if(typeof updateWallet==='function') updateWallet();
+      alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger History: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+(did ? '\n\n✅ REBUILT from Purchases!' : '')+'\n\nTap OK, Login OWNER, Go to STOCK, Tap 🔍 DIAGNOSE');
+      if(did) setTimeout(function(){ window.saveToCloud(); }, 1000);
     }catch(e){ cloudLoaded = true; }
   };
-  // Re-sync after login / section open - because login may reset variables
+  setTimeout(function(){
+    try{
+      var b = document.getElementById('showDataBtn');
+      if(!b){
+        b = document.createElement('button');
+        b.id = 'showDataBtn';
+        b.style.cssText = 'position:fixed;top:5px;right:5px;z-index:99999;background:#ffcc00;color:#000;padding:8px 12px;border-radius:10px;font-weight:bold;border:2px solid #000;';
+        document.body.appendChild(b);
+      }
+      b.innerText = '🔍 DIAGNOSE';
+      b.onclick = function(){
+        syncAll();
+        try{ if(typeof render==='function') render(); }catch(e){}
+        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
+        var tables = document.querySelectorAll('table');
+        var info = 'Tables: '+tables.length+'\n';
+        for(var i=0;i<tables.length;i++){
+          var rows = tables[i].querySelectorAll('tr').length;
+          var txt = tables[i].innerText.substring(0,120).replace(/\n/g,' | ');
+          info += 'Table'+i+': '+rows+' rows - '+txt+'\n';
+        }
+        alert('🔍 DIAGNOSE BRO\n\nMy stock: '+(typeof stock!=='undefined'?stock.length:'?')+'\nMy history: '+(typeof history!=='undefined'?history.length:'?')+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+'\n\n'+info+'\nScreenshot this bro!');
+      };
+    }catch(e){}
+  }, 2000);
   var _oldOpen = window.openSection;
-  if(typeof _oldOpen==='function' && !_oldOpen.__diag){
+  if(typeof _oldOpen==='function' && !_oldOpen.__finalFix){
     var _no = function(){ var r = _oldOpen.apply(this, arguments); setTimeout(function(){ syncAll(); try{ if(typeof render==='function') render(); }catch(e){} try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){} }, 500); return r; };
-    _no.__diag = true; window.openSection = _no;
+    _no.__finalFix = true; window.openSection = _no;
   }
-  var _oldR = window.render;
-  if(typeof _oldR==='function' && !_oldR.__diag){
-    var _nr = function(){ syncAll(); var r = _oldR.apply(this, arguments); return r; };
-    _nr.__diag = true; window.render = _nr;
-  }
+  document.addEventListener('visibilitychange', function(){ if(document.hidden){ try{ window.saveToCloud(); }catch(e){} } });
+  window.addEventListener('pagehide', function(){ try{ window.saveToCloud(); }catch(e){} });
   setTimeout(function(){ window.load(); }, 1000);
-  console.log('V-DIAGNOSE ON');
+  console.log('V-FINAL-FIX ON - Rebuild before save, Never save empty');
 })();
 </script>
 </body>
