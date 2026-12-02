@@ -2932,54 +2932,57 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V-FINAL - ALL FIXES IN 1 BRO - NO MORE GROWING BRO
+// V17 - KILL THE 1-KILLER BRO
 (function(){
-  // 1. NO POPUP BRO - block V9B popup bro
-  var oldAlert = window.alert;
-  window.alert = function(m){
-    var s = String(m||'');
-    if(s.indexOf('V9B')!==-1 || s.indexOf('FIXED')!==-1) return;
-    return oldAlert(m);
-  };
+  var lastTyped = '';
+  var userPressedDelete = false;
+  var lastFocusedQty = null;
 
-  // 2. QTY NORMAL + KEEP 1 BRO - no clone, no fight bro
-  var lastGood = '', wasDelete = false;
+  // 1. Watch EVERY key bro
   document.addEventListener('keydown', function(e){
-    if(e.target && e.target.tagName==='INPUT'){
-      var id = (e.target.id||'').toLowerCase();
-      if(id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1){
-        wasDelete = (e.key==='Backspace'||e.key==='Delete');
-        lastGood = e.target.value;
-      }
-    }
-  }, true);
-
-  document.addEventListener('input', function(e){
     var el = e.target;
     if(!el || el.tagName!=='INPUT') return;
     var id = (el.id||'').toLowerCase();
     if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
-    // Only fix 1 case bro: was 1, now empty, user did NOT press delete = app deleted it bro
-    if(el.value==='' && lastGood==='1' && !wasDelete){
-      setTimeout(function(){ if(el.value==='' && document.activeElement===el) el.value='1'; }, 50);
+    lastFocusedQty = el;
+    userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
+    // If user types 1 bro, remember bro
+    if(e.key==='1') lastTyped = '1';
+    // STOP app from auto-adding when you type 1 bro - block Enter / auto-submit on 1 bro
+    if(el.value==='1' && (e.key==='Enter')){
+      e.stopPropagation();
+      e.preventDefault();
     }
-    if(el.value!=='') lastGood = el.value;
   }, true);
 
-  // 3. RETURN FIX BRO - refresh + fix return sign bro
-  document.addEventListener('click', function(e){
-    var b = e.target.closest ? e.target.closest('button') : null;
-    if(!b) return;
-    if((b.textContent||'').toUpperCase().indexOf('RETURN')===-1) return;
-    [500,1500,2500].forEach(function(d){
-      setTimeout(function(){
-        try{ if(typeof save==='function') save(); }catch(err){}
-        try{ if(typeof render==='function') render(); }catch(err){}
-        try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
-        try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
-      }, d);
-    });
+  // 2. Watch EVERY change bro - input, keyup, change, blur bro
+  ['input','keyup','change'].forEach(function(ev){
+    document.addEventListener(ev, function(e){
+      var el = e.target;
+      if(!el || el.tagName!=='INPUT') return;
+      var id = (el.id||'').toLowerCase();
+      if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
+      // If app cleared 1 without delete bro, RESTORE INSTANT bro, not 50ms bro!
+      if(el.value==='' && lastTyped==='1' && !userPressedDelete){
+        el.value = '1';
+        try{ el.setSelectionRange(1,1); }catch(err){}
+      }
+      if(el.value!=='') lastTyped = el.value;
+    }, true);
   });
+
+  // 3. GUARD DOG bro - checks every 100ms bro, if 1 disappeared, bring back bro!
+  // This catches ANY code - even if it clears on timer / re-render bro!
+  setInterval(function(){
+    try{
+      var el = lastFocusedQty;
+      if(!el || document.activeElement!==el) return;
+      if(el.value==='' && lastTyped==='1' && !userPressedDelete){
+        el.value = '1';
+        try{ el.setSelectionRange(1,1); }catch(err){}
+      }
+    }catch(err){}
+  }, 100);
 })();
 </script>
 </body>
