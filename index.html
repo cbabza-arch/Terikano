@@ -2442,7 +2442,7 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-FINAL-FIX - Rebuild BEFORE save, Never save empty, + Diagnose
+// V-FINAL-RELOAD - Save rebuilt to Cloud, then Reload so ORIGINAL app loads it
 (function(){
   var cloudLoaded = false;
   function getDB(){
@@ -2479,80 +2479,30 @@ function showAppAfterActivation(){
           var q = log[j];
           var total = (q.cost||0)*(q.qty||0);
           var pay = (q.pay||q.method||'bank').toLowerCase();
-          history.push({
-            type:'purchase', kind:'purchase', action:'purchase',
-            name:q.name||q.item||'', item:q.name||q.item||'',
-            qty:q.qty||0, quantity:q.qty||0,
-            cost:q.cost||0, price:q.cost||0,
-            total:total, amount:total, value:total,
-            pay:pay, method:pay, wallet:pay, account:pay,
-            date:q.date||q.time||new Date().toISOString(),
-            time:q.time||Date.now(), ts:Date.now(),
-            desc:'Bought '+(q.qty||0)+' x '+(q.name||''), note:'Bought '+(q.qty||0)+' x '+(q.name||'')
-          });
+          history.push({type:'purchase', kind:'purchase', name:q.name||q.item||'', item:q.name||q.item||'', qty:q.qty||0, cost:q.cost||0, total:total, amount:total, pay:pay, method:pay, date:q.date||q.time||new Date().toISOString(), time:q.time||Date.now(), desc:'Bought '+(q.qty||0)+' x '+(q.name||'')});
         }
         changed = true;
       }
       return changed;
     }catch(e){ return false; }
   }
-  function syncAll(){
-    try{
-      rebuildFromLog();
-      var s = (typeof stock!=='undefined' ? stock : []);
-      var h = (typeof history!=='undefined' ? history : []);
-      window.stock = s; window.inventory = s; window.items = s; window.products = s; window.stockList = s;
-      try{ inventory = s; }catch(e){}
-      try{ items = s; }catch(e){}
-      try{ products = s; }catch(e){}
-      window.history = h; window.transactions = h; window.ledger = h; window.ledgerHistory = h;
-      try{ transactions = h; }catch(e){}
-      try{ ledger = h; }catch(e){}
-    }catch(e){}
-  }
-  window.syncAll = syncAll;
   window.saveToCloud = async function(){
-    if(!cloudLoaded){
-      console.log('SAVE BLOCKED - Cloud not loaded yet');
-      return false;
-    }
-    // CRITICAL BRO: Rebuild FIRST, NEVER save empty if PurchaseLog has data!
-    var did = rebuildFromLog();
-    syncAll();
-    // If stock still 0 but PurchaseLog has 3, DO NOT SAVE - would wipe Cloud!
-    if((!stock || stock.length===0) && window.purchaseLog && window.purchaseLog.length>0){
-      console.log('SAVE BLOCKED - Stock 0 but PurchaseLog has data, would wipe Cloud!');
-      return false;
-    }
+    if(!cloudLoaded) return false;
+    rebuildFromLog();
+    if((!stock || stock.length===0) && window.purchaseLog && window.purchaseLog.length>0) return false;
     try{
-      // DO NOT use getAllData bro - it returns empty and wipes Cloud! Build our own data only!
-      var d = {
-        stock: (typeof stock!=='undefined'?stock:[]),
-        wallet: (typeof wallet!=='undefined'?wallet:{}),
-        history: (typeof history!=='undefined'?history:[]),
-        credits: (typeof credits!=='undefined'?credits:[]),
-        debits: (typeof debits!=='undefined'?debits:[]),
-        notes: (typeof notes!=='undefined'?notes:[]),
-        purchaseLog: window.purchaseLog||[],
-        cart: window.cart||[],
-        updatedAt: Date.now()
-      };
-      try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify(d)); }catch(e){}
+      var d = {stock: (typeof stock!=='undefined'?stock:[]), wallet: (typeof wallet!=='undefined'?wallet:{}), history: (typeof history!=='undefined'?history:[]), credits: (typeof credits!=='undefined'?credits:[]), debits: (typeof debits!=='undefined'?debits:[]), notes: (typeof notes!=='undefined'?notes:[]), purchaseLog: window.purchaseLog||[], cart: window.cart||[], updatedAt: Date.now()};
       var db = getDB(); if(db) await db.ref('shop').set(d);
-      var btn = document.getElementById('syncBtn');
-      if(btn) btn.innerText = '✅ Saved to Cloud - '+d.stock.length+' items';
-      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Cloud Saved'; st.style.background='#4caf50'; }
       return true;
     }catch(e){ return false; }
   };
   window.save = window.saveToCloud;
-  window.saveNow = window.saveToCloud;
   window.load = async function(){
     try{
       var db = getDB(); if(!db) return;
       var snap = await db.ref('shop').once('value');
       var cd = snap.val();
-      if(!cd){ cloudLoaded = true; alert('☁️ CLOUD EMPTY'); return; }
+      if(!cd){ cloudLoaded = true; return; }
       if(cd.stock) stock = cd.stock;
       if(cd.wallet) wallet = cd.wallet;
       if(cd.history) history = cd.history;
@@ -2562,50 +2512,24 @@ function showAppAfterActivation(){
       if(cd.purchaseLog) window.purchaseLog = cd.purchaseLog;
       if(cd.cart) window.cart = cd.cart;
       var did = rebuildFromLog();
-      syncAll();
       cloudLoaded = true;
+      if(did){
+        await window.saveToCloud();
+        // Cloud now has Stock 3 - Reload so ORIGINAL app loads it natively bro!
+        if(!sessionStorage.getItem('terikano_reloaded')){
+          sessionStorage.setItem('terikano_reloaded','1');
+          alert('✅ REBUILT + SAVED TO CLOUD BRO\n\nStock: '+stock.length+'\n\nNow reloading so ORIGINAL app loads it...\nTap OK, then Login OWNER, check STOCK.');
+          location.reload();
+          return;
+        }
+      }
+      alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+'\n\nLogin OWNER, check STOCK + LEDGER.');
       if(typeof render==='function') render();
       if(typeof renderLedger==='function') renderLedger();
-      if(typeof renderDashboard==='function') renderDashboard();
-      if(typeof updateWallet==='function') updateWallet();
-      alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger History: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+(did ? '\n\n✅ REBUILT from Purchases!' : '')+'\n\nTap OK, Login OWNER, Go to STOCK, Tap 🔍 DIAGNOSE');
-      if(did) setTimeout(function(){ window.saveToCloud(); }, 1000);
     }catch(e){ cloudLoaded = true; }
   };
-  setTimeout(function(){
-    try{
-      var b = document.getElementById('showDataBtn');
-      if(!b){
-        b = document.createElement('button');
-        b.id = 'showDataBtn';
-        b.style.cssText = 'position:fixed;top:5px;right:5px;z-index:99999;background:#ffcc00;color:#000;padding:8px 12px;border-radius:10px;font-weight:bold;border:2px solid #000;';
-        document.body.appendChild(b);
-      }
-      b.innerText = '🔍 DIAGNOSE';
-      b.onclick = function(){
-        syncAll();
-        try{ if(typeof render==='function') render(); }catch(e){}
-        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-        var tables = document.querySelectorAll('table');
-        var info = 'Tables: '+tables.length+'\n';
-        for(var i=0;i<tables.length;i++){
-          var rows = tables[i].querySelectorAll('tr').length;
-          var txt = tables[i].innerText.substring(0,120).replace(/\n/g,' | ');
-          info += 'Table'+i+': '+rows+' rows - '+txt+'\n';
-        }
-        alert('🔍 DIAGNOSE BRO\n\nMy stock: '+(typeof stock!=='undefined'?stock.length:'?')+'\nMy history: '+(typeof history!=='undefined'?history.length:'?')+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+'\n\n'+info+'\nScreenshot this bro!');
-      };
-    }catch(e){}
-  }, 2000);
-  var _oldOpen = window.openSection;
-  if(typeof _oldOpen==='function' && !_oldOpen.__finalFix){
-    var _no = function(){ var r = _oldOpen.apply(this, arguments); setTimeout(function(){ syncAll(); try{ if(typeof render==='function') render(); }catch(e){} try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){} }, 500); return r; };
-    _no.__finalFix = true; window.openSection = _no;
-  }
-  document.addEventListener('visibilitychange', function(){ if(document.hidden){ try{ window.saveToCloud(); }catch(e){} } });
-  window.addEventListener('pagehide', function(){ try{ window.saveToCloud(); }catch(e){} });
   setTimeout(function(){ window.load(); }, 1000);
-  console.log('V-FINAL-FIX ON - Rebuild before save, Never save empty');
+  console.log('V-FINAL-RELOAD ON');
 })();
 </script>
 </body>
