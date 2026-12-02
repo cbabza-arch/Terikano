@@ -2691,5 +2691,63 @@ function showAppAfterActivation(){
   console.log('V37 GREEN FLOATING DELETED BRO - BLUE BAND ONLY BRO');
 })();
 </script>
+  <script>
+// V39 - A BRO - QTY STARTS EMPTY BRO, YOU JUST TYPE BRO!
+(function(){
+  function makeEmpty(el){
+    if(!el) return;
+    // Clear default '1' bro - start empty bro!
+    try{
+      // Use native setter bro, so V38 trap allows it bro (we are "touching" bro)
+      var proto = Object.getPrototypeOf(el);
+      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if(desc && desc.set) desc.set.call(el, '');
+      else el.value = '';
+    }catch(e){ el.value = ''; }
+    el.placeholder = 'QTY'; // shows QTY bro, not 1 bro!
+    el.dataset.userTyped = '';
+  }
+
+  function setup(el){
+    if(!el || el._v39) return;
+    el._v39 = true;
+    // When you tap field bro, if it has '1' from old code bro, clear it bro so you just type bro!
+    el.addEventListener('focus', function(){
+      if(el.value === '1'){
+        try{
+          var proto = Object.getPrototypeOf(el);
+          var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+          if(desc && desc.set) desc.set.call(el, '');
+          else el.value = '';
+        }catch(e){ el.value = ''; }
+      }
+    }, true);
+  }
+
+  // Run now bro + every second bro (because original code keeps putting '1' back bro!)
+  setInterval(function(){
+    var q = document.getElementById('s_qty');
+    var pq = document.getElementById('p_qty');
+    if(q){
+      setup(q);
+      // If field is NOT focused bro and value is '1' from auto-default bro, make it empty bro!
+      // Only on first load bro - after you type, we don't touch bro!
+      if(document.activeElement !== q && !q.dataset.v39Cleaned && q.value === '1' && !q.dataset.userTyped){
+        makeEmpty(q);
+        q.dataset.v39Cleaned = '1';
+      }
+    }
+    if(pq){
+      setup(pq);
+      if(document.activeElement !== pq && !pq.dataset.v39Cleaned && pq.value === '1' && !pq.dataset.userTyped){
+        makeEmpty(pq);
+        pq.dataset.v39Cleaned = '1';
+      }
+    }
+  }, 800);
+
+  console.log('V39 A MODE BRO - QTY EMPTY, YOU TYPE BRO!');
+})();
+</script>
 </body>
 </html>
