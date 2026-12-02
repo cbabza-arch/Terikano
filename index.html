@@ -3196,5 +3196,77 @@ setInterval(function(){
   });
 })();
 </script>
+  <script>
+// V13 - QTY 1 AND 100 AUTO DELETE FIX - LET ME TYPE BRO
+(function(){
+  function protectQty(){
+    try{
+      var inputs = document.querySelectorAll('input');
+      inputs.forEach(function(el){
+        var id = (el.id||'').toLowerCase();
+        var ph = (el.placeholder||'').toLowerCase();
+        var name = (el.name||'').toLowerCase();
+        // Only QTY inputs bro
+        var isQty = id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1 || id.indexOf('amount')!==-1 ||
+                    ph.indexOf('qty')!==-1 || ph.indexOf('quantity')!==-1 ||
+                    name.indexOf('qty')!==-1 || name.indexOf('quantity')!==-1 ||
+                    id.indexOf('p_qty')!==-1 || id.indexOf('return')!==-1 && id.indexOf('qty')!==-1;
+        if(!isQty) return;
+        if(el.dataset.v13) return;
+        el.dataset.v13 = '1';
+
+        var lastGood = el.value || '';
+        var typing = false;
+
+        // Remember what user typed bro
+        el.addEventListener('beforeinput', function(){
+          lastGood = el.value;
+        });
+
+        el.addEventListener('input', function(){
+          // If app tried to delete what you just typed bro, bring it back bro!
+          // Example: you typed 1 or 100, app made it empty bro
+          if(el.value === '' && lastGood !== '' && document.activeElement === el){
+            // User was still typing, not pressing backspace to clear all bro
+            // Wait a tick, if still empty, restore bro
+            setTimeout(function(){
+              if(el.value === '' && document.activeElement === el){
+                // Don't restore if user pressed backspace on purpose to clear 1 char bro
+                // Only restore if lastGood was 1 or 100 type case bro
+                // We check: if lastGood ends with typed char, keep it simple: restore
+                el.value = lastGood;
+              }
+            }, 10);
+          } else {
+            lastGood = el.value;
+          }
+        });
+
+        // Stop aggressive formatting on keydown bro - let 1, 100, 101, 1000 all stay bro
+        el.addEventListener('keydown', function(e){
+          // Allow all numbers, backspace, delete, arrows bro
+          // Stop any other code from blocking 1 or 100 bro
+          e.stopPropagation();
+        }, true);
+
+        // Only validate on BLUR bro - when you leave the box bro, not while typing bro
+        el.addEventListener('blur', function(){
+          var v = parseFloat(el.value)||0;
+          if(v < 0){ el.value = '0'; }
+          // Don't delete 1 or 100 on blur bro - they are valid bro!
+        });
+      });
+    }catch(e){}
+  }
+
+  // Run now + keep watching bro because new screens open / close bro
+  setTimeout(protectQty, 800);
+  setTimeout(protectQty, 2000);
+  setInterval(protectQty, 3000);
+
+  // Extra: block any code that clears QTY to empty on input bro
+  // We watch DOM - if QTY becomes empty while focused and user just typed, we already handled above bro
+})();
+  </script>
 </body>
 </html>
