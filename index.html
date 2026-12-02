@@ -2749,5 +2749,119 @@ function showAppAfterActivation(){
   console.log('V39 A MODE BRO - QTY EMPTY, YOU TYPE BRO!');
 })();
 </script>
+  <script>
+// V40 - BLOCK AUTO '1' BRO! YOU SAY EMPTY = EMPTY BRO!
+(function(){
+  var lastYouTouched = 0;
+  var youWantEmpty = false; // YOU cleared it bro = you want empty bro!
+
+  function youTouched(){
+    lastYouTouched = Date.now();
+  }
+
+  // Track YOU bro!
+  ['keydown','keyup','input','click','touchstart','focus'].forEach(function(ev){
+    document.addEventListener(ev, function(e){
+      if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
+        youTouched();
+        // If YOU made it empty bro, remember bro - you want empty bro!
+        if(e.target.value === '') youWantEmpty = true;
+        // If YOU typed a number bro, you don't want empty anymore bro!
+        if(e.target.value !== '' && e.target.value !== '1') youWantEmpty = false;
+        // If YOU typed '1' yourself bro, allow bro!
+        if(e.target.value === '1') youWantEmpty = false;
+        e.target.dataset.youWantEmpty = youWantEmpty ? '1' : '';
+      }
+    }, true);
+  });
+
+  function trapFinal(el){
+    if(!el) return;
+    try{
+      var proto = Object.getPrototypeOf(el);
+      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if(!desc || !desc.set) return;
+      var realSet = desc.set, realGet = desc.get;
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get: function(){ return realGet.call(this); },
+        set: function(v){
+          var now = Date.now();
+          var youJustTouched = (now - lastYouTouched) < 1500;
+          var isFocused = (document.activeElement === this);
+          var cur = realGet.call(this);
+
+          // CASE 1: AUTO tries to set '1' bro, you NOT touching, you want EMPTY bro -> BLOCK BRO!
+          if(v==='1' && !youJustTouched && !isFocused && (youWantEmpty || this.dataset.youWantEmpty==='1' || this.dataset.v40Empty==='1')){
+            return; // BLOCKED AUTO '1' BRO!
+          }
+          // CASE 2: AUTO tries to set '' when you typed '1' bro -> BLOCK BRO! (old bug bro)
+          if(v==='' && cur==='1' && !youJustTouched && !isFocused){
+            return;
+          }
+          // CASE 3: YOU set it bro -> ALWAYS ALLOW BRO!
+          // If YOU set to '' bro, remember you want empty bro!
+          if(v==='' && (youJustTouched || isFocused)){
+            youWantEmpty = true;
+            this.dataset.youWantEmpty = '1';
+            this.dataset.v40Empty = '1';
+          }
+          // If YOU set to number bro, clear empty flag bro!
+          if(v!=='' && v!=='1' && (youJustTouched || isFocused)){
+            youWantEmpty = false;
+            this.dataset.youWantEmpty = '';
+            this.dataset.v40Empty = '';
+          }
+          return realSet.call(this, v);
+        }
+      });
+    }catch(e){}
+  }
+
+  // Force empty at start bro - YOU want empty bro!
+  function forceEmpty(el){
+    if(!el) return;
+    trapFinal(el);
+    youWantEmpty = true;
+    el.dataset.youWantEmpty = '1';
+    el.dataset.v40Empty = '1';
+    el.placeholder = 'QTY';
+    // Set to '' using real setter via focus trick bro - tell trap it's YOU bro!
+    lastYouTouched = Date.now();
+    try{ el.value = ''; }catch(e){}
+  }
+
+  setInterval(function(){
+    var q = document.getElementById('s_qty');
+    var pq = document.getElementById('p_qty');
+    if(q){
+      trapFinal(q);
+      // First time only bro - force empty bro!
+      if(!q.dataset.v40Init){
+        q.dataset.v40Init = '1';
+        forceEmpty(q);
+      }
+      // If auto somehow put '1' back bro and you want empty bro, clear again bro!
+      if(q.value==='1' && q.dataset.v40Empty==='1' && document.activeElement!==q){
+        lastYouTouched = Date.now();
+        try{ q.value=''; }catch(e){}
+      }
+    }
+    if(pq){
+      trapFinal(pq);
+      if(!pq.dataset.v40Init){
+        pq.dataset.v40Init = '1';
+        forceEmpty(pq);
+      }
+      if(pq.value==='1' && pq.dataset.v40Empty==='1' && document.activeElement!==pq){
+        lastYouTouched = Date.now();
+        try{ pq.value=''; }catch(e){}
+      }
+    }
+  }, 500);
+
+  console.log('V40 ON BRO - AUTO 1 BLOCKED, YOU DECIDE BRO!');
+})();
+</script>
 </body>
 </html>
