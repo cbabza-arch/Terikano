@@ -2932,7 +2932,7 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V24 - PROTECT ALL BOXES BRO - SALES + RETURN + ALL BRO
+// V25 - V24 KEEP 1 + DELETE CREDIT = LEDGER STRAIGHT AWAY BRO
 (function(){
   var lastTyped = '';
   var userPressedDelete = false;
@@ -2951,11 +2951,7 @@ setInterval(function(){
         configurable: true,
         get: function(){ return realGet.call(this); },
         set: function(v){
-          // If YOU typed 1 bro, and YOU did NOT press delete bro, and app tries to empty THIS box bro?
-          // BLOCK BRO!
-          if(v==='' && lastTyped==='1' && !userPressedDelete && lastEl===this){
-            return;
-          }
+          if(v==='' && lastTyped==='1' && !userPressedDelete && lastEl===this) return;
           return realSet.call(this, v);
         }
       });
@@ -2967,8 +2963,8 @@ setInterval(function(){
     if(!el || el.tagName!=='INPUT') return;
     lastEl = el;
     userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
-    if(e.key==='1'){ lastTyped = '1'; }
-    if(e.key==='Backspace' || e.key==='Delete'){ lastTyped = ''; }
+    if(e.key==='1') lastTyped = '1';
+    if(e.key==='Backspace' || e.key==='Delete') lastTyped = '';
   }, true);
 
   document.addEventListener('focusin', function(e){
@@ -2981,23 +2977,31 @@ setInterval(function(){
     if(el.value!==''){ lastTyped = el.value; lastEl = el; }
   }, true);
 
-  // Trap every input on screen bro - sales + return bro!
   setInterval(function(){
     document.querySelectorAll('input').forEach(trap);
   }, 1000);
 
-  // V19 FIXED - RETURN straight away, NO render() bro
+  // ---- LEDGER STRAIGHT AWAY BRO - RETURN + DELETE CREDIT + REMOVE BRO ----
+  function refreshLedger(){
+    setTimeout(function(){
+      try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
+      try{ if(typeof renderDebit==='function') renderDebit(); }catch(err){}
+      try{ if(typeof renderCredit==='function') renderCredit(); }catch(err){}
+      try{ if(typeof renderPurchases==='function') renderPurchases(); }catch(err){}
+      try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
+      try{ if(typeof loadLedger==='function') loadLedger(); }catch(err){}
+    }, 500);
+  }
+
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('button') : null;
     if(!b) return;
     var t = (b.textContent||'').toUpperCase();
-    if(t.indexOf('RETURN')===-1) return;
-    setTimeout(function(){
-      try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
-      try{ if(typeof renderDebit==='function') renderDebit(); }catch(err){}
-      try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
-    }, 500);
-  });
+    // RETURN bro + DELETE bro + REMOVE bro + DEL bro + X bro
+    if(t.indexOf('RETURN')!==-1 || t.indexOf('DELETE')!==-1 || t.indexOf('REMOVE')!==-1 || t.indexOf('DEL')!==-1 || t.trim()==='X' || t.indexOf('🗑')!==-1 || t.indexOf('✕')!==-1){
+      refreshLedger();
+    }
+  }, true);
 })();
 </script>
 </body>
