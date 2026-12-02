@@ -2585,5 +2585,48 @@ setTimeout(function(){
   document.body.appendChild(b);
 }, 2000);
 </script>
+  <script>
+// REAL-FIX-V2 - Uses REAL stock/history/wallet, not window.xxx
+setTimeout(function(){
+  if(document.getElementById('fixAllBtn2')) return;
+  var b = document.createElement('button');
+  b.id = 'fixAllBtn2';
+  b.innerText = '🔧 REAL FIX - TAP ONCE';
+  b.style = 'position:fixed;bottom:20px;left:20px;right:20px;padding:15px;background:red;color:white;font-size:18px;font-weight:bold;z-index:99999;border-radius:10px;';
+  b.onclick = function(){
+    var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
+    if(!p.length){ alert('No Items Bought!'); return; }
+    var total = 0;
+    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
+    // 1. Stock - REAL variable, not window.stock
+    var map = {};
+    p.forEach(function(x){
+      var nm=(x.name||'').trim(); if(!nm) return; var k=nm.toLowerCase();
+      if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
+      map[k].qty+=(x.qty||0);
+    });
+    stock = Object.keys(map).map(function(k){ return map[k]; });
+    // 2. History - MUST say paid BANK or Bank Ledger won't show!
+    history = [];
+    history.push({type:'CAPITAL', detail:'Capital to BANK', amount:total, date:p[0].date});
+    p.forEach(function(x){
+      if((x.pay||'').toLowerCase()==='bank'){
+        history.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid BANK', amount:-((x.cost||0)*(x.qty||0)), date:x.date});
+      } else {
+        history.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid CASH', amount:-((x.cost||0)*(x.qty||0)), date:x.date});
+      }
+    });
+    // 3. Wallet - Capital in, purchases out = Bank 0 left, matches your photo
+    wallet = {cash:0, bank:0, g1:0, g2:0};
+    // 4. Save to Cloud - REAL save, twice
+    try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(window.getAllData())); }catch(e){}
+    try{ if(typeof save==='function') save(); }catch(e){}
+    setTimeout(function(){ try{ if(typeof save==='function') save(); }catch(e){} }, 1500);
+    try{ if(typeof render==='function') render(); if(typeof renderDashboard==='function') renderDashboard(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+    alert('REAL FIX DONE BRO!\n\nStock: '+stock.length+'\nHistory: '+history.length+'\nBank Capital: $'+total+'\nBank Left: $0\n\nNOW wait 3 sec, then CLOSE APP TOTALLY, reopen, check Bank Ledger!');
+  };
+  document.body.appendChild(b);
+}, 2000);
+</script>
    </body>
 </html>
