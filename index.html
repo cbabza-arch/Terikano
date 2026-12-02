@@ -2802,5 +2802,21 @@ setTimeout(function(){
   },500);
 })();
 </script>
+  <script>
+// CLEANUP - Remove FIX buttons forever
+setInterval(function(){
+  try{
+    var b1 = document.getElementById('fixV3Btn');
+    if(b1) b1.remove();
+    var b2 = document.getElementById('fixBtn');
+    if(b2) b2.remove();
+    // Any other fix button - by text
+    document.querySelectorAll('button').forEach(function(b){
+      var t = (b.innerText||'').toUpperCase();
+      if(t.includes('FIX') || t.includes('V3') || t.includes('RESTORE')) b.remove();
+    });
+  }catch(e){}
+}, 1000);
+</script>
    </body>
 </html>
