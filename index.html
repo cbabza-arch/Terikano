@@ -2651,5 +2651,45 @@ function showAppAfterActivation(){
   }, 3000);
 })();
 </script>
+  <script>
+// V37 - DELETE GREEN FLOATING BADGE BRO - BLUE BAND IS ENOUGH BRO!
+(function(){
+  // 1. Delete it now bro!
+  var b = document.getElementById('v36Net');
+  if(b) b.remove();
+  var b2 = document.getElementById('v35Net');
+  if(b2) b2.remove();
+
+  // 2. Stop V36 from re-adding it bro - watch and kill it bro!
+  setInterval(function(){
+    var x = document.getElementById('v36Net');
+    if(x) x.remove();
+    var y = document.getElementById('v35Net');
+    if(y) y.remove();
+  }, 500);
+
+  // 3. Make BLUE band show OFFLINE too bro, so we don't lose offline warning bro!
+  function updateBlueBand(){
+    try{
+      // Find blue band bro - the one with "Cloud: Synced" bro
+      var all = document.querySelectorAll('div, span, p');
+      for(var i=0;i<all.length;i++){
+        var t = all[i].innerText || '';
+        if(t.indexOf('Cloud:')!==-1 && t.indexOf('Synced')!==-1){
+          if(!navigator.onLine){
+            all[i].innerText = '🟠 OFFLINE - Saved to phone, will sync when internet back';
+            all[i].style.background = '#ff9800';
+          }
+          break;
+        }
+      }
+    }catch(e){}
+  }
+  window.addEventListener('online', updateBlueBand);
+  window.addEventListener('offline', updateBlueBand);
+  setInterval(updateBlueBand, 3000);
+  console.log('V37 GREEN FLOATING DELETED BRO - BLUE BAND ONLY BRO');
+})();
+</script>
 </body>
 </html>
