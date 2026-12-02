@@ -2442,59 +2442,85 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-FIX-FINAL - STOCK always = Items Bought. Never empty if purchases exist.
+// V-FIX-FINAL-2 - STOCK + BANK always rebuilt from Items Bought
 (function(){
   var guard = false;
   setTimeout(function(){ guard = true; }, 6000);
-
-  // 1. BLOCK the wipe - Never save empty STOCK to Cloud in first 6 sec
   try{
     if(typeof firebase!=='undefined' && firebase.database){
       var db = firebase.database();
       var ref = db.ref('shop');
       var origSet = ref.set.bind(ref);
       ref.set = function(data){
-        if(!guard && data && data.stock && data.stock.length===0){
-          console.log('🛑 BLOCKED WIPE');
-          return Promise.resolve();
-        }
+        if(!guard && data && data.stock && data.stock.length===0) return Promise.resolve();
         return origSet(data);
       };
     }
   }catch(e){}
 
-  // 2. REBUILD STOCK from Items Bought every time app renders
   function rebuild(){
     try{
       var log = window.purchaseLog || [];
       if(log.length===0){ try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){} }
       if(log.length===0) return;
-      if(typeof stock!=='undefined' && stock.length>0) return; // Stock already good, leave it
-      var map = {};
-      for(var i=0;i<log.length;i++){
-        var p = log[i];
-        var nm = (p.name||p.item||'').trim(); if(!nm) continue;
-        var k = nm.toLowerCase();
-        if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
-        map[k].qty += (p.qty||0);
-        map[k].cost = p.cost||map[k].cost;
-        if(!map[k].sell) map[k].sell = Math.round(map[k].cost*1.3*20)/20;
+
+      // 1. STOCK
+      if(typeof stock!=='undefined' && stock.length===0){
+        var map = {};
+        for(var i=0;i<log.length;i++){
+          var p = log[i];
+          var nm = (p.name||p.item||'').trim(); if(!nm) continue;
+          var k = nm.toLowerCase();
+          if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
+          map[k].qty += (p.qty||0);
+          map[k].cost = p.cost||map[k].cost;
+          if(!map[k].sell) map[k].sell = Math.round(map[k].cost*1.3*20)/20;
+        }
+        stock = Object.keys(map).map(function(k){ return map[k]; });
       }
-      stock = Object.keys(map).map(function(k){ return map[k]; });
-      console.log('✅ REBUILT STOCK from Items Bought: '+stock.length);
-      try{ if(typeof saveToCloud==='function' && guard) saveToCloud(); }catch(e){}
+
+      // 2. BANK LEDGER / HISTORY - Rebuild from Items Bought if empty
+      if(typeof history!=='undefined' && history.length===0){
+        history = [];
+        // Capital first if you have it in wallet, else use total purchases as capital
+        var totalBuy = 0;
+        for(var j=0;j<log.length;j++){ totalBuy += (log[j].cost||0)*(log[j].qty||0); }
+        // If wallet has capital, add it as entry
+        try{
+          var cap = 0;
+          if(typeof wallet!=='undefined' && wallet){
+            cap = wallet.capital || wallet.bankCapital || 0;
+            if(cap>0) history.push({type:'capital', kind:'capital', name:'Capital', item:'Capital', qty:0, cost:cap, total:cap, amount:cap, pay:'bank', method:'bank', date: log[0] ? log[0].date : new Date().toISOString(), time: Date.now(), desc:'Capital added'});
+          }
+        }catch(e){}
+        for(var k2=0;k2<log.length;k2++){
+          var q = log[k2];
+          var total = (q.cost||0)*(q.qty||0);
+          var pay = (q.pay||q.method||'bank').toLowerCase();
+          history.push({type:'purchase', kind:'purchase', name:q.name||q.item||'', item:q.name||q.item||'', qty:q.qty||0, cost:q.cost||0, total:total, amount:total, pay:pay, method:pay, date:q.date||q.time||new Date().toISOString(), time:q.time||Date.now(), desc:'Bought '+(q.qty||0)+' x '+(q.name||'')});
+        }
+        // Fix Wallet Bank = Capital - Buys
+        try{
+          if(typeof wallet!=='undefined' && wallet){
+            var bankCap = wallet.bankCapital || wallet.capital || totalBuy;
+            if(!wallet.bank) wallet.bank = 0;
+            // If bank is 0 but we just rebuilt, set it to Capital - Buys
+            if(wallet.bank===0 && bankCap>0) wallet.bank = bankCap - totalBuy;
+            if(!wallet.cash) wallet.cash = 0;
+          }
+        }catch(e){}
+      }
       try{ if(typeof render==='function') render(); }catch(e){}
+      try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
     }catch(e){}
   }
-
-  // Run rebuild after app loads + every time you open STOCK
   setTimeout(rebuild, 2500);
   setTimeout(rebuild, 5000);
   document.addEventListener('click', function(e){
     var t = e.target.textContent||'';
-    if(t.indexOf('STOCK')!==-1) setTimeout(rebuild, 300);
+    if(t.indexOf('STOCK')!==-1 || t.indexOf('LEDGER')!==-1 || t.indexOf('BANK')!==-1) setTimeout(rebuild, 300);
   });
-  console.log('V-FIX-FINAL ON');
+  console.log('V-FIX-FINAL-2 ON');
 })();
 </script>
 </body>
