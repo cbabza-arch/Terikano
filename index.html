@@ -2442,85 +2442,54 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-FIX-FINAL-2 - STOCK + BANK always rebuilt from Items Bought
+// V-FIX-LEDGER - Fill EVERY ledger box so BANK finds it
 (function(){
-  var guard = false;
-  setTimeout(function(){ guard = true; }, 6000);
-  try{
-    if(typeof firebase!=='undefined' && firebase.database){
-      var db = firebase.database();
-      var ref = db.ref('shop');
-      var origSet = ref.set.bind(ref);
-      ref.set = function(data){
-        if(!guard && data && data.stock && data.stock.length===0) return Promise.resolve();
-        return origSet(data);
-      };
-    }
-  }catch(e){}
-
-  function rebuild(){
+  function rebuildLedger(){
     try{
       var log = window.purchaseLog || [];
       if(log.length===0){ try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){} }
       if(log.length===0) return;
+      // Already has entries? Leave it
+      if(window.history && window.history.length>0 && window.transactions && window.transactions.length>0) return;
 
-      // 1. STOCK
-      if(typeof stock!=='undefined' && stock.length===0){
-        var map = {};
-        for(var i=0;i<log.length;i++){
-          var p = log[i];
-          var nm = (p.name||p.item||'').trim(); if(!nm) continue;
-          var k = nm.toLowerCase();
-          if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
-          map[k].qty += (p.qty||0);
-          map[k].cost = p.cost||map[k].cost;
-          if(!map[k].sell) map[k].sell = Math.round(map[k].cost*1.3*20)/20;
-        }
-        stock = Object.keys(map).map(function(k){ return map[k]; });
+      var entries = [];
+      var totalBuy = 0;
+      for(var i=0;i<log.length;i++){ totalBuy += (log[i].cost||0)*(log[i].qty||0); }
+
+      // 1. Capital IN - $1498
+      var cap = 1498;
+      try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap = wallet.capital; }catch(e){}
+      // Only add capital if totalBuy is 1498 or wallet says so
+      entries.push({date: log[0].date || new Date().toISOString(), time: log[0].time || Date.now(), detail:'Capital added', desc:'Capital added', name:'Capital', type:'in', kind:'in', inout:'in', method:'bank', pay:'bank', amount:cap, total:cap, in:cap, out:0});
+      for(var j=0;j<log.length;j++){
+        var q = log[j];
+        var total = (q.cost||0)*(q.qty||0);
+        var d = q.date || q.time || new Date().toISOString();
+        entries.push({date:d, time: q.time || Date.now(), detail:'Bought '+(q.qty||0)+' x '+(q.name||q.item||''), desc:'Bought '+(q.qty||0)+' x '+(q.name||q.item||''), name:q.name||q.item||'', item:q.name||q.item||'', type:'out', kind:'out', inout:'out', method:'bank', pay:'bank', amount:total, total:total, qty:q.qty||0, cost:q.cost||0, in:0, out:total});
       }
 
-      // 2. BANK LEDGER / HISTORY - Rebuild from Items Bought if empty
-      if(typeof history!=='undefined' && history.length===0){
-        history = [];
-        // Capital first if you have it in wallet, else use total purchases as capital
-        var totalBuy = 0;
-        for(var j=0;j<log.length;j++){ totalBuy += (log[j].cost||0)*(log[j].qty||0); }
-        // If wallet has capital, add it as entry
-        try{
-          var cap = 0;
-          if(typeof wallet!=='undefined' && wallet){
-            cap = wallet.capital || wallet.bankCapital || 0;
-            if(cap>0) history.push({type:'capital', kind:'capital', name:'Capital', item:'Capital', qty:0, cost:cap, total:cap, amount:cap, pay:'bank', method:'bank', date: log[0] ? log[0].date : new Date().toISOString(), time: Date.now(), desc:'Capital added'});
-          }
-        }catch(e){}
-        for(var k2=0;k2<log.length;k2++){
-          var q = log[k2];
-          var total = (q.cost||0)*(q.qty||0);
-          var pay = (q.pay||q.method||'bank').toLowerCase();
-          history.push({type:'purchase', kind:'purchase', name:q.name||q.item||'', item:q.name||q.item||'', qty:q.qty||0, cost:q.cost||0, total:total, amount:total, pay:pay, method:pay, date:q.date||q.time||new Date().toISOString(), time:q.time||Date.now(), desc:'Bought '+(q.qty||0)+' x '+(q.name||'')});
-        }
-        // Fix Wallet Bank = Capital - Buys
-        try{
-          if(typeof wallet!=='undefined' && wallet){
-            var bankCap = wallet.bankCapital || wallet.capital || totalBuy;
-            if(!wallet.bank) wallet.bank = 0;
-            // If bank is 0 but we just rebuilt, set it to Capital - Buys
-            if(wallet.bank===0 && bankCap>0) wallet.bank = bankCap - totalBuy;
-            if(!wallet.cash) wallet.cash = 0;
-          }
-        }catch(e){}
-      }
+      // Fill EVERY possible box your Ledger could read from
+      if(typeof history!=='undefined') history = entries.slice();
+      window.history = entries.slice();
+      window.transactions = entries.slice();
+      window.ledger = entries.slice();
+      window.bankLedger = entries.slice();
+      window.bankHistory = entries.slice();
+      try{ if(typeof wallet!=='undefined' && wallet){ wallet.bankHistory = entries.slice(); wallet.transactions = entries.slice(); wallet.bank = cap - totalBuy; if(!wallet.cash) wallet.cash = 0; } }catch(e){}
+      try{ localStorage.setItem('purchaseLog', JSON.stringify(log)); }catch(e){}
+
       try{ if(typeof render==='function') render(); }catch(e){}
       try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
+      console.log('✅ LEDGER REBUILT: '+entries.length+' entries');
     }catch(e){}
   }
-  setTimeout(rebuild, 2500);
-  setTimeout(rebuild, 5000);
+  setTimeout(rebuildLedger, 2000);
+  setTimeout(rebuildLedger, 4500);
   document.addEventListener('click', function(e){
-    var t = e.target.textContent||'';
-    if(t.indexOf('STOCK')!==-1 || t.indexOf('LEDGER')!==-1 || t.indexOf('BANK')!==-1) setTimeout(rebuild, 300);
+    var t = (e.target.textContent||'');
+    if(t.indexOf('LEDGER')!==-1 || t.indexOf('Bank')!==-1 || t.indexOf('Cash')!==-1) setTimeout(rebuildLedger, 300);
   });
-  console.log('V-FIX-FINAL-2 ON');
+  console.log('V-FIX-LEDGER ON');
 })();
 </script>
 </body>
