@@ -2497,9 +2497,19 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V34 - CLOUD ONLY BRO - NO MORE localStorage BRO - PHONE IS JUST A SCREEN BRO
+// V35 - CLOUD = TRUTH, PHONE = OFFLINE CACHE BRO - WORKS NO INTERNET BRO!
 (function(){
-  var CLOUD_REF = 'shop'; // your Firebase path bro
+  var CLOUD_REF = 'shop';
+
+  // 1. TURN ON FIREBASE OFFLINE BRO - THIS IS THE KEY BRO!
+  try{
+    if(typeof firebase!=='undefined' && firebase.database){
+      firebase.database().goOnline();
+      // Keep Cloud data synced even offline bro!
+      firebase.database().ref(CLOUD_REF).keepSynced(true);
+      console.log('V35 OFFLINE CACHE ON BRO - Works no internet bro!');
+    }
+  }catch(e){ console.log('V35 offline fail', e); }
 
   function getCloud(){
     try{
@@ -2509,10 +2519,10 @@ function showAppAfterActivation(){
     return null;
   }
 
-  // 1. getAllData = CLOUD data bro - includes purchaseLog bro!
+  // 2. getAllData = includes purchaseLog bro!
   try{
     var _oGet = window.getAllData;
-    if(typeof _oGet==='function' && !_oGet.__v34){
+    if(typeof _oGet==='function' && !_oGet.__v35){
       var _nGet = function(){
         var d = _oGet() || {};
         try{
@@ -2523,112 +2533,102 @@ function showAppAfterActivation(){
           if(typeof history!=='undefined') d.history = history;
           if(typeof notes!=='undefined') d.notes = notes;
           if(typeof badDebts!=='undefined') d.badDebts = badDebts;
-          // purchaseLog IS CLOUD DATA NOW BRO, NOT PHONE BRO!
           if(typeof window.purchaseLog!=='undefined') d.purchaseLog = window.purchaseLog;
         }catch(e){}
         return d;
       };
-      _nGet.__v34 = true; window.getAllData = _nGet;
+      _nGet.__v35 = true; window.getAllData = _nGet;
     }
   }catch(e){}
 
-  // 2. save() = CLOUD ONLY BRO!
+  // 3. save() = Try Cloud bro, if NO internet bro, Firebase queues it bro!
   var _origSave = window.save;
-  if(typeof _origSave==='function' && !_origSave.__v34){
+  if(typeof _origSave==='function' && !_origSave.__v35){
     var _newSave = function(){
-      // DON'T save to phone only bro - save to Cloud bro!
-      // Still call original so screen updates bro, but Cloud is truth bro!
       var r = null;
       try{ r = _origSave.apply(this, arguments); }catch(e){}
       try{
         var data = window.getAllData ? window.getAllData() : {};
-        // NEVER save empty to Cloud bro - that was the wipe bug bro!
         if(!data.stock || data.stock.length===0){
-          // If stock empty bro, DON'T push bro - wait for Cloud pull bro!
-          console.log('V34 BLOCKED EMPTY CLOUD SAVE BRO - Cloud stays safe bro!');
+          console.log('V35 BLOCKED EMPTY SAVE BRO - Cloud safe bro!');
           return r;
         }
         var ref = getCloud();
-        if(ref) ref.set(data).then(function(){
-          console.log('V34 CLOUD SAVED BRO:', data.stock.length, 'stock,', (data.purchaseLog||[]).length, 'bought');
-        });
-      }catch(e){ console.log('V34 save fail', e); }
+        if(ref){
+          // Firebase does this bro: if offline bro, it saves to phone cache bro, and auto-pushes when internet back bro!
+          ref.set(data).then(function(){
+            console.log('V35 CLOUD SAVED BRO - Online:', navigator.onLine ? 'YES' : 'NO - QUEUED BRO');
+          }).catch(function(err){ console.log('V35 queued for later bro', err); });
+        }
+      }catch(e){}
       return r;
     };
-    _newSave.__v34 = true;
+    _newSave.__v35 = true;
     window.save = _newSave;
-    console.log('V34 SAVE = CLOUD ONLY BRO');
+    console.log('V35 SAVE = CLOUD + OFFLINE QUEUE BRO');
   }
 
-  // 3. LOAD = CLOUD ONLY BRO! On open bro, pull from Cloud bro, ignore phone bro!
-  function loadFromCloud(){
-    try{
-      var ref = getCloud();
-      if(!ref) return;
-      ref.once('value').then(function(snap){
-        var d = snap.val();
-        if(!d || !d.stock || d.stock.length===0){
-          console.log('V34 CLOUD EMPTY - ONE TIME MIGRATION FROM PHONE BRO');
-          // ONE TIME ONLY BRO - push phone purchaseLog to Cloud bro, then never use phone again bro!
-          try{
-            var pl = window.purchaseLog || [];
-            if(pl.length>0){
-              // Rebuild stock from purchaseLog bro, then save to Cloud bro!
-              var map = {};
-              var newHist = [];
-              var newDebits = [];
-              pl.forEach(function(x){
-                var nm=(x.name||'').trim(); if(!nm) return;
-                var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
-                if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
-                map[k].qty+=(x.qty||0);
-                if(pay==='debit'){ newDebits.push({supplier:supp,item:nm,amount:tot,qty:x.qty||0}); newHist.push({date:x.date||'',time:x.date||'',type:'DEBIT',detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+supp,amount:tot}); }
-                else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot});
-              });
-              stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
-              history = newHist; window.history = newHist;
-              debits = newDebits; window.debits = newDebits;
-              if(typeof save==='function') save(); // this saves to Cloud bro!
-              alert('✅ MIGRATED TO CLOUD BRO!\n\nPhone purchaseLog pushed to Cloud bro!\nFrom now bro, PHONE = SCREEN ONLY bro, CLOUD = TRUTH bro!');
-            }
-          }catch(e){}
-          return;
-        }
-        // CLOUD HAS DATA BRO - USE CLOUD BRO, IGNORE PHONE BRO!
-        console.log('V34 LOADED FROM CLOUD BRO:', d.stock.length);
-        if(typeof applyCloudData==='function') applyCloudData(d);
-        else {
-          stock = d.stock; window.stock = d.stock;
-          history = d.history||[]; window.history = history;
-          wallet = d.wallet||wallet;
-          credits = d.credits||[]; debits = d.debits||[];
-          window.purchaseLog = d.purchaseLog||[];
-        }
-        try{ if(typeof render==='function') render(); }catch(e){}
-        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-        try{ if(typeof renderHist==='function') renderHist(); }catch(e){}
-        try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-      });
-    }catch(e){ console.log('V34 load fail', e); }
-  }
-  // Listen to Cloud live bro - if other phone changes bro, this phone updates bro!
+  // 4. LIVE SYNC bro - When internet back bro, Cloud pushes to phone bro!
   try{
     var ref2 = getCloud();
     if(ref2 && ref2.on){
       ref2.on('value', function(snap){
         var d = snap.val();
         if(!d || !d.stock) return;
-        // Don't loop bro - only update if Cloud is newer / different bro
         if(JSON.stringify(d.stock) !== JSON.stringify(stock)){
-          console.log('V34 CLOUD CHANGED - SYNCING BRO');
+          console.log('V35 CLOUD SYNCED BRO - Internet back bro!');
           if(typeof applyCloudData==='function') applyCloudData(d);
+          else {
+            stock = d.stock; window.stock = d.stock;
+            history = d.history||[]; window.history = history;
+            wallet = d.wallet||wallet; credits = d.credits||[]; debits = d.debits||[];
+            window.purchaseLog = d.purchaseLog||[];
+          }
           try{ if(typeof render==='function') render(); }catch(e){}
           try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
+          try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
         }
       });
     }
   }catch(e){}
-  setTimeout(loadFromCloud, 2000);
+
+  // 5. Show OFFLINE / ONLINE bro, so you know bro!
+  setTimeout(function(){
+    if(document.getElementById('v35Net')) return;
+    var s = document.createElement('div');
+    s.id = 'v35Net';
+    s.style = 'position:fixed;top:5px;right:5px;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold;z-index:99999;color:#fff;';
+    function upd(){ s.innerText = navigator.onLine ? '🟢 ONLINE - CLOUD SYNC' : '🟠 OFFLINE - SAVED TO PHONE, WILL SYNC'; s.style.background = navigator.onLine ? '#00c853' : '#ff9800'; }
+    upd();
+    window.addEventListener('online', upd); window.addEventListener('offline', upd);
+    document.body.appendChild(s);
+  }, 1000);
+
+  // 6. ONE TIME MIGRATION bro - phone purchaseLog -> Cloud bro, then Cloud is truth bro!
+  setTimeout(function(){
+    try{
+      var ref = getCloud(); if(!ref) return;
+      ref.once('value').then(function(snap){
+        var d = snap.val();
+        if(d && d.stock && d.stock.length>0) return; // Cloud already has bro, done bro!
+        var pl = window.purchaseLog || [];
+        if(pl.length===0) return;
+        var map = {}; var newHist = []; var newDebits = [];
+        pl.forEach(function(x){
+          var nm=(x.name||'').trim(); if(!nm) return;
+          var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
+          if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
+          map[k].qty+=(x.qty||0);
+          if(pay==='debit'){ newDebits.push({supplier:supp,item:nm,amount:tot,qty:x.qty||0}); newHist.push({date:x.date||'',time:x.date||'',type:'DEBIT',detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+supp,amount:tot}); }
+          else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot});
+        });
+        stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
+        history = newHist; window.history = newHist; debits = newDebits; window.debits = newDebits;
+        if(typeof save==='function') save();
+        console.log('V35 MIGRATED TO CLOUD BRO');
+      });
+    }catch(e){}
+  }, 3000);
 })();
 </script>
 </body>
