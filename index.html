@@ -2494,5 +2494,21 @@ function showAppAfterActivation(){
   console.log('BANK SAVE FIX ON');
 })();
 </script>
+  <script>
+(function(){
+  let out = 'KEYS IN PHONE:\n';
+  for(let i=0;i<localStorage.length;i++){
+    let k = localStorage.key(i);
+    let v = localStorage.getItem(k);
+    try{
+      let arr = JSON.parse(v);
+      if(Array.isArray(arr)) out += k + ' = ARRAY len ' + arr.length + ' | first: ' + JSON.stringify(arr[0]).slice(0,120) + '\n\n';
+      else out += k + ' = ' + String(v).slice(0,80) + '\n';
+    }catch(e){ out += k + ' = ' + String(v).slice(0,80) + '\n'; }
+  }
+  alert(out);
+  console.log(out);
+})();
+</script>
 </body>
 </html>
