@@ -2932,12 +2932,12 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V18 - KEEP 1, NO FLASHING, NO INTERVAL BRO
+// V20 - KEEP 1 ON INPUT + KEYUP + CHANGE BRO - NO INTERVAL, NO FLASHING BRO
 (function(){
   var lastTyped = '';
   var userPressedDelete = false;
+  var restoring = false;
 
-  // Only watch keys bro, no timer bro!
   document.addEventListener('keydown', function(e){
     var el = e.target;
     if(!el || el.tagName!=='INPUT') return;
@@ -2947,20 +2947,25 @@ setInterval(function(){
     if(e.key==='1') lastTyped = '1';
   }, true);
 
-  // Only fix when app actually deletes bro, not every second bro!
-  document.addEventListener('input', function(e){
-    var el = e.target;
+  function check(el){
     if(!el || el.tagName!=='INPUT') return;
     var id = (el.id||'').toLowerCase();
     if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
-
-    // App deleted 1 without you pressing delete bro? Restore ONCE bro!
+    if(restoring) return;
+    // App deleted 1 but you did NOT press delete bro? Bring back ONCE bro!
     if(el.value==='' && lastTyped==='1' && !userPressedDelete){
+      restoring = true;
       el.value = '1';
       try{ el.setSelectionRange(1,1); }catch(err){}
+      setTimeout(function(){ restoring = false; }, 100);
     }
     if(el.value!=='') lastTyped = el.value;
-  }, true);
+  }
+
+  // Watch ALL 3 ways app can delete bro!
+  ['input','keyup','change'].forEach(function(ev){
+    document.addEventListener(ev, function(e){ check(e.target); }, true);
+  });
 })();
 </script>
   <script>
