@@ -2994,5 +2994,117 @@ setInterval(function(){
   setTimeout(setupOverride, 3000);
 })();
 </script>
+  <script>
+// V11 - NO POPUP + RETURN FIXES DEBIT LEDGER
+(function(){
+  // ---- 1. KILL POPUP BRO ----
+  var oldAlert = window.alert;
+  window.alert = function(msg){
+    var m = String(msg||'');
+    if(m.indexOf('V9B')!==-1 || m.indexOf('FIXED')!==-1 && m.indexOf('items bro')!==-1){
+      console.log('Popup blocked bro: '+m);
+      return;
+    }
+    return oldAlert(msg);
+  };
+
+  // ---- 2. FIX RETURN - ALSO DELETE DEBIT LEDGER BRO ----
+  function cleanDebitLedger(returnName, returnSupplier, returnQty){
+    try{
+      var name = (returnName||'').toLowerCase().trim();
+      var supp = (returnSupplier||'').toLowerCase().trim();
+      if(!name) return 0;
+      var cleaned = 0;
+
+      // Try all possible ledger arrays in your app bro
+      var keys = ['ledger','debitLedger','transactions','debits','debitList','entries','history'];
+      keys.forEach(function(k){
+        try{
+          if(typeof window[k] !== 'undefined' && Array.isArray(window[k])){
+            var before = window[k].length;
+            window[k] = window[k].filter(function(e){
+              var d = ((e.detail||e.desc||e.description||e.text||'')+'').toLowerCase();
+              var n = ((e.name||e.supplier||e.person||'')+'').toLowerCase();
+              // Match: Bought 100 x sugar on DEBIT from Rebecca
+              if(d.indexOf(name)!==-1 && d.indexOf('bought')!==-1 && d.indexOf('debit')!==-1){
+                if(!supp || d.indexOf(supp)!==-1 || n.indexOf(supp)!==-1) return false;
+              }
+              return true;
+            });
+            if(window[k].length !== before) cleaned += (before - window[k].length);
+          }
+        }catch(e){}
+      });
+
+      // Also try localStorage bro
+      try{
+        for(var i=0;i<localStorage.length;i++){
+          var lk = localStorage.key(i);
+          if(!lk) continue;
+          var v = localStorage.getItem(lk);
+          if(!v || v.indexOf('Bought')===-1) continue;
+          try{
+            var arr = JSON.parse(v);
+            if(Array.isArray(arr)){
+              var b2 = arr.length;
+              var filtered = arr.filter(function(e){
+                var d = ((e.detail||e.desc||e.description||e.text||'')+'').toLowerCase();
+                if(d.indexOf(name)!==-1 && d.indexOf('bought')!==-1 && d.indexOf('debit')!==-1){
+                  if(!supp || d.indexOf(supp)!==-1) return false;
+                }
+                return true;
+              });
+              if(filtered.length !== b2){
+                localStorage.setItem(lk, JSON.stringify(filtered));
+                cleaned += (b2 - filtered.length);
+              }
+            }
+          }catch(e){}
+        }
+      }catch(e){}
+
+      if(cleaned>0){
+        try{ if(typeof save==='function') save(); }catch(e){}
+        try{ if(typeof render==='function') render(); }catch(e){}
+        try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
+        try{ if(typeof renderDebit==='function') renderDebit(); }catch(e){}
+      }
+      return cleaned;
+    }catch(e){ return 0; }
+  }
+
+  // Watch RETURN button clicks bro
+  document.addEventListener('click', function(e){
+    try{
+      var btn = e.target.closest('button');
+      if(!btn) return;
+      var t = (btn.textContent||'').toUpperCase();
+      // Only when RETURN / RETURN PURCHASE pressed bro
+      if(t.indexOf('RETURN')===-1) return;
+      setTimeout(function(){
+        // Try to read last return inputs bro - name / supplier from RETURN section
+        var inputs = document.querySelectorAll('input, select');
+        var rName = '', rSupp = '';
+        inputs.forEach(function(el){
+          var id = (el.id||'').toLowerCase();
+          var ph = (el.placeholder||'').toLowerCase();
+          if(id.indexOf('return')!==-1 && (id.indexOf('item')!==-1 || id.indexOf('product')!==-1 || id.indexOf('name')!==-1)) rName = el.value;
+          if(id.indexOf('return')!==-1 && id.indexOf('supp')!==-1) rSupp = el.value;
+          if(ph.indexOf('return')!==-1 && ph.indexOf('item')!==-1) rName = el.value;
+        });
+        // If we found name, clean bro
+        if(rName){
+          var c = cleanDebitLedger(rName, rSupp, 0);
+          if(c>0) console.log('V11 Return fixed '+c+' debit entries bro');
+        }
+      }, 800);
+    }catch(e){}
+  });
+
+  // Also expose manual fix bro - if auto miss, you can run in console: fixMyReturn('sugar','Rebecca')
+  window.fixMyReturn = function(n,s){ return cleanDebitLedger(n,s,0); };
+})();
+</script>
 </body>
 </html>
