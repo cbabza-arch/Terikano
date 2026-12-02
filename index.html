@@ -2930,42 +2930,47 @@ setInterval(function(){
   };
   console.log('V7 DEBIT FIX LOADED - Uses p_supplier');
 })();
-</script>
-  <script>
-// V20 - KEEP 1 ON INPUT + KEYUP + CHANGE BRO - NO INTERVAL, NO FLASHING BRO
+</script><script>
+// V21 - CATCH SECRET DELETE BRO - QUIET WATCHER, NO FLASHING BRO
 (function(){
   var lastTyped = '';
   var userPressedDelete = false;
-  var restoring = false;
+  var lastRestore = 0;
+
+  function isQty(el){
+    if(!el || el.tagName!=='INPUT') return false;
+    var id = (el.id||'').toLowerCase();
+    return id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1;
+  }
 
   document.addEventListener('keydown', function(e){
-    var el = e.target;
-    if(!el || el.tagName!=='INPUT') return;
-    var id = (el.id||'').toLowerCase();
-    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
+    if(!isQty(e.target)) return;
     userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
     if(e.key==='1') lastTyped = '1';
   }, true);
 
-  function check(el){
-    if(!el || el.tagName!=='INPUT') return;
-    var id = (el.id||'').toLowerCase();
-    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
-    if(restoring) return;
-    // App deleted 1 but you did NOT press delete bro? Bring back ONCE bro!
-    if(el.value==='' && lastTyped==='1' && !userPressedDelete){
-      restoring = true;
-      el.value = '1';
-      try{ el.setSelectionRange(1,1); }catch(err){}
-      setTimeout(function(){ restoring = false; }, 100);
-    }
-    if(el.value!=='') lastTyped = el.value;
-  }
+  document.addEventListener('input', function(e){
+    if(!isQty(e.target)) return;
+    if(e.target.value!=='') lastTyped = e.target.value;
+  }, true);
 
-  // Watch ALL 3 ways app can delete bro!
-  ['input','keyup','change'].forEach(function(ev){
-    document.addEventListener(ev, function(e){ check(e.target); }, true);
-  });
+  // Quiet watcher bro - every 500ms bro, ONLY if you are inside QTY box bro!
+  setInterval(function(){
+    var el = document.activeElement;
+    if(!isQty(el)) return;
+    // You did NOT press delete bro, you typed 1 bro, but box empty bro?
+    // And we did NOT just restore bro? Restore ONCE bro!
+    if(el.value==='' && lastTyped==='1' && !userPressedDelete){
+      var now = Date.now();
+      if(now - lastRestore > 2000){
+        lastRestore = now;
+        el.value = '1';
+        try{ el.setSelectionRange(1,1); }catch(err){}
+      }
+    }
+    // Reset delete flag bro, so next time works bro!
+    userPressedDelete = false;
+  }, 500);
 })();
 </script>
   <script>
