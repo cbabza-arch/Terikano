@@ -2741,44 +2741,99 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V-DEBUG-STORAGE - Show what's really inside, on screen
+// V-BANK-LEDGER-FIX - Ledger shows Capital + Purchases, not just balance
 (function(){
-  setTimeout(async function(){
-    try{
-      var keys = [];
-      try{ for(var i=0;i<localStorage.length;i++){ keys.push(localStorage.key(i)+'='+ (localStorage.getItem(localStorage.key(i))||'').length+' chars'); } }catch(e){ keys.push('localStorage ERR '+e.message); }
-      var backup = null;
-      try{ backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
-      var log = window.purchaseLog || [];
-      try{ if(log.length===0) log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
-      var cloudStock = 'not checked';
+  // 1. Ledger storage - Bank + Cash in one place, saved to Cloud too
+  function getLedger(){
+    try{ return JSON.parse(localStorage.getItem('Terikano_BANK_LEDGER')||'[]'); }catch(e){ return []; }
+  }
+  function saveLedger(list){
+    try{ localStorage.setItem('Terikano_BANK_LEDGER', JSON.stringify(list)); }catch(e){}
+    window.bankLedger = list;
+    // Also push to Cloud on next save
+    setTimeout(function(){ if(typeof window.saveToCloud==='function') window.saveToCloud(); }, 1000);
+  }
+  function addLedgerEntry(type, amount, note){
+    if(!amount || amount===0) return;
+    var list = getLedger();
+    list.push({
+      date: new Date().toISOString(),
+      time: new Date().toLocaleString(),
+      type: type, // BANK or CASH
+      amount: amount, // + for in, - for out
+      note: note,
+      balanceAfter: 0 // filled below
+    });
+    // Calc balance after
+    var bal = 0;
+    for(var i=0;i<list.length;i++){ if(list[i].type===type) bal += list[i].amount; }
+    list[list.length-1].balanceAfter = bal;
+    saveLedger(list);
+    console.log('LEDGER: '+type+' '+amount+' '+note+' Bal='+bal);
+  }
+  window.addLedgerEntry = addLedgerEntry;
+  window.getLedger = getLedger;
+
+  // 2. Hook Purchase - When you buy with Bank/Cash, write ledger
+  var _realAddPurchase = window.addPurchase;
+  if(typeof _realAddPurchase==='function'){
+    window.addPurchase = function(){
       try{
-        var db = window.db || (typeof firebase!=='undefined' ? firebase.database() : null);
-        if(db){
-          var snap = await db.ref('shop').once('value');
-          var c = snap.val();
-          cloudStock = c ? 'Cloud stock='+(c.stock?c.stock.length:0)+' wallet=' + JSON.stringify(c.wallet||{}) + ' keys='+Object.keys(c).join(',') : 'Cloud = NULL';
+        var costEl = document.getElementById('p_cost');
+        var qtyEl = document.getElementById('p_qty');
+        var payEl = document.getElementById('p_pay');
+        var nameEl = document.getElementById('p_name') || document.getElementById('p_item');
+        var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
+        var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
+        var pay = payEl ? payEl.value : 'cash';
+        var total = cost * qty;
+        var name = nameEl ? nameEl.value : 'Item';
+        var r = _realAddPurchase.apply(this, arguments);
+        // If purchase went through, log it as OUT
+        if(r!==false && total>0){
+          if(pay==='bank') addLedgerEntry('BANK', -total, 'Bought '+name+' x'+qty);
+          else if(pay==='cash') addLedgerEntry('CASH', -total, 'Bought '+name+' x'+qty);
+          else if(pay==='debit') addLedgerEntry('DEBIT', -total, 'Bought '+name+' on DEBIT');
         }
-      }catch(e){ cloudStock = 'Cloud ERR '+e.message; }
+        return r;
+      }catch(e){ return _realAddPurchase.apply(this, arguments); }
+    };
+  }
 
-      var msg = '🔍 STORAGE DEBUG BRO\n\n' +
-        'Phone Stock var: ' + (typeof stock!=='undefined'?stock.length:'NO stock var') + '\n' +
-        'Phone PurchaseLog: ' + log.length + '\n' +
-        'Phone Backup stock: ' + (backup && backup.stock ? backup.stock.length : 'NO BACKUP') + '\n' +
-        'Phone Backup wallet: ' + (backup && backup.wallet ? JSON.stringify(backup.wallet) : 'NO') + '\n' +
-        'Dashboard still has data? ' + (typeof stock!=='undefined'? 'Check Dashboard' : '') + '\n\n' +
-        'Cloud: ' + cloudStock + '\n\n' +
-        'localStorage keys ('+localStorage.length+'):\n' + keys.join('\n') + '\n\n' +
-        'Bank vars on page:\n' +
-        'bankLedger=' + (typeof bankLedger!=='undefined'?JSON.stringify(bankLedger).length+' chars':'NOT FOUND') + '\n' +
-        'bankTransactions=' + (typeof bankTransactions!=='undefined'?JSON.stringify(bankTransactions).length+' chars':'NOT FOUND') + '\n' +
-        'ledger=' + (typeof ledger!=='undefined'?JSON.stringify(ledger).length+' chars':'NOT FOUND') + '\n' +
-        'wallet=' + (typeof wallet!=='undefined'?JSON.stringify(wallet):'NOT FOUND');
+  // 3. Hook Capital - When you add Capital / Add Money, write ledger
+  // We watch wallet buttons - if you have a function for adding capital, hook it
+  ['addCapital','addMoney','addWallet','updateWalletCapital'].forEach(function(fnName){
+    if(typeof window[fnName]==='function'){
+      var _orig = window[fnName];
+      window[fnName] = function(amount, type, note){
+        var r = _orig.apply(this, arguments);
+        try{
+          var amt = parseFloat(amount)||0;
+          var t = (type||'bank').toUpperCase();
+          if(amt>0) addLedgerEntry(t==='BANK'?'BANK':'CASH', amt, note||'Capital Invested');
+        }catch(e){}
+        return r;
+      };
+    }
+  });
 
-      alert(msg);
-      console.log(msg);
-    }catch(e){ alert('DEBUG ERR '+e.message); }
-  }, 3000);
+  // 4. Show Ledger on screen - Add a simple view function
+  window.showLedger = function(){
+    var list = getLedger();
+    if(list.length===0){ alert('📒 BANK LEDGER EMPTY BRO!\n\nNo Capital / Purchase logged yet.\n\nAdd Capital first, then Buy with Bank, it will show here.'); return; }
+    var txt = '📒 BANK + CASH LEDGER BRO\n\n';
+    var bankBal=0, cashBal=0;
+    for(var i=0;i<list.length;i++){
+      var e=list[i];
+      if(e.type==='BANK') bankBal+=e.amount;
+      if(e.type==='CASH') cashBal+=e.amount;
+      txt += (e.amount>=0?'+ $': '- $') + Math.abs(e.amount).toFixed(2) + ' | ' + e.type + ' | ' + e.note + ' | Bal: $' + e.balanceAfter.toFixed(2) + '\n';
+    }
+    txt += '\n---\nBank Left: $'+bankBal.toFixed(2)+'\nCash Left: $'+cashBal.toFixed(2);
+    alert(txt);
+  };
+
+  console.log('V-BANK-LEDGER-FIX ON - Ledger will now record');
 })();
 </script>
 </body>
