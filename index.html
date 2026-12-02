@@ -2872,4 +2872,64 @@ setInterval(function(){
 })();
 </script>
    </body>
+  <script>
+// V7 - FIX DEBIT Purchase - Use REAL p_supplier, not supplierName
+(function(){
+  // Save real addPurchase if exists
+  window.addPurchase = function(){
+    try{
+      var nEl=document.getElementById('p_name');
+      var cEl=document.getElementById('p_cost');
+      var sEl=document.getElementById('p_sell');
+      var qEl=document.getElementById('p_qty');
+      var eEl=document.getElementById('p_exp');
+      var payEl=document.getElementById('p_pay');
+      var supEl=document.getElementById('p_supplier');
+      var n=nEl?nEl.value.trim():'';
+      var c=parseFloat(cEl?cEl.value:0)||0;
+      var s=parseFloat(sEl?sEl.value:0)||0;
+      var q=parseInt(qEl?qEl.value:0)||0;
+      var e=eEl?eEl.value:'';
+      var pay=payEl?payEl.value:'cash';
+      // FIX: Use p_supplier - the REAL box you type in
+      var supp=supEl?supEl.value.trim():'';
+      if(!supp) supp='Wholesaler';
+      if(!n||c<=0||s<=0||q<=0){ alert('Fill all'); return; }
+      var raw=c*q;
+      var tot=window.round5?window.round5(raw):raw;
+      if(pay==='debit'){
+        // CREDIT FROM WHOLESALER = DEBIT in your app bro
+        if(typeof debits==='undefined') debits=[];
+        debits.push({supplier:supp, item:n, amount:tot, qty:q});
+        if(typeof addHist==='function') addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp, tot);
+      } else {
+        // Cash / Bank
+        if(!wallet || wallet[pay]===undefined){ alert('No wallet '+pay); return; }
+        if(wallet[pay]<tot){ alert('Not enough '+pay); return; }
+        wallet[pay]-=tot;
+        if(typeof addHist==='function') addHist('PURCHASE','Bought '+q+' x '+n+' from '+supp+' paid '+pay.toUpperCase(), -tot);
+      }
+      // Stock
+      var f=null;
+      try{ f=stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); }); }catch(e){}
+      if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
+      else { stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0}); }
+      // PurchaseLog - so V6 can rebuild it + RETURN works
+      try{
+        if(!window.purchaseLog) window.purchaseLog=[];
+        window.purchaseLog.unshift({id:Date.now(), name:n, cost:c, qty:q, total:tot, pay:pay, supplier:supp, date:new Date().toLocaleString()});
+        localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog));
+      }catch(e){}
+      try{ if(typeof save==='function') save(); }catch(e){}
+      try{ if(typeof render==='function') render(); }catch(e){}
+      try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+      try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
+      // Clear but KEEP supplier bro
+      try{ if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(sEl){ sEl.value=''; sEl.dataset.overridden=''; } if(qEl) qEl.value='1'; if(eEl) eEl.value=''; if(payEl) payEl.value='cash'; if(typeof showDebitBox==='function') showDebitBox(); }catch(e){}
+      alert('Added! '+q+' x '+n+' on '+pay.toUpperCase()+' from '+supp);
+    }catch(err){ alert('V7 Purchase failed: '+err.message); console.log('V7 fail', err); }
+  };
+  console.log('V7 DEBIT FIX LOADED - Uses p_supplier');
+})();
+</script>
 </html>
