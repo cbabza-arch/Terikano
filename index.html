@@ -2627,5 +2627,69 @@ function showAppAfterActivation(){
   console.log('V-FINAL-SYNC-ONLY ON');
 })();
 </script>
+  <script>
+// V-EMERGENCY-RESTORE - Bring back Stock + Bank Ledger from phone backup, DO NOT wipe
+(function(){
+  setTimeout(function(){
+    try{
+      var restored = [];
+      // 1. Try phone backup
+      var b = null;
+      try{ b = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
+      // 2. Try purchaseLog - this is why Dashboard still has data
+      var log = window.purchaseLog || [];
+      try{ if(log.length===0) log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
+
+      // If Stock is empty but PurchaseLog has items, REBUILD Stock from PurchaseLog
+      if((typeof stock!=='undefined' && stock.length===0) && log.length>0){
+        var map={};
+        for(var i=0;i<log.length;i++){
+          var p=log[i], nm=(p.name||'').trim(); if(!nm) continue;
+          var k=nm.toLowerCase();
+          if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:0,qty:0,exp:'',clearPrice:0};
+          map[k].qty+=(p.qty||0); map[k].cost=p.cost||map[k].cost;
+          try{ map[k].sell = (typeof calcMySell==='function') ? calcMySell(map[k].cost) : Math.round(map[k].cost*1.3*20)/20; }catch(e){ map[k].sell=map[k].cost; }
+        }
+        stock = Object.keys(map).map(function(k){ return map[k]; });
+        restored.push('Stock rebuilt: '+stock.length+' items from PurchaseLog');
+      }
+      // 3. Restore Bank Ledger from backup if exists - check all localStorage keys
+      var bankFound = false;
+      try{
+        for(var i=0;i<localStorage.length;i++){
+          var key = localStorage.key(i);
+          if(key && key.toLowerCase().indexOf('bank')!==-1 || key.toLowerCase().indexOf('ledger')!==-1){
+            console.log('Found Bank key: '+key+' = '+localStorage.getItem(key));
+            bankFound = true;
+          }
+        }
+      }catch(e){}
+      // 4. Restore wallet/debits/history from backup if phone has them
+      if(b){
+        if(b.wallet) wallet = b.wallet;
+        if(b.debits) debits = b.debits;
+        if(b.history) history = b.history;
+        if(b.purchaseLog && (!window.purchaseLog || window.purchaseLog.length===0)) window.purchaseLog = b.purchaseLog;
+        restored.push('Backup restored: wallet/debits/history');
+      }
+      if(typeof render==='function') render();
+      if(typeof renderDashboard==='function') renderDashboard();
+      if(typeof updateWallet==='function') updateWallet();
+      // 5. SAVE the restored data ONCE - now Cloud will get good data, not empty
+      setTimeout(function(){
+        if(typeof stock!=='undefined' && stock.length>0){
+          if(typeof window.saveToCloud==='function') window.saveToCloud();
+          console.log('EMERGENCY: Saved restored stock to Cloud');
+        }
+      }, 2000);
+      if(restored.length>0){
+        alert('✅ EMERGENCY RESTORED BRO!\n\n'+restored.join('\n')+'\n\nCheck Stock + Dashboard now.\nBank Ledger keys checked - see console if found.');
+      } else {
+        alert('⚠️ No backup found on this phone bro!\n\nStock: '+(typeof stock!=='undefined'?stock.length:0)+'\nPurchaseLog: '+log.length+'\n\nTry on OTHER phone (Owner phone) - backup may be there. DO NOT SYNC this phone!');
+      }
+    }catch(e){ alert('Restore error: '+e.message); }
+  }, 2000);
+})();
+</script>
   </body>
   </html>
