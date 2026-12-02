@@ -2541,5 +2541,49 @@ function showAppAfterActivation(){
   console.log('FINAL-ROOT-FIX ON - Ledger left alone, Stock rebuilds from History');
 })();
 </script>
+  <script>
+// FIX-AFTER-LOGIN - NO auto popup, only button
+setTimeout(function(){
+  if(document.getElementById('fixAllBtn')) return;
+  var b = document.createElement('button');
+  b.id = 'fixAllBtn';
+  b.innerText = '🔧 FIX ALL FROM ITEMS BOUGHT';
+  b.style = 'position:fixed;bottom:20px;left:20px;right:20px;padding:15px;background:red;color:white;font-size:18px;font-weight:bold;z-index:99999;border-radius:10px;';
+  b.onclick = function(){
+    var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
+    if(p.length === 0){ alert('No Items Bought found bro!'); return; }
+    // 1. Rebuild Stock
+    var map = {};
+    p.forEach(function(x){
+      var nm = (x.name||'').trim(); if(!nm) return;
+      var k = nm.toLowerCase();
+      if(!map[k]) map[k] = {name:nm, cost:x.cost||0, sell:x.sell||Math.round((x.cost||0)*1.3*20)/20, qty:0, exp:x.exp||'', clearPrice:0};
+      map[k].qty += (x.qty||0);
+    });
+    var newStock = Object.keys(map).map(function(k){ return map[k]; });
+    // 2. Rebuild Bank
+    var total = 0; var bank = [];
+    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
+    bank.push({type:'IN', desc:'Capital to BANK', amount:total, date:p[0].date, pay:'bank'});
+    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') bank.push({type:'OUT', desc:'Bought '+x.qty+' x '+x.name, amount:(x.cost||0)*(x.qty||0), date:x.date, pay:'bank'}); });
+    // 3. Rebuild History
+    var hist = [];
+    p.forEach(function(x){ hist.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler'), amount:-((x.cost||0)*(x.qty||0)), date:x.date}); });
+    // 4. Save everywhere
+    localStorage.setItem('bankLog', JSON.stringify(bank));
+    localStorage.setItem('bankLedger', JSON.stringify(bank));
+    localStorage.setItem('transactions', JSON.stringify(bank));
+    try{
+      var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
+      bak.stock = newStock; bak.bankLog = bank; bak.bankLedger = bank; bak.history = hist; bak.purchaseLog = p;
+      bak.wallet = {cash:0, bank:0};
+      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(bak));
+    }catch(e){}
+    try{ window.stock = newStock; window.history = hist; if(typeof render==='function') render(); if(typeof renderDashboard==='function') renderDashboard(); if(typeof save==='function') save(); }catch(e){}
+    alert('FIXED BRO!\n\nStock: '+newStock.length+' items\nBank: '+bank.length+' entries, $'+total+'\nHistory: '+hist.length+'\n\nNow open Stock + Bank Ledger + SYNC CLOUD!');
+  };
+  document.body.appendChild(b);
+}, 2000);
+</script>
    </body>
 </html>
