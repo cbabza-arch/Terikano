@@ -2740,5 +2740,46 @@ function showAppAfterActivation(){
   console.log('V-FIX-CLOSE-SAVE ON - Save on every change, not on close');
 })();
 </script>
+  <script>
+// V-DEBUG-STORAGE - Show what's really inside, on screen
+(function(){
+  setTimeout(async function(){
+    try{
+      var keys = [];
+      try{ for(var i=0;i<localStorage.length;i++){ keys.push(localStorage.key(i)+'='+ (localStorage.getItem(localStorage.key(i))||'').length+' chars'); } }catch(e){ keys.push('localStorage ERR '+e.message); }
+      var backup = null;
+      try{ backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
+      var log = window.purchaseLog || [];
+      try{ if(log.length===0) log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
+      var cloudStock = 'not checked';
+      try{
+        var db = window.db || (typeof firebase!=='undefined' ? firebase.database() : null);
+        if(db){
+          var snap = await db.ref('shop').once('value');
+          var c = snap.val();
+          cloudStock = c ? 'Cloud stock='+(c.stock?c.stock.length:0)+' wallet=' + JSON.stringify(c.wallet||{}) + ' keys='+Object.keys(c).join(',') : 'Cloud = NULL';
+        }
+      }catch(e){ cloudStock = 'Cloud ERR '+e.message; }
+
+      var msg = '🔍 STORAGE DEBUG BRO\n\n' +
+        'Phone Stock var: ' + (typeof stock!=='undefined'?stock.length:'NO stock var') + '\n' +
+        'Phone PurchaseLog: ' + log.length + '\n' +
+        'Phone Backup stock: ' + (backup && backup.stock ? backup.stock.length : 'NO BACKUP') + '\n' +
+        'Phone Backup wallet: ' + (backup && backup.wallet ? JSON.stringify(backup.wallet) : 'NO') + '\n' +
+        'Dashboard still has data? ' + (typeof stock!=='undefined'? 'Check Dashboard' : '') + '\n\n' +
+        'Cloud: ' + cloudStock + '\n\n' +
+        'localStorage keys ('+localStorage.length+'):\n' + keys.join('\n') + '\n\n' +
+        'Bank vars on page:\n' +
+        'bankLedger=' + (typeof bankLedger!=='undefined'?JSON.stringify(bankLedger).length+' chars':'NOT FOUND') + '\n' +
+        'bankTransactions=' + (typeof bankTransactions!=='undefined'?JSON.stringify(bankTransactions).length+' chars':'NOT FOUND') + '\n' +
+        'ledger=' + (typeof ledger!=='undefined'?JSON.stringify(ledger).length+' chars':'NOT FOUND') + '\n' +
+        'wallet=' + (typeof wallet!=='undefined'?JSON.stringify(wallet):'NOT FOUND');
+
+      alert(msg);
+      console.log(msg);
+    }catch(e){ alert('DEBUG ERR '+e.message); }
+  }, 3000);
+})();
+</script>
 </body>
   </html>
