@@ -2386,5 +2386,66 @@ function showAppAfterActivation(){
   console.log('FINAL-ROOT-FIX ON - Ledger left alone, Stock rebuilds from History');
 })();
 </script>
+  <script>
+// STOP-CLOUD-WIPE + RESTORE FROM PHONE BACKUP
+(function(){
+  // 1. STOP applyCloudData from wiping when Cloud is empty
+  try{
+    var _origApply = window.applyCloudData;
+    if(typeof _origApply==='function' && !_origApply.__antiWipe){
+      var _na = function(d){
+        // If Cloud is empty / no stock, DO NOT overwrite phone! Restore phone instead!
+        if(!d || !d.stock || d.stock.length===0){
+          console.log('ANTI-WIPE: Cloud empty, NOT overwriting phone!');
+          try{
+            var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
+            if(bak && bak.stock && bak.stock.length>0){
+              stock = bak.stock; wallet = bak.wallet||wallet; history = bak.history||history; debits = bak.debits||debits;
+              if(typeof render==='function') render();
+              if(typeof renderDashboard==='function') renderDashboard();
+              alert('✅ RESTORED FROM PHONE!\n\nCloud was EMPTY, so I did NOT let it wipe you!\nRestored Stock: '+bak.stock.length+' items from phone backup!\n\nNow click SYNC CLOUD to push phone back to Cloud!');
+              return;
+            }
+          }catch(e){}
+          return; // Don't call original with empty data
+        }
+        return _origApply(d);
+      };
+      _na.__antiWipe = true; window.applyCloudData = _na;
+    }
+  }catch(e){}
+
+  // 2. On open, if Stock empty but phone backup has Stock, restore IMMEDIATELY
+  setTimeout(function(){
+    try{
+      if(typeof stock!=='undefined' && stock.length===0){
+        var bak2 = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
+        if(bak2 && bak2.stock && bak2.stock.length>0){
+          stock = bak2.stock; window.stock = stock;
+          if(bak2.wallet) wallet = bak2.wallet;
+          if(bak2.history) history = bak2.history;
+          if(bak2.debits) debits = bak2.debits;
+          if(typeof render==='function') render();
+          if(typeof renderDashboard==='function') renderDashboard();
+          alert('✅ RESTORED BRO!\n\nStock: '+bak2.stock.length+' items back!\nClick SYNC CLOUD NOW to save to Cloud!');
+        } else {
+          // Last chance: rebuild Stock from PurchaseLog (which survived!)
+          var pl = [];
+          try{ pl = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){}
+          if(pl.length>0 && typeof stock!=='undefined'){
+            var map={};
+            for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; }
+            var ns = Object.keys(map).map(function(kk){ return map[kk]; });
+            stock = ns; window.stock = ns;
+            if(typeof render==='function') render();
+            alert('✅ REBUILT FROM PURCHASE!\n\nStock: '+ns.length+' items rebuilt from Purchase (which survived)!\nClick SYNC CLOUD NOW!');
+          }
+        }
+      }
+    }catch(e){ console.log(e); }
+  }, 3000);
+  console.log('STOP-CLOUD-WIPE ON');
+})();
+</script>
 </body>
 </html>
