@@ -2932,59 +2932,58 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V23 - TRAP BRO - BLOCK APP FROM SETTING QTY TO EMPTY BRO
+// V24 - PROTECT ALL BOXES BRO - SALES + RETURN + ALL BRO
 (function(){
   var lastTyped = '';
   var userPressedDelete = false;
-  var trapping = false;
-
-  function isQty(el){
-    if(!el || el.tagName!=='INPUT') return false;
-    var id = (el.id||'').toLowerCase();
-    return id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1;
-  }
+  var lastEl = null;
 
   function trap(el){
     if(!el || el._trapped) return;
     el._trapped = true;
-    var proto = Object.getPrototypeOf(el);
-    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-    if(!desc || !desc.set) return;
-    var realSet = desc.set;
-    var realGet = desc.get;
-    Object.defineProperty(el, 'value', {
-      configurable: true,
-      get: function(){ return realGet.call(this); },
-      set: function(v){
-        // App tries to set EMPTY bro, but you typed 1 bro, and you did NOT press delete bro?
-        // BLOCK IT BRO! Keep 1 bro!
-        if(v==='' && lastTyped==='1' && !userPressedDelete && document.activeElement===this){
-          return; // BLOCKED BRO!
+    try{
+      var proto = Object.getPrototypeOf(el);
+      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if(!desc || !desc.set) return;
+      var realSet = desc.set;
+      var realGet = desc.get;
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get: function(){ return realGet.call(this); },
+        set: function(v){
+          // If YOU typed 1 bro, and YOU did NOT press delete bro, and app tries to empty THIS box bro?
+          // BLOCK BRO!
+          if(v==='' && lastTyped==='1' && !userPressedDelete && lastEl===this){
+            return;
+          }
+          return realSet.call(this, v);
         }
-        return realSet.call(this, v);
-      }
-    });
+      });
+    }catch(err){}
   }
 
   document.addEventListener('keydown', function(e){
-    if(!isQty(e.target)) return;
+    var el = e.target;
+    if(!el || el.tagName!=='INPUT') return;
+    lastEl = el;
     userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
-    if(e.key==='1') lastTyped = '1';
-    if(e.key==='Backspace' || e.key==='Delete') lastTyped = '';
+    if(e.key==='1'){ lastTyped = '1'; }
+    if(e.key==='Backspace' || e.key==='Delete'){ lastTyped = ''; }
   }, true);
 
   document.addEventListener('focusin', function(e){
-    if(isQty(e.target)) trap(e.target);
+    if(e.target && e.target.tagName==='INPUT') trap(e.target);
   }, true);
 
   document.addEventListener('input', function(e){
-    if(!isQty(e.target)) return;
-    if(e.target.value!=='') lastTyped = e.target.value;
+    var el = e.target;
+    if(!el || el.tagName!=='INPUT') return;
+    if(el.value!==''){ lastTyped = el.value; lastEl = el; }
   }, true);
 
-  // Trap all QTY boxes already on screen bro + new ones bro
+  // Trap every input on screen bro - sales + return bro!
   setInterval(function(){
-    document.querySelectorAll('input').forEach(function(el){ if(isQty(el)) trap(el); });
+    document.querySelectorAll('input').forEach(trap);
   }, 1000);
 
   // V19 FIXED - RETURN straight away, NO render() bro
