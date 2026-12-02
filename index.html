@@ -2442,18 +2442,75 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-CLOUD-ONE-FIXED - Uses YOUR real Cloud: db.ref('shop') - Cloud is MAIN, ONE place only
+// V-CLOUD-ONE-FIXED-V2 - No save before load + Rebuild from PurchaseLog
 (function(){
+  var cloudLoaded = false; // GUARD: No save until Cloud load done
   function getDB(){
     if(window.db) return window.db;
     try{ if(typeof db!=='undefined' && db) return db; }catch(e){}
     try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database(); }catch(e){}
     return null;
   }
+  // Rebuild Stock + History from PurchaseLog that SURVIVED in Cloud
+  function rebuildFromLog(){
+    try{
+      var log = window.purchaseLog || [];
+      if(log.length===0){ try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){} }
+      if(log.length===0) return false;
+      var changed = false;
+      // 1. Rebuild STOCK if empty
+      if((!stock || stock.length===0) && log.length>0){
+        var map = {};
+        for(var i=0;i<log.length;i++){
+          var p = log[i];
+          var nm = (p.name||p.item||'').trim(); if(!nm) continue;
+          var k = nm.toLowerCase();
+          if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
+          map[k].qty += (p.qty||0);
+          map[k].cost = p.cost||map[k].cost;
+          if(!map[k].sell){
+            try{ map[k].sell = (typeof calcMySell==='function') ? calcMySell(map[k].cost) : Math.round(map[k].cost*1.3*20)/20; }catch(e){ map[k].sell = map[k].cost; }
+          }
+        }
+        stock = Object.keys(map).map(function(k){ return map[k]; });
+        changed = true;
+        console.log('REBUILT STOCK: '+stock.length+' from '+log.length+' purchases');
+      }
+      // 2. Rebuild HISTORY/Ledger if empty - from purchases
+      if((!history || history.length===0) && log.length>0){
+        history = [];
+        for(var j=0;j<log.length;j++){
+          var q = log[j];
+          var total = (q.cost||0)*(q.qty||0);
+          var pay = q.pay||q.method||'bank';
+          history.push({
+            type: 'purchase',
+            name: q.name||q.item||'',
+            qty: q.qty||0,
+            cost: q.cost||0,
+            total: total,
+            pay: pay,
+            date: q.date||q.time||new Date().toISOString(),
+            time: q.time||Date.now(),
+            desc: 'Bought '+(q.qty||0)+' x '+(q.name||'')
+          });
+        }
+        changed = true;
+        console.log('REBUILT HISTORY: '+history.length+' from purchases');
+      }
+      return changed;
+    }catch(e){ console.log('Rebuild err', e); return false; }
+  }
   window.saveToCloud = async function(){
+    // GUARD BRO: NEVER save until Cloud load finished, else empty wipes Cloud!
+    if(!cloudLoaded){
+      console.log('SAVE BLOCKED: Cloud not loaded yet, empty would wipe Cloud!');
+      return false;
+    }
     var btn = document.getElementById('syncBtn');
     try{ if(btn) btn.innerText = '⏳ Saving to Cloud...'; }catch(e){}
     try{
+      rebuildFromLog(); // If stock/history empty but log has it, rebuild BEFORE save
       var d = null;
       try{ d = window.getAllData ? window.getAllData() : null; }catch(e){}
       if(!d) d = {stock: (typeof stock!=='undefined'?stock:[]), wallet: (typeof wallet!=='undefined'?wallet:{}), history: (typeof history!=='undefined'?history:[]), credits: (typeof credits!=='undefined'?credits:[]), debits: (typeof debits!=='undefined'?debits:[]), notes: (typeof notes!=='undefined'?notes:[])};
@@ -2462,10 +2519,7 @@ function showAppAfterActivation(){
       d.updatedAt = Date.now();
       try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify(d)); }catch(e){}
       var db = getDB();
-      if(db){
-        await db.ref('shop').set(d);
-        try{ lastCloudSave = Date.now(); window.lastCloudSave = Date.now(); }catch(e){}
-      }
+      if(db) await db.ref('shop').set(d);
       try{
         var now = new Date().toLocaleTimeString();
         if(btn) btn.innerText = '✅ Saved to Cloud '+now+' - '+d.stock.length+' items';
@@ -2482,7 +2536,8 @@ function showAppAfterActivation(){
       var snap = await db.ref('shop').once('value');
       var cd = snap.val();
       if(!cd){
-        alert('☁️ CLOUD EMPTY BRO - Cloud has NOTHING yet. Add data and it will save.');
+        cloudLoaded = true; // Allow save now, Cloud was empty
+        alert('☁️ CLOUD EMPTY BRO - Cloud has NOTHING yet.');
         return;
       }
       if(cd.stock) stock = cd.stock;
@@ -2493,26 +2548,30 @@ function showAppAfterActivation(){
       if(cd.notes) notes = cd.notes;
       if(cd.purchaseLog) window.purchaseLog = cd.purchaseLog;
       if(cd.cart) window.cart = cd.cart;
-      try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify(cd)); }catch(e){}
+      // REBUILD HERE BRO - Cloud has PurchaseLog 3 but Stock/History 0
+      var didRebuild = rebuildFromLog();
+      cloudLoaded = true; // NOW allow saves
+      try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify({stock:stock,wallet:wallet,history:history,purchaseLog:window.purchaseLog,credits:credits,debits:debits})); }catch(e){}
       if(typeof renderLedger==='function') renderLedger();
       if(typeof renderHist==='function') renderHist();
       if(typeof render==='function') render();
       if(typeof renderDashboard==='function') renderDashboard();
       if(typeof updateWallet==='function') updateWallet();
-      console.log('LOADED FROM CLOUD: stock='+stock.length+' history='+history.length);
-      alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger History: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0));
-    }catch(e){ console.log('Cloud load err', e); }
+      alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger History: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+(didRebuild ? '\n\n✅ REBUILT from Purchases!' : ''));
+      // Save rebuilt back to Cloud so it stays
+      if(didRebuild) setTimeout(function(){ window.saveToCloud(); }, 1000);
+    }catch(e){ console.log('Cloud load err', e); cloudLoaded = true; }
   };
   var _oldR = window.render;
-  if(typeof _oldR==='function' && !_oldR.__cloudOneFixed){
+  if(typeof _oldR==='function' && !_oldR.__cloudV2){
     var _t = null;
     var _nr = function(){ var r = _oldR.apply(this, arguments); clearTimeout(_t); _t = setTimeout(function(){ window.saveToCloud(); }, 1500); return r; };
-    _nr.__cloudOneFixed = true; window.render = _nr;
+    _nr.__cloudV2 = true; window.render = _nr;
   }
   document.addEventListener('visibilitychange', function(){ if(document.hidden){ try{ window.saveToCloud(); }catch(e){} } });
   window.addEventListener('pagehide', function(){ try{ window.saveToCloud(); }catch(e){} });
   setTimeout(function(){ window.load(); }, 1000);
-  console.log('V-CLOUD-ONE-FIXED ON - db.ref(shop) only, Cloud is boss');
+  console.log('V-CLOUD-ONE-FIXED-V2 ON - No save before load + Rebuild');
 })();
 </script>
 </body>
