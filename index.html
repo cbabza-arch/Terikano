@@ -2571,88 +2571,88 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-ONE-SAVE-FINAL-V2 - NEVER let empty wipe good backup
+// V-CLOUD-ONLY-ONE - Cloud is MAIN, ONE Cloud path only - cloudRef
 (function(){
-  function getBackup(){
-    try{ return JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){ return null; }
-  }
-  function instantBackup(){
+  // 1. THE ONLY SAVE - To Cloud ONLY, cloudRef only, no db.ref('shop')
+  window.saveToCloud = async function(){
+    var btn = document.getElementById('syncBtn');
+    try{ if(btn) btn.innerText = '⏳ Saving to Cloud...'; }catch(e){}
     try{
       var d = null;
       try{ d = window.getAllData ? window.getAllData() : null; }catch(e){}
-      if(!d) d = {stock: (typeof stock!=='undefined'?stock:[]), wallet: (typeof wallet!=='undefined'?wallet:{cash:0,bank:0}), debits: (typeof debits!=='undefined'?debits:[]), history: (typeof history!=='undefined'?history:[]), credits: (typeof credits!=='undefined'?credits:[]), notes: (typeof notes!=='undefined'?notes:[]), badDebts: (typeof badDebts!=='undefined'?badDebts:[])};
+      if(!d) d = {stock: (typeof stock!=='undefined'?stock:[]), wallet: (typeof wallet!=='undefined'?wallet:{}), history: (typeof history!=='undefined'?history:[]), credits: (typeof credits!=='undefined'?credits:[]), debits: (typeof debits!=='undefined'?debits:[]), notes: (typeof notes!=='undefined'?notes:[])};
       try{ if(window.purchaseLog) d.purchaseLog = window.purchaseLog; }catch(e){}
       try{ if(window.cart) d.cart = window.cart; }catch(e){}
       d.updatedAt = Date.now();
-      // GUARD BRO: If current history/stock is EMPTY but backup has GOOD data, DO NOT overwrite backup!
-      var bak = getBackup();
-      if(bak){
-        if((!d.history || d.history.length===0) && bak.history && bak.history.length>0){
-          console.log('SAVE BLOCKED: Current history empty, keeping good backup '+bak.history.length);
-          d.history = bak.history;
-        }
-        if((!d.stock || d.stock.length===0) && bak.stock && bak.stock.length>0){
-          console.log('SAVE BLOCKED: Current stock empty, keeping good backup '+bak.stock.length);
-          d.stock = bak.stock;
-        }
-        // If BOTH still empty, don't wipe backup at all
-        if((!d.history || d.history.length===0) && (!d.stock || d.stock.length===0) && (bak.history?.length>0 || bak.stock?.length>0)){
-          return bak;
-        }
+      // Phone copy - for offline only, NEVER boss
+      try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify(d)); }catch(e){}
+      // CLOUD IS BOSS - Save to cloudRef ONLY
+      if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.set){
+        await cloudRef.set(d);
+        try{ lastCloudSave = Date.now(); window.lastCloudSave = Date.now(); }catch(e){}
+      } else {
+        console.log('CLOUD NOT FOUND - cloudRef missing!');
       }
-      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d));
-      return d;
-    }catch(e){ return null; }
-  }
-  window.instantBackup = instantBackup;
-  window.saveToCloud = async function(){
-    var btn = document.getElementById('syncBtn');
-    var statusEl = document.getElementById('syncStatus');
-    try{ if(btn) btn.innerText = '⏳ Saving to Cloud...'; }catch(e){}
-    var data = instantBackup();
-    if(!data) return true;
-    try{ lastCloudSave = Date.now(); window.lastCloudSave = Date.now(); }catch(e){}
-    try{
-      if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.set) await cloudRef.set(data);
-      else if(typeof firebase!=='undefined' && firebase.database) await firebase.database().ref('shop').set(data);
-    }catch(e){}
-    try{
-      var now = new Date().toLocaleTimeString();
-      var c = (typeof stock!=='undefined'?stock.length:0);
-      if(btn) btn.innerText = '✅ Synced '+now+' - '+c+' items SAFE';
-      if(statusEl){ statusEl.innerText = '✅ Cloud got '+c+' items at '+now; statusEl.style.color='green'; }
-    }catch(e){}
-    return true;
+      try{
+        var now = new Date().toLocaleTimeString();
+        if(btn) btn.innerText = '✅ Saved to Cloud '+now+' - '+d.stock.length+' items';
+        var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Cloud Saved'; st.style.background='#4caf50'; }
+      }catch(e){}
+      return true;
+    }catch(e){ console.log('Cloud save fail', e); return false; }
   };
   window.save = window.saveToCloud;
   window.saveNow = window.saveToCloud;
-  // Restore FIRST - before any auto-save can wipe it - run at 500ms, not 2000ms
-  setTimeout(function(){
+
+  // 2. THE ONLY LOAD - From Cloud ONLY, once, no auto-overwrite loop
+  // We turn OFF your old auto-listener that kept wiping, and load Cloud once properly
+  try{
+    if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.off){
+      cloudRef.off('value');
+      console.log('Old Cloud listener OFF - no more wipe loop');
+    }
+  }catch(e){}
+  setTimeout(async function(){
     try{
-      var bak2 = getBackup();
-      if(bak2 && ((!history || history.length===0) || (!stock || stock.length===0))){
-        if(bak2.history && bak2.history.length>0) history = bak2.history;
-        if(bak2.stock && bak2.stock.length>0) stock = bak2.stock;
-        if(bak2.wallet) wallet = bak2.wallet;
-        if(bak2.debits) debits = bak2.debits;
-        if(bak2.credits) credits = bak2.credits;
-        if(bak2.purchaseLog) window.purchaseLog = bak2.purchaseLog;
-        if(typeof renderLedger==='function') renderLedger();
-        if(typeof render==='function') render();
-        console.log('RESTORED from backup: history='+history.length+' stock='+stock.length);
+      if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.once){
+        var snap = await cloudRef.once('value');
+        var cd = snap.val();
+        if(cd){
+          // Cloud is boss - take EVERYTHING from Cloud
+          if(cd.stock) stock = cd.stock;
+          if(cd.wallet) wallet = cd.wallet;
+          if(cd.history) history = cd.history;
+          if(cd.credits) credits = cd.credits;
+          if(cd.debits) debits = cd.debits;
+          if(cd.notes) notes = cd.notes;
+          if(cd.purchaseLog) window.purchaseLog = cd.purchaseLog;
+          if(cd.cart) window.cart = cd.cart;
+          try{ localStorage.setItem('Terikano_PHONE_COPY', JSON.stringify(cd)); }catch(e){}
+          if(typeof renderLedger==='function') renderLedger();
+          if(typeof renderHist==='function') renderHist();
+          if(typeof render==='function') render();
+          if(typeof renderDashboard==='function') renderDashboard();
+          console.log('LOADED FROM CLOUD BOSS: stock='+stock.length+' history='+history.length);
+          alert('☁️ LOADED FROM CLOUD BRO\n\nStock: '+stock.length+'\nLedger History: '+history.length+'\nPurchaseLog: '+(window.purchaseLog?window.purchaseLog.length:0)+'\n\nThis is Cloud data - if this is 0, Cloud is empty, not phone.');
+        } else {
+          alert('☁️ CLOUD EMPTY BRO!\n\nCloud has NOTHING. That means last save never reached Cloud.\n\nPhone copy may still have it - check next popup.');
+        }
       }
-    }catch(e){}
-  }, 500);
+    }catch(e){ console.log('Cloud load err', e); }
+  }, 1000);
+
+  // 3. Save on change - 1.5 sec after render, to Cloud
   var _oldR = window.render;
-  if(typeof _oldR==='function' && !_oldR.__oneSave2){
+  if(typeof _oldR==='function' && !_oldR.__cloudOnly){
     var _t = null;
-    var _nr2 = function(){ var r = _oldR.apply(this, arguments); clearTimeout(_t); _t = setTimeout(function(){ window.saveToCloud(); }, 1500); return r; };
-    _nr2.__oneSave2 = true; window.render = _nr2;
+    var _nr = function(){ var r = _oldR.apply(this, arguments); clearTimeout(_t); _t = setTimeout(function(){ window.saveToCloud(); }, 1500); return r; };
+    _nr.__cloudOnly = true; window.render = _nr;
   }
-  document.addEventListener('visibilitychange', function(){ if(document.hidden) instantBackup(); });
-  window.addEventListener('pagehide', function(){ instantBackup(); });
-  window.addEventListener('beforeunload', function(){ instantBackup(); });
-  console.log('V-ONE-SAVE-FINAL-V2 ON - Empty can never wipe good');
+  // 4. On close - try Cloud, plus phone copy
+  document.addEventListener('visibilitychange', function(){ if(document.hidden){ try{ window.saveToCloud(); }catch(e){} } });
+  window.addEventListener('pagehide', function(){ try{ window.saveToCloud(); }catch(e){} });
+
+  console.log('V-CLOUD-ONLY-ONE ON - Cloud is boss, ONE cloudRef only');
 })();
 </script>
 </body>
