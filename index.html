@@ -2931,5 +2931,68 @@ setInterval(function(){
   console.log('V7 DEBIT FIX LOADED - Uses p_supplier');
 })();
 </script>
-</Body>
+  <script>
+// V9B + V10 COMBINED - 1 INSERT ONLY - FIX $0 SELL + OVERRIDE STAYS
+(function(){
+  // ---- V9B - FIX $0 SELL ----
+  function fixSell(){
+    try{
+      if(typeof stock==='undefined' || !stock.length) return;
+      var prices = {
+        'sugar': 0.75,
+        'oil-50': 7.50,
+        'karatin': 2.05,
+        'bentin': 1.95
+      };
+      var fixed = 0;
+      stock.forEach(function(it){
+        var k = (it.name||'').toLowerCase().trim();
+        var c = parseFloat(it.cost)||0;
+        var s = parseFloat(it.sell)||0;
+        if(prices[k] && s<=0){ it.sell = prices[k]; fixed++; }
+        else if(s<=0 && c>0){ it.sell = Math.round(c*1.15*20)/20; fixed++; }
+      });
+      if(fixed>0){
+        try{ if(typeof save==='function') save(); }catch(e){}
+        try{ if(typeof render==='function') render(); }catch(e){}
+        try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+        alert('V9B + V10 FIXED '+fixed+' items bro! Sugar $0.75, Oil $7.50, Karatin $2.05, Bentin $1.95');
+      }
+    }catch(e){}
+  }
+  setTimeout(fixSell, 1200);
+  setTimeout(fixSell, 3500);
+
+  // ---- V10 - OVERRIDE STAYS ----
+  function setupOverride(){
+    try{
+      var costEl = document.getElementById('p_cost');
+      var sellEl = document.getElementById('p_sell');
+      if(!costEl || !sellEl) return;
+      if(sellEl.dataset.v10) return;
+      sellEl.dataset.v10 = '1';
+      sellEl.addEventListener('input', function(){
+        sellEl.dataset.overridden = '1';
+      });
+      costEl.addEventListener('input', function(){
+        if(sellEl.dataset.overridden === '1') return;
+        var c = parseFloat(costEl.value)||0;
+        if(c>0){
+          var ns = Math.round(c*1.15*20)/20;
+          sellEl.value = ns.toFixed(2);
+        }
+      });
+      document.addEventListener('click', function(e){
+        var t=(e.target.textContent||'').toUpperCase();
+        if(t.indexOf('ADD TO STOCK')!==-1){
+          setTimeout(function(){ try{ sellEl.dataset.overridden=''; }catch(e){} }, 800);
+        }
+      });
+    }catch(e){}
+  }
+  setTimeout(setupOverride, 1000);
+  setTimeout(setupOverride, 3000);
+})();
+</script>
+</body>
 </html>
