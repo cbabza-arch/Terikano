@@ -3106,5 +3106,95 @@ setInterval(function(){
   window.fixMyReturn = function(n,s){ return cleanDebitLedger(n,s,0); };
 })();
 </script>
+  <script>
+// V12 - RETURN REFRESH + RETURN SIGN FIX
+(function(){
+  function fixLastReturnAndRefresh(){
+    try{
+      var fixed = 0;
+      // 1. Fix sign in all ledger arrays bro
+      var keys = ['ledger','debitLedger','profitLedger','transactions','entries','history','cashLedger','bankLedger'];
+      keys.forEach(function(k){
+        try{
+          var arr = window[k];
+          if(!arr || !Array.isArray(arr)) return;
+          arr.forEach(function(e){
+            var d = ((e.detail||e.desc||e.description||e.text||'')+'');
+            var dl = d.toLowerCase();
+            // If it's a RETURN entry but still OUT / negative bro, flip it bro
+            if(dl.indexOf('return')!==-1){
+              // Case A: has amount / out field bro
+              if(typeof e.out === 'number' && e.out > 0){
+                e.in = (e.in||0) + e.out;
+                e.out = 0;
+                fixed++;
+              }
+              if(typeof e.amount === 'number' && e.amount < 0){
+                e.amount = Math.abs(e.amount);
+                fixed++;
+              }
+              // Force type to IN bro
+              if(e.type) e.type = 'IN';
+              if(e.kind) e.kind = 'IN';
+            }
+          });
+        }catch(e){}
+      });
+
+      // 2. Fix localStorage too bro
+      try{
+        for(var i=0;i<localStorage.length;i++){
+          var lk = localStorage.key(i);
+          if(!lk) continue;
+          var v = localStorage.getItem(lk);
+          if(!v || v.indexOf('Return')===-1) continue;
+          try{
+            var arr2 = JSON.parse(v);
+            if(Array.isArray(arr2)){
+              var changed = false;
+              arr2.forEach(function(e){
+                var d = ((e.detail||e.desc||e.description||e.text||'')+'').toLowerCase();
+                if(d.indexOf('return')!==-1 && typeof e.out === 'number' && e.out > 0){
+                  e.in = (e.in||0) + e.out; e.out = 0; changed = true; fixed++;
+                }
+                if(d.indexOf('return')!==-1 && typeof e.amount === 'number' && e.amount < 0){
+                  e.amount = Math.abs(e.amount); changed = true; fixed++;
+                }
+              });
+              if(changed) localStorage.setItem(lk, JSON.stringify(arr2));
+            }
+          }catch(e){}
+        }
+      }catch(e){}
+
+      // 3. Force refresh ALL bro - this is the restart fix bro!
+      try{ if(typeof save==='function') save(); }catch(e){}
+      try{ if(typeof render==='function') render(); }catch(e){}
+      try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+      try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
+      try{ if(typeof renderDebit==='function') renderDebit(); }catch(e){}
+      try{ if(typeof renderProfit==='function') renderProfit(); }catch(e){}
+      try{ if(typeof renderDashboard==='function') renderDashboard(); }catch(e){}
+      try{ if(typeof updateDashboard==='function') updateDashboard(); }catch(e){}
+
+      if(fixed>0) console.log('V12 fixed '+fixed+' return signs bro');
+    }catch(e){}
+  }
+
+  // Run when RETURN button clicked bro
+  document.addEventListener('click', function(e){
+    try{
+      var btn = e.target.closest('button');
+      if(!btn) return;
+      var t = (btn.textContent||'').toUpperCase();
+      if(t.indexOf('RETURN')===-1) return;
+      // Run 3 times bro - right after, 1 sec, 2 sec - to catch slow save bro
+      setTimeout(fixLastReturnAndRefresh, 500);
+      setTimeout(fixLastReturnAndRefresh, 1500);
+      setTimeout(fixLastReturnAndRefresh, 2500);
+    }catch(e){}
+  });
+})();
+</script>
 </body>
 </html>
