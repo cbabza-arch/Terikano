@@ -2510,5 +2510,34 @@ function showAppAfterActivation(){
   console.log(out);
 })();
 </script>
+  <script>
+(function(){
+  let purchases = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
+  alert('Found purchaseLog len: ' + purchases.length + '\n' + JSON.stringify(purchases).slice(0,300));
+
+  // Rebuild Bank Ledger from purchaseLog
+  let bank = [];
+  let totalBankOut = 0;
+  purchases.forEach(p => {
+    if(p.pay === 'bank'){
+      let amt = (p.cost||0) * (p.qty||0);
+      totalBankOut += amt;
+      bank.push({ type:'OUT', desc:'Bought ' + p.qty + ' x ' + p.name, amount: amt, date: p.date, pay:'bank' });
+    }
+  });
+  // Capital IN = total out, so BAL = 0 like before
+  bank.unshift({ type:'IN', desc:'Capital to BANK', amount: totalBankOut, date: purchases[0]?.date || '', pay:'bank' });
+
+  localStorage.setItem('bankLog', JSON.stringify(bank));
+  localStorage.setItem('bankLedger', JSON.stringify(bank));
+  // Also save into backup so Cloud picks it up
+  let backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP') || '{}');
+  backup.bankLog = bank;
+  backup.purchaseLog = purchases;
+  localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(backup));
+
+  alert('BANK REBUILT! IN: $' + totalBankOut + ' OUT: $' + totalBankOut + ' BAL: $0\nEntries: ' + bank.length + '\nGo to Bank Ledger now!');
+})();
+</script>
 </body>
 </html>
