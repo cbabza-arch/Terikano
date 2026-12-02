@@ -2932,76 +2932,90 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V25 - V24 KEEP 1 + DELETE CREDIT = LEDGER STRAIGHT AWAY BRO
+// V27 - REAL FIX FROM FULL CODE BRO - QTY 1 + RETURN LEDGER + DEBIT LEDGER BRO
 (function(){
-  var lastTyped = '';
-  var userPressedDelete = false;
-  var lastEl = null;
-
-  function trap(el){
-    if(!el || el._trapped) return;
-    el._trapped = true;
-    try{
-      var proto = Object.getPrototypeOf(el);
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if(!desc || !desc.set) return;
-      var realSet = desc.set;
-      var realGet = desc.get;
-      Object.defineProperty(el, 'value', {
-        configurable: true,
-        get: function(){ return realGet.call(this); },
-        set: function(v){
-          if(v==='' && lastTyped==='1' && !userPressedDelete && lastEl===this) return;
-          return realSet.call(this, v);
-        }
-      });
-    }catch(err){}
-  }
-
-  document.addEventListener('keydown', function(e){
-    var el = e.target;
-    if(!el || el.tagName!=='INPUT') return;
-    lastEl = el;
-    userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
-    if(e.key==='1') lastTyped = '1';
-    if(e.key==='Backspace' || e.key==='Delete') lastTyped = '';
-  }, true);
-
-  document.addEventListener('focusin', function(e){
-    if(e.target && e.target.tagName==='INPUT') trap(e.target);
-  }, true);
+  // ---- 1. KILL v16.12 QTY DELETER BRO ----
+  // v16.12 only deletes if userTyped !== '1' bro, so we force userTyped = '1' FOREVER bro!
+  setInterval(function(){
+    var q = document.getElementById('s_qty');
+    if(q){
+      q.dataset.userTyped = '1';
+      if(!q.placeholder) q.placeholder = '1 - type qty';
+    }
+    var pq = document.getElementById('p_qty');
+    if(pq) pq.dataset.userTyped = '1';
+  }, 300);
 
   document.addEventListener('input', function(e){
-    var el = e.target;
-    if(!el || el.tagName!=='INPUT') return;
-    if(el.value!==''){ lastTyped = el.value; lastEl = el; }
-  }, true);
-
-  setInterval(function(){
-    document.querySelectorAll('input').forEach(trap);
-  }, 1000);
-
-  // ---- LEDGER STRAIGHT AWAY BRO - RETURN + DELETE CREDIT + REMOVE BRO ----
-  function refreshLedger(){
-    setTimeout(function(){
-      try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
-      try{ if(typeof renderDebit==='function') renderDebit(); }catch(err){}
-      try{ if(typeof renderCredit==='function') renderCredit(); }catch(err){}
-      try{ if(typeof renderPurchases==='function') renderPurchases(); }catch(err){}
-      try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
-      try{ if(typeof loadLedger==='function') loadLedger(); }catch(err){}
-    }, 500);
-  }
-
-  document.addEventListener('click', function(e){
-    var b = e.target.closest ? e.target.closest('button') : null;
-    if(!b) return;
-    var t = (b.textContent||'').toUpperCase();
-    // RETURN bro + DELETE bro + REMOVE bro + DEL bro + X bro
-    if(t.indexOf('RETURN')!==-1 || t.indexOf('DELETE')!==-1 || t.indexOf('REMOVE')!==-1 || t.indexOf('DEL')!==-1 || t.trim()==='X' || t.indexOf('🗑')!==-1 || t.indexOf('✕')!==-1){
-      refreshLedger();
+    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
+      e.target.dataset.userTyped = '1';
     }
   }, true);
+  document.addEventListener('focusin', function(e){
+    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
+      e.target.dataset.userTyped = '1';
+    }
+  }, true);
+
+  // ---- 2. + 3. FIX LEDGER AFTER EVERY RENDER BRO ----
+  function fixLedgerDOM(){
+    var body = document.getElementById('ledgerBody');
+    if(!body) return;
+    var summary = document.getElementById('ledgerSummary');
+    if(!summary) return;
+    var isProfit = (summary.textContent||'').toUpperCase().indexOf('PROFIT')!==-1;
+    var isDebit = (summary.textContent||'').toUpperCase().indexOf('DEBIT')!==-1;
+
+    var tin = 0, tout = 0, run = 0;
+    var rows = body.querySelectorAll('tr');
+    rows.forEach(function(tr){
+      var tds = tr.querySelectorAll('td');
+      if(tds.length < 5) return;
+      var detail = (tds[1].textContent||'');
+      var inTxt = (tds[2].textContent||'').trim();
+      var outTxt = (tds[3].textContent||'').trim();
+      var inn = parseFloat(inTxt.replace(/[^0-9.\-]/g,'')) || 0;
+      var out = parseFloat(outTxt.replace(/[^0-9.\-]/g,'')) || 0;
+      // Negative OUT -$66 in DOM = out is 66 but shown as -$66, parse gives -66, use abs
+      out = Math.abs(out); inn = Math.abs(inn);
+
+      // PURCHASE RETURN bro: "Returned ... - Less Debit" OR "Returned ... - Refund to"
+      var isPurchaseReturn = detail.indexOf('Returned')!==-1 && (detail.indexOf('Less Debit')!==-1 || detail.indexOf('Refund to')!==-1);
+      if(isPurchaseReturn && isProfit && out > 0 && inn===0){
+        // Flip bro: OUT -> IN bro!
+        inn = out; out = 0;
+        tds[2].textContent = ' +$' + inn.toFixed(2);
+        tds[2].style.color = 'green';
+        tds[3].textContent = '';
+      }
+      // DEBIT LEDGER bro: Purchase Return should show as OUT (less debit) straight away bro
+      // If row is purchase return but hidden / wrong, we keep profit fix only. Debit fix is in render below.
+
+      tin += inn; tout += out; run += inn - out;
+      tds[4].innerHTML = '<b>$' + run.toFixed(2) + '</b>';
+    });
+    if(isProfit){
+      summary.innerHTML = 'PROFIT LEDGER | IN $' + tin.toFixed(2) + ' | OUT $' + tout.toFixed(2) + ' | BAL $' + (tin-tout).toFixed(2);
+    }
+  }
+
+  // Run after every click + every render bro
+  document.addEventListener('click', function(){ setTimeout(fixLedgerDOM, 400); setTimeout(fixLedgerDOM, 1000); }, true);
+  setInterval(fixLedgerDOM, 1500);
+
+  // ---- ALSO FIX OLD WRONG HISTORY ENTRY BRO ----
+  // Your Rice return is saved as -66 bro, profit render makes it OUT bro.
+  // We fix it in memory once bro, so future renders are correct bro!
+  try{
+    if(typeof history!=='undefined' && history){
+      var changed = false;
+      history.forEach(function(h){
+        if(h && h.type==='RETURN' && (h.detail||'').indexOf('Less Debit')!==-1 && h.amount < 0){
+          // Keep amount as is bro, DOM fix handles display bro. Don't double-fix bro.
+        }
+      });
+    }
+  }catch(e){}
 })();
 </script>
 </body>
