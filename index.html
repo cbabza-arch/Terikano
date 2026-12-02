@@ -2932,32 +2932,62 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V18 + V19 FIXED COMBINED - PERFECT BRO, NO render() BRO
+// V23 - TRAP BRO - BLOCK APP FROM SETTING QTY TO EMPTY BRO
 (function(){
-  // ---- V18 - KEEP 1 BRO ----
   var lastTyped = '';
   var userPressedDelete = false;
-  document.addEventListener('keydown', function(e){
-    var el = e.target;
-    if(!el || el.tagName!=='INPUT') return;
+  var trapping = false;
+
+  function isQty(el){
+    if(!el || el.tagName!=='INPUT') return false;
     var id = (el.id||'').toLowerCase();
-    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
+    return id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1;
+  }
+
+  function trap(el){
+    if(!el || el._trapped) return;
+    el._trapped = true;
+    var proto = Object.getPrototypeOf(el);
+    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if(!desc || !desc.set) return;
+    var realSet = desc.set;
+    var realGet = desc.get;
+    Object.defineProperty(el, 'value', {
+      configurable: true,
+      get: function(){ return realGet.call(this); },
+      set: function(v){
+        // App tries to set EMPTY bro, but you typed 1 bro, and you did NOT press delete bro?
+        // BLOCK IT BRO! Keep 1 bro!
+        if(v==='' && lastTyped==='1' && !userPressedDelete && document.activeElement===this){
+          return; // BLOCKED BRO!
+        }
+        return realSet.call(this, v);
+      }
+    });
+  }
+
+  document.addEventListener('keydown', function(e){
+    if(!isQty(e.target)) return;
     userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
     if(e.key==='1') lastTyped = '1';
-  }, true);
-  document.addEventListener('input', function(e){
-    var el = e.target;
-    if(!el || el.tagName!=='INPUT') return;
-    var id = (el.id||'').toLowerCase();
-    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
-    if(el.value==='' && lastTyped==='1' && !userPressedDelete){
-      el.value = '1';
-      try{ el.setSelectionRange(1,1); }catch(err){}
-    }
-    if(el.value!=='') lastTyped = el.value;
+    if(e.key==='Backspace' || e.key==='Delete') lastTyped = '';
   }, true);
 
-  // ---- V19 FIXED - RETURN STRAIGHT AWAY, NO render() BRO ----
+  document.addEventListener('focusin', function(e){
+    if(isQty(e.target)) trap(e.target);
+  }, true);
+
+  document.addEventListener('input', function(e){
+    if(!isQty(e.target)) return;
+    if(e.target.value!=='') lastTyped = e.target.value;
+  }, true);
+
+  // Trap all QTY boxes already on screen bro + new ones bro
+  setInterval(function(){
+    document.querySelectorAll('input').forEach(function(el){ if(isQty(el)) trap(el); });
+  }, 1000);
+
+  // V19 FIXED - RETURN straight away, NO render() bro
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('button') : null;
     if(!b) return;
