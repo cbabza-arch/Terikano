@@ -2458,5 +2458,41 @@ function showAppAfterActivation(){
   }, 1500);
 })();
 </script>
+  <script>
+// FIX: SAVE BANK LEDGER TO CLOUD + REBUILD FROM PURCHASES
+(function(){
+  // 1. Rebuild Bank Ledger from Purchases + Sales if Bank is empty
+  let txs = JSON.parse(localStorage.getItem('transactions') || '[]');
+  let purchases = JSON.parse(localStorage.getItem('purchases') || '[]');
+
+  if(txs.filter(t => t.method === 'BANK').length === 0 && purchases.length > 0){
+    purchases.forEach(p => {
+      if(p.payMethod === 'BANK' || p.method === 'BANK' || !p.payMethod){
+        txs.push({
+          id: 'BANK-REBUILD-' + p.id,
+          type: 'PURCHASE',
+          method: 'BANK',
+          amount: -(p.total || p.cost || 0),
+          desc: 'Bought ' + (p.qty||'') + ' x ' + (p.item||p.name||''),
+          date: p.date || new Date().toISOString()
+        });
+      }
+    });
+    localStorage.setItem('transactions', JSON.stringify(txs));
+    console.log('Bank Rebuilt:', txs.length);
+  }
+
+  // 2. Force Bank into Cloud Save
+  const _oldGet = window.getAllData;
+  window.getAllData = function(){
+    let d = _oldGet ? _oldGet() : {};
+    d.transactions = JSON.parse(localStorage.getItem('transactions') || '[]');
+    d.bankLedger = d.transactions;
+    d.updatedAt = Date.now();
+    return d;
+  };
+  console.log('BANK SAVE FIX ON');
+})();
+</script>
 </body>
 </html>
