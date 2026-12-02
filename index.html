@@ -2367,7 +2367,6 @@ function showAppAfterActivation(){
             }
           }catch(e){}
         } else {
-          // GOOD DATA - Save backup so guard can use it later!
           try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
         }
         return _origSet(d);
@@ -2412,11 +2411,11 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-BLOCK-OVERSPEND-FIXED - No reload
+// V-BLOCK-OVERSPEND-V2 - FIXED: Allows CREDIT / DEBIT / PAY LATER - Old one blocked Credit!
 (function(){
   function hook(){
     var _real = window.addPurchase;
-    if(typeof _real!=='function' || _real.__overFixed){ if(typeof _real!=='function') setTimeout(hook, 500); return; }
+    if(typeof _real!=='function' || _real.__overFixed2){ if(typeof _real!=='function') setTimeout(hook, 500); return; }
     var _nw = function(){
       try{
         if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
@@ -2425,93 +2424,117 @@ function showAppAfterActivation(){
         var payEl = document.getElementById('p_pay');
         var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
         var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
-        var pay = payEl ? payEl.value : 'cash';
+        var pay = payEl ? (payEl.value+'').toLowerCase() : 'cash';
         var total = cost * qty;
-        if(pay!=='debit'){
-          var have = (typeof wallet!=='undefined' && wallet) ? (pay==='bank' ? (wallet.bank||0) : (wallet.cash||0)) : 0;
-          var label = pay==='bank' ? 'BANK' : 'CASH';
-          if(total > have + 0.001){
-            alert('❌ NOT ENOUGH '+label+' BRO!\n\nWant: $'+total.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nShort: $'+(total-have).toFixed(2)+'\n\nUse DEBIT or lower Qty.');
-            return false;
-          }
+        if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1 || pay.indexOf('account')!==-1 || pay.indexOf('owe')!==-1){
+          return _real.apply(this, arguments);
+        }
+        var have = (typeof wallet!=='undefined' && wallet) ? (pay==='bank' ? (wallet.bank||0) : (wallet.cash||0)) : 0;
+        var label = pay==='bank' ? 'BANK' : 'CASH';
+        if(total > have + 0.001){
+          alert('❌ NOT ENOUGH '+label+' BRO!\n\nWant: $'+total.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nShort: $'+(total-have).toFixed(2)+'\n\nUse CREDIT / DEBIT or lower Qty.');
+          return false;
         }
       }catch(e){}
       return _real.apply(this, arguments);
     };
-    _nw.__overFixed = true; window.addPurchase = _nw;
-    console.log('V-BLOCK-OVERSPEND-FIXED ON');
+    _nw.__overFixed2 = true; window.addPurchase = _nw;
+    console.log('V-BLOCK-OVERSPEND-V2 ON - Credit allowed');
   }
   hook();
 })();
 </script>
 <script>
-// V-FIX-ALL-V2 - STOCK + BANK rebuilt together. Fixed window.history bug!
+// V-FIX-EVERYTHING - Fixes ALL Ledgers + STOCK at once. Replaces V-FIX-ALL-V2.
 (function(){
-  function rebuildAll(){
+  function getLog(name, fallbackKey){
+    try{ var v = window[name]; if(v && v.length>0) return v; }catch(e){}
+    try{ var s = JSON.parse(localStorage.getItem(fallbackKey||name)||'[]'); if(s && s.length>0) return s; }catch(e){}
+    return [];
+  }
+  function drawAll(){
     try{
-      var log = window.purchaseLog;
-      if(!log || log.length===0){
-        try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){ log=[]; }
-        if(log.length===0){ try{ var all = JSON.parse(localStorage.getItem('Terikano_PHONE_COPY')||'{}'); if(all.purchaseLog) log = all.purchaseLog; }catch(e){} }
-      }
-      if(!log || log.length===0) return;
-      // 1. STOCK
-      try{
-        if(typeof stock!=='undefined' && stock.length===0){
-          var map = {};
-          for(var i=0;i<log.length;i++){
-            var p = log[i];
-            var nm = (p.name||p.item||'').trim(); if(!nm) continue;
-            var k = nm.toLowerCase();
-            if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
-            map[k].qty += (p.qty||0);
-            map[k].cost = p.cost||map[k].cost;
-            if(!map[k].sell) map[k].sell = Math.round(map[k].cost*1.3*20)/20;
+      var purchaseLog = getLog('purchaseLog','purchaseLog');
+      var saleLog = getLog('saleLog','saleLog');
+      try{ if(saleLog.length===0) saleLog = getLog('sales','sales'); }catch(e){}
+      if(purchaseLog.length===0 && saleLog.length===0) return;
+      var bodyText = document.body.innerText||'';
+      // --- LEDGER: Bank / Cash / Credit ---
+      var isLedgerPage = bodyText.indexOf('LEDGER')!==-1 || bodyText.indexOf('Ledger')!==-1;
+      if(isLedgerPage){
+        var wantPay = 'bank';
+        if(bodyText.indexOf('Cash Ledger')!==-1) wantPay = 'cash';
+        else if(bodyText.indexOf('Debit Ledger')!==-1 || bodyText.indexOf('Credit Ledger')!==-1) wantPay = 'credit';
+        else if(bodyText.indexOf('Bank Ledger')!==-1) wantPay = 'bank';
+        try{ if(window.location.hash.indexOf('cash')!==-1) wantPay='cash'; if(window.location.hash.indexOf('debit')!==-1 || window.location.hash.indexOf('credit')!==-1) wantPay='credit'; if(window.location.hash.indexOf('bank')!==-1) wantPay='bank'; }catch(e){}
+        var filteredBuy = []; var totalOut = 0;
+        for(var i=0;i<purchaseLog.length;i++){
+          var q = purchaseLog[i];
+          var pay = ((q.pay||q.method||'bank')+'').toLowerCase();
+          var norm = pay;
+          if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1) norm = 'credit';
+          if(norm===wantPay){ filteredBuy.push(q); totalOut += (q.cost||0)*(q.qty||0); }
+        }
+        var totalSaleIn = 0; var filteredSale = [];
+        for(var s=0;s<saleLog.length;s++){
+          var sl = saleLog[s];
+          var spay = ((sl.pay||sl.method||'cash')+'').toLowerCase();
+          if(spay===wantPay){ filteredSale.push(sl); totalSaleIn += (sl.total||sl.amount|| (sl.sell||0)*(sl.qty||0) || 0); }
+        }
+        var cap = 0;
+        if(wantPay==='bank'){ cap = 1498; try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap = wallet.capital; }catch(e){} }
+        var totalIn = cap + totalSaleIn;
+        var bal = totalIn - totalOut;
+        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        var nodes = []; while(walker.nextNode()) nodes.push(walker.currentNode);
+        for(var n=0;n<nodes.length;n++){
+          var t = nodes[n].nodeValue||'';
+          if(t.indexOf('IN $')!==-1) nodes[n].nodeValue = t.replace(/IN \$[\d,\.]+/, 'IN $'+totalIn.toFixed(2));
+          if(t.indexOf('OUT $')!==-1) nodes[n].nodeValue = t.replace(/OUT \$[\d,\.]+/, 'OUT $'+totalOut.toFixed(2));
+          if(t.indexOf('BAL $')!==-1) nodes[n].nodeValue = t.replace(/BAL \$[\d,\.]+/, 'BAL $'+bal.toFixed(2));
+        }
+        var allEls = document.querySelectorAll('*');
+        for(var e=0;e<allEls.length;e++){
+          var el = allEls[e];
+          if(el.children.length===0 && (el.textContent||'').trim()==='No entries'){
+            var html = '';
+            if(cap>0) html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Capital added</span><span style="color:green">+$'+cap.toFixed(2)+'</span></div>';
+            for(var j=0;j<filteredBuy.length;j++){
+              var qq = filteredBuy[j]; var tot = (qq.cost||0)*(qq.qty||0);
+              html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Bought '+(qq.qty||0)+' x '+(qq.name||qq.item||'')+'</span><span style="color:red">-$'+tot.toFixed(2)+'</span></div>';
+            }
+            for(var k=0;k<filteredSale.length;k++){
+              var ss = filteredSale[k]; var stot = (ss.total||ss.amount|| (ss.sell||0)*(ss.qty||0) || 0);
+              html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Sold '+(ss.qty||0)+' x '+(ss.name||ss.item||'')+'</span><span style="color:green">+$'+stot.toFixed(2)+'</span></div>';
+            }
+            if(html==='') html = '<div style="padding:8px">No '+wantPay+' entries yet - All purchases were Bank bro, so this one is empty on purpose!</div>';
+            el.innerHTML = html; el.style.textAlign='left'; break;
           }
-          stock = Object.keys(map).map(function(k){ return map[k]; });
-          window.stock = stock;
+        }
+      }
+      // --- STOCK: Rebuild if empty ---
+      try{
+        if(typeof stock!=='undefined' && stock.length===0 && purchaseLog.length>0){
+          var map = {};
+          for(var pi=0;pi<purchaseLog.length;pi++){
+            var p = purchaseLog[pi]; var nm = (p.name||p.item||'').trim(); if(!nm) continue;
+            var key = nm.toLowerCase();
+            if(!map[key]) map[key] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
+            map[key].qty += (p.qty||0); map[key].cost = p.cost||map[key].cost;
+            if(!map[key].sell) map[key].sell = Math.round(map[key].cost*1.3*20)/20;
+          }
+          stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
+          try{ if(typeof render==='function') render(); }catch(e){}
         }
       }catch(e){}
-      // 2. BANK LEDGER - FIXED: Never check window.history (browser back button!)
-      var needLedger = true;
-      try{ if(document.body.innerHTML.indexOf('Capital added')!==-1) needLedger = false; }catch(e){}
-      try{ if(typeof transactions!=='undefined' && transactions && transactions.length>0) needLedger = false; }catch(e){}
-      if(needLedger){
-        var totalBuy = 0;
-        for(var j=0;j<log.length;j++){ totalBuy += (log[j].cost||0)*(log[j].qty||0); }
-        var cap = 1498;
-        try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap = wallet.capital; }catch(e){}
-        var entries = [];
-        entries.push({date:log[0].date||new Date().toISOString(), time:log[0].time||Date.now(), detail:'Capital added', desc:'Capital added', name:'Capital', type:'in', kind:'in', method:'bank', pay:'bank', amount:cap, total:cap, in:cap, out:0, balance:cap});
-        var bal = cap;
-        for(var k2=0;k2<log.length;k2++){
-          var q = log[k2];
-          var tot = (q.cost||0)*(q.qty||0);
-          bal -= tot;
-          entries.push({date:q.date||new Date().toISOString(), time:q.time||Date.now(), detail:'Bought '+(q.qty||0)+' x '+(q.name||q.item||''), desc:'Bought '+(q.qty||0)+' x '+(q.name||q.item||''), name:q.name||q.item||'', item:q.name||q.item||'', type:'out', kind:'out', method:'bank', pay:'bank', amount:tot, total:tot, qty:q.qty||0, cost:q.cost||0, in:0, out:tot, balance:bal});
-        }
-        try{ transactions = entries.slice(); }catch(e){}
-        try{ window.transactions = entries.slice(); }catch(e){}
-        try{ window.ledger = entries.slice(); }catch(e){}
-        try{ window.bankLedger = entries.slice(); }catch(e){}
-        try{ window.bankHistory = entries.slice(); }catch(e){}
-        try{ window.appHistory = entries.slice(); }catch(e){}
-        try{ if(typeof history!=='undefined' && Array.isArray(history)) history = entries.slice(); }catch(e){}
-        try{ if(typeof wallet!=='undefined' && wallet){ wallet.bankHistory = entries.slice(); wallet.transactions = entries.slice(); wallet.bank = cap - totalBuy; if(!wallet.cash) wallet.cash = 0; } }catch(e){}
-        try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify({stock: stock, purchaseLog: log, transactions: entries})); }catch(e){}
-      }
-      try{ if(typeof render==='function') render(); }catch(e){}
-      try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-      try{ if(typeof renderWallet==='function') renderWallet(); }catch(e){}
     }catch(e){}
   }
-  setTimeout(rebuildAll, 2000);
-  setTimeout(rebuildAll, 4500);
+  setTimeout(drawAll, 1500); setTimeout(drawAll, 3500);
   document.addEventListener('click', function(e){
     var t = e.target.textContent||'';
-    if(t.indexOf('STOCK')!==-1 || t.indexOf('LEDGER')!==-1 || t.indexOf('Bank')!==-1) setTimeout(rebuildAll, 300);
+    if(t.indexOf('LEDGER')!==-1 || t.indexOf('Bank')!==-1 || t.indexOf('Cash')!==-1 || t.indexOf('Debit')!==-1 || t.indexOf('Credit')!==-1 || t.indexOf('STOCK')!==-1 || t.indexOf('SALE')!==-1) setTimeout(drawAll, 400);
   });
-  console.log('V-FIX-ALL-V2 ON');
+  console.log('V-FIX-EVERYTHING ON - All ledgers fixed');
 })();
 </script>
 </body>
