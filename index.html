@@ -2932,57 +2932,35 @@ setInterval(function(){
 })();
 </script>
   <script>
-// V17 - KILL THE 1-KILLER BRO
+// V18 - KEEP 1, NO FLASHING, NO INTERVAL BRO
 (function(){
   var lastTyped = '';
   var userPressedDelete = false;
-  var lastFocusedQty = null;
 
-  // 1. Watch EVERY key bro
+  // Only watch keys bro, no timer bro!
   document.addEventListener('keydown', function(e){
     var el = e.target;
     if(!el || el.tagName!=='INPUT') return;
     var id = (el.id||'').toLowerCase();
     if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
-    lastFocusedQty = el;
     userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
-    // If user types 1 bro, remember bro
     if(e.key==='1') lastTyped = '1';
-    // STOP app from auto-adding when you type 1 bro - block Enter / auto-submit on 1 bro
-    if(el.value==='1' && (e.key==='Enter')){
-      e.stopPropagation();
-      e.preventDefault();
-    }
   }, true);
 
-  // 2. Watch EVERY change bro - input, keyup, change, blur bro
-  ['input','keyup','change'].forEach(function(ev){
-    document.addEventListener(ev, function(e){
-      var el = e.target;
-      if(!el || el.tagName!=='INPUT') return;
-      var id = (el.id||'').toLowerCase();
-      if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
-      // If app cleared 1 without delete bro, RESTORE INSTANT bro, not 50ms bro!
-      if(el.value==='' && lastTyped==='1' && !userPressedDelete){
-        el.value = '1';
-        try{ el.setSelectionRange(1,1); }catch(err){}
-      }
-      if(el.value!=='') lastTyped = el.value;
-    }, true);
-  });
+  // Only fix when app actually deletes bro, not every second bro!
+  document.addEventListener('input', function(e){
+    var el = e.target;
+    if(!el || el.tagName!=='INPUT') return;
+    var id = (el.id||'').toLowerCase();
+    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
 
-  // 3. GUARD DOG bro - checks every 100ms bro, if 1 disappeared, bring back bro!
-  // This catches ANY code - even if it clears on timer / re-render bro!
-  setInterval(function(){
-    try{
-      var el = lastFocusedQty;
-      if(!el || document.activeElement!==el) return;
-      if(el.value==='' && lastTyped==='1' && !userPressedDelete){
-        el.value = '1';
-        try{ el.setSelectionRange(1,1); }catch(err){}
-      }
-    }catch(err){}
-  }, 100);
+    // App deleted 1 without you pressing delete bro? Restore ONCE bro!
+    if(el.value==='' && lastTyped==='1' && !userPressedDelete){
+      el.value = '1';
+      try{ el.setSelectionRange(1,1); }catch(err){}
+    }
+    if(el.value!=='') lastTyped = el.value;
+  }, true);
 })();
 </script>
 </body>
