@@ -2930,69 +2930,44 @@ setInterval(function(){
   };
   console.log('V7 DEBIT FIX LOADED - Uses p_supplier');
 })();
-</script><script>
-// V21 - CATCH SECRET DELETE BRO - QUIET WATCHER, NO FLASHING BRO
+</script>
+  <script>
+// V18 + V19 FIXED COMBINED - PERFECT BRO, NO render() BRO
 (function(){
+  // ---- V18 - KEEP 1 BRO ----
   var lastTyped = '';
   var userPressedDelete = false;
-  var lastRestore = 0;
-
-  function isQty(el){
-    if(!el || el.tagName!=='INPUT') return false;
-    var id = (el.id||'').toLowerCase();
-    return id.indexOf('qty')!==-1 || id.indexOf('quantity')!==-1;
-  }
-
   document.addEventListener('keydown', function(e){
-    if(!isQty(e.target)) return;
+    var el = e.target;
+    if(!el || el.tagName!=='INPUT') return;
+    var id = (el.id||'').toLowerCase();
+    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
     userPressedDelete = (e.key==='Backspace' || e.key==='Delete');
     if(e.key==='1') lastTyped = '1';
   }, true);
-
   document.addEventListener('input', function(e){
-    if(!isQty(e.target)) return;
-    if(e.target.value!=='') lastTyped = e.target.value;
+    var el = e.target;
+    if(!el || el.tagName!=='INPUT') return;
+    var id = (el.id||'').toLowerCase();
+    if(id.indexOf('qty')===-1 && id.indexOf('quantity')===-1) return;
+    if(el.value==='' && lastTyped==='1' && !userPressedDelete){
+      el.value = '1';
+      try{ el.setSelectionRange(1,1); }catch(err){}
+    }
+    if(el.value!=='') lastTyped = el.value;
   }, true);
 
-  // Quiet watcher bro - every 500ms bro, ONLY if you are inside QTY box bro!
-  setInterval(function(){
-    var el = document.activeElement;
-    if(!isQty(el)) return;
-    // You did NOT press delete bro, you typed 1 bro, but box empty bro?
-    // And we did NOT just restore bro? Restore ONCE bro!
-    if(el.value==='' && lastTyped==='1' && !userPressedDelete){
-      var now = Date.now();
-      if(now - lastRestore > 2000){
-        lastRestore = now;
-        el.value = '1';
-        try{ el.setSelectionRange(1,1); }catch(err){}
-      }
-    }
-    // Reset delete flag bro, so next time works bro!
-    userPressedDelete = false;
-  }, 500);
-})();
-</script>
-  <script>
-// V19 - RETURN DELETE STRAIGHT AWAY BRO - NO RESTART BRO
-(function(){
+  // ---- V19 FIXED - RETURN STRAIGHT AWAY, NO render() BRO ----
   document.addEventListener('click', function(e){
     var b = e.target.closest ? e.target.closest('button') : null;
     if(!b) return;
     var t = (b.textContent||'').toUpperCase();
     if(t.indexOf('RETURN')===-1) return;
-
-    // After RETURN bro, force refresh 3 times bro - straight away bro!
-    [300, 1000, 2000].forEach(function(d){
-      setTimeout(function(){
-        try{ if(typeof save==='function') save(); }catch(err){}
-        try{ if(typeof render==='function') render(); }catch(err){}
-        try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
-        try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
-        try{ if(typeof renderDebit==='function') renderDebit(); }catch(err){}
-        try{ if(typeof renderStock==='function') renderStock(); }catch(err){}
-      }, d);
-    });
+    setTimeout(function(){
+      try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
+      try{ if(typeof renderDebit==='function') renderDebit(); }catch(err){}
+      try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
+    }, 500);
   });
 })();
 </script>
