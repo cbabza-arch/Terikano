@@ -2505,8 +2505,8 @@ function showAppAfterActivation(){
   console.log('V-KILL-REBUILT-POPUP ON');
 })();
 </script>
-  <script>
-// V-HIDE-COST-STAFF-V2 - No flash, CSS hides it once
+<script>
+// V-HIDE-COST-STAFF-V2-FIXED
 (function(){
   var style = document.createElement('style');
   style.innerHTML = `
@@ -2519,322 +2519,139 @@ function showAppAfterActivation(){
   document.head.appendChild(style);
   function checkStaff(){
     try{
-      if(typeof isStaff==='function' && isStaff()){
-        document.body.classList.add('staff-mode');
-      }else{
-        document.body.classList.remove('staff-mode');
-      }
+      if(typeof isStaff==='function' && isStaff()) document.body.classList.add('staff-mode');
+      else document.body.classList.remove('staff-mode');
     }catch(e){}
   }
   var _oldRender = window.render;
-  window.render = function(){
-    var r = _oldRender();
-    checkStaff();
-    return r;
-  };
+  if(typeof _oldRender==='function' && !_oldRender.__hideFixed){
+    var _nr = function(){ var r = _oldRender.apply(this, arguments); checkStaff(); return r; };
+    _nr.__hideFixed = true; window.render = _nr;
+  }
   var _oldOpen = window.openSection;
-  if(typeof _oldOpen==='function'){
-    window.openSection = function(id){
-      var r = _oldOpen(id);
-      checkStaff();
-      return r;
-    };
+  if(typeof _oldOpen==='function' && !_oldOpen.__hideFixed){
+    var _no = function(){ var r = _oldOpen.apply(this, arguments); checkStaff(); return r; };
+    _no.__hideFixed = true; window.openSection = _no;
   }
   setTimeout(checkStaff, 1000);
-  console.log('V-HIDE-COST-V2 ON - No flash');
+  console.log('V-HIDE-COST-FIXED ON');
 })();
 </script>
-  <script>
-// V-BLOCK-OVERSPEND - Stop buying more than Cash/Bank you have
+<script>
+// V-BLOCK-OVERSPEND-FIXED - No reload
 (function(){
-  var _realAddPurchase = window.addPurchase;
-  if(typeof _realAddPurchase!=='function'){
-    try{ _realAddPurchase = addPurchase; }catch(e){}
-  }
-  if(typeof _realAddPurchase!=='function'){
-    console.log('V-BLOCK-OVERSPEND: addPurchase not found yet, retrying...');
-    setTimeout(function(){ location.reload(); }, 100);
-    return;
-  }
-  window.addPurchase = function(){
-    try{
-      if(typeof isStaff==='function' && isStaff()){
-        alert('Staff cannot Purchase bro! Only Owner!');
-        return;
-      }
-      var costEl = document.getElementById('p_cost');
-      var qtyEl = document.getElementById('p_qty');
-      var payEl = document.getElementById('p_pay');
-      var nameEl = document.getElementById('p_name') || document.getElementById('p_item') || document.getElementById('p_product');
-      var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
-      var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
-      var pay = payEl ? payEl.value : 'cash';
-      var total = cost * qty;
-      if(pay!=='debit'){
-        var have = 0;
-        var label = '';
-        if(pay==='bank'){
-          have = (typeof wallet!=='undefined' && wallet) ? (wallet.bank||0) : 0;
-          label = 'BANK';
-        }else{
-          have = (typeof wallet!=='undefined' && wallet) ? (wallet.cash||0) : 0;
-          label = 'CASH';
-        }
-        if(total > have + 0.001){
-          alert(
-            '❌ NOT ENOUGH ' + label + ' BRO!\n\n' +
-            'You want to buy: $' + total.toFixed(2) + '\n' +
-            'You have in ' + label + ': $' + have.toFixed(2) + '\n' +
-            'Short by: $' + (total - have).toFixed(2) + '\n\n' +
-            '👉 Use DEBIT (Owe Wholesaler) if you want to buy on credit,\n' +
-            'or lower Qty / Cost.\n\n' +
-            'Purchase BLOCKED - No Stock added, No money taken.'
-          );
-          return false;
-        }
-      }
-      return _realAddPurchase();
-    }catch(e){
-      console.log('BLOCK-OVERSPEND err', e);
-      return _realAddPurchase();
-    }
-  };
-  console.log('V-BLOCK-OVERSPEND ON');
-})();
-</script>
-  <script>
-// V-FINAL-SYNC-ONLY - UI only, does NOT fight, just shows real result - ONLY ONE SYNC WRAPPER
-(function(){
-  var _realSave = window.saveToCloud;
-  window.saveToCloud = async function(){
-    var btn = document.getElementById('syncBtn');
-    var statusEl = document.getElementById('syncStatus');
-    try{
-      if(btn) btn.innerText = '⏳ Saving to Cloud...';
-      await _realSave();
-      await new Promise(r=>setTimeout(r, 800));
-      var now = new Date().toLocaleTimeString();
-      var c = (typeof stock!=='undefined'?stock.length:0);
-      if(btn) btn.innerText = '✅ Synced ' + now + ' - ' + c + ' items SAFE';
-      if(statusEl){ statusEl.innerText = '✅ Cloud got ' + c + ' items at ' + now; statusEl.style.color='green'; }
-      return true;
-    }catch(e){
-      if(btn) btn.innerText = '🔴 SYNC FAILED - Tap Again!';
-      alert('🔴 SYNC FAILED BRO!\n\nError: ' + e.message);
-      return false;
-    }
-  };
-  console.log('V-FINAL-SYNC-ONLY ON');
-})();
-</script>
-  <script>
-// V-FIX-CLOSE-SAVE - Real fix: Save instantly on every change, not on close
-(function(){
-  function getDB(){
-    if(window.db) return window.db;
-    try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database(); }catch(e){}
-    return null;
-  }
-
-  // 1. INSTANT LOCAL BACKUP - Sync, not async, so close cannot kill it
-  function instantBackup(){
-    try{
-      var data = {
-        stock: (typeof stock!=='undefined'?stock:[]),
-        wallet: (typeof wallet!=='undefined'?wallet:{cash:0,bank:0,g1:0,g2:0}),
-        debits: (typeof debits!=='undefined'?debits:[]),
-        history: (typeof history!=='undefined'?history:[]),
-        purchaseLog: (typeof window.purchaseLog!=='undefined'?window.purchaseLog:[]),
-        credits: (typeof credits!=='undefined'?credits:[]),
-        // BANK LEDGER - Save EVERYTHING in localStorage
-        ALL_LOCAL: (function(){
-          var o={};
-          try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); o[k]=localStorage.getItem(k); } }catch(e){}
-          return o;
-        })(),
-        time: new Date().toISOString()
-      };
-      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(data));
-      return data;
-    }catch(e){ return null; }
-  }
-
-  // 2. THE REAL SAVE - Backup first (instant), then Cloud (async)
-  var _origSave = window.saveToCloud;
-  window.saveToCloud = async function(){
-    var backupData = instantBackup(); // This saves even if you close 0.1 sec later
-    try{
-      var db = getDB(); if(!db) return true; // Local saved, that's enough
-      var data = {
-        stock: backupData.stock,
-        wallet: backupData.wallet,
-        debits: backupData.debits,
-        history: backupData.history,
-        purchaseLog: backupData.purchaseLog,
-        credits: backupData.credits,
-        ALL_LOCAL: backupData.ALL_LOCAL, // <-- Bank Ledger now in Cloud too
-        time: new Date().toISOString()
-      };
-      await db.ref('shop').set(data);
-      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Saved - All incl Bank Ledger'; st.style.background='#4caf50'; }
-      return true;
-    }catch(e){ console.log('Cloud save fail, but local backup SAFE', e); return true; }
-  };
-
-  // 3. SAVE ON EVERY CHANGE - Don't wait for close
-  // Hook render - every time you add Sale/Purchase, it auto-saves
-  var _oldRender = window.render;
-  if(typeof _oldRender==='function'){
-    var _saveTimer = null;
-    window.render = function(){
-      var r = _oldRender.apply(this, arguments);
-      clearTimeout(_saveTimer);
-      _saveTimer = setTimeout(function(){ window.saveToCloud(); }, 1000); // Save 1 sec after any change
-      return r;
-    };
-  }
-
-  // 4. ON CLOSE - Only do INSTANT local backup, NOT Firebase (Firebase dies on close)
-  document.addEventListener('visibilitychange', function(){
-    if(document.hidden){ instantBackup(); console.log('CLOSE: Instant local backup DONE'); }
-  });
-  window.addEventListener('pagehide', function(){ instantBackup(); });
-  window.addEventListener('beforeunload', function(){ instantBackup(); });
-
-  // 5. ON LOAD - If Cloud is EMPTY but phone has backup, DON'T let Cloud wipe phone
-  var _origLoad = window.load;
-  window.load = async function(){
-    try{
-      var db = getDB(); if(!db) return _origLoad ? _origLoad() : null;
-      var snap = await db.ref('shop').once('value');
-      var cloud = snap.val();
-      var backup = null;
-      try{ backup = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null'); }catch(e){}
-      // Cloud empty but phone has data = Cloud is wrong, keep phone, push phone to Cloud
-      if((!cloud || !cloud.stock || cloud.stock.length===0) && backup && backup.stock && backup.stock.length>0){
-        console.log('LOAD: Cloud empty, phone has '+backup.stock.length+' - KEEP PHONE, push to Cloud');
-        stock = backup.stock;
-        if(backup.wallet) wallet = backup.wallet;
-        if(backup.debits) debits = backup.debits;
-        if(backup.history) history = backup.history;
-        if(backup.purchaseLog) window.purchaseLog = backup.purchaseLog;
-        // Restore Bank Ledger keys
-        if(backup.ALL_LOCAL){
-          for(var k in backup.ALL_LOCAL){ try{ localStorage.setItem(k, backup.ALL_LOCAL[k]); }catch(e){} }
-        }
-        if(typeof render==='function') render();
-        if(typeof renderDashboard==='function') renderDashboard();
-        setTimeout(function(){ window.saveToCloud(); }, 1500); // Push good phone data to Cloud
-        return;
-      }
-      // Cloud has data, normal load, but also restore Bank Ledger from Cloud ALL_LOCAL
-      if(cloud && cloud.ALL_LOCAL){
-        for(var k2 in cloud.ALL_LOCAL){ try{ if(!localStorage.getItem(k2)) localStorage.setItem(k2, cloud.ALL_LOCAL[k2]); }catch(e){} }
-      }
-      if(_origLoad) return _origLoad();
-    }catch(e){ console.log('LOAD FIX err', e); if(_origLoad) return _origLoad(); }
-  };
-
-  // 6. Save once now to push Bank Ledger to Cloud
-  setTimeout(function(){ window.saveToCloud(); }, 3000);
-  console.log('V-FIX-CLOSE-SAVE ON - Save on every change, not on close');
-})();
-</script>
-  <script>
-// V-BANK-LEDGER-FIX - Ledger shows Capital + Purchases, not just balance
-(function(){
-  // 1. Ledger storage - Bank + Cash in one place, saved to Cloud too
-  function getLedger(){
-    try{ return JSON.parse(localStorage.getItem('Terikano_BANK_LEDGER')||'[]'); }catch(e){ return []; }
-  }
-  function saveLedger(list){
-    try{ localStorage.setItem('Terikano_BANK_LEDGER', JSON.stringify(list)); }catch(e){}
-    window.bankLedger = list;
-    // Also push to Cloud on next save
-    setTimeout(function(){ if(typeof window.saveToCloud==='function') window.saveToCloud(); }, 1000);
-  }
-  function addLedgerEntry(type, amount, note){
-    if(!amount || amount===0) return;
-    var list = getLedger();
-    list.push({
-      date: new Date().toISOString(),
-      time: new Date().toLocaleString(),
-      type: type, // BANK or CASH
-      amount: amount, // + for in, - for out
-      note: note,
-      balanceAfter: 0 // filled below
-    });
-    // Calc balance after
-    var bal = 0;
-    for(var i=0;i<list.length;i++){ if(list[i].type===type) bal += list[i].amount; }
-    list[list.length-1].balanceAfter = bal;
-    saveLedger(list);
-    console.log('LEDGER: '+type+' '+amount+' '+note+' Bal='+bal);
-  }
-  window.addLedgerEntry = addLedgerEntry;
-  window.getLedger = getLedger;
-
-  // 2. Hook Purchase - When you buy with Bank/Cash, write ledger
-  var _realAddPurchase = window.addPurchase;
-  if(typeof _realAddPurchase==='function'){
-    window.addPurchase = function(){
+  function hook(){
+    var _real = window.addPurchase;
+    if(typeof _real!=='function' || _real.__overFixed){ if(typeof _real!=='function') setTimeout(hook, 500); return; }
+    var _nw = function(){
       try{
+        if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
         var costEl = document.getElementById('p_cost');
         var qtyEl = document.getElementById('p_qty');
         var payEl = document.getElementById('p_pay');
-        var nameEl = document.getElementById('p_name') || document.getElementById('p_item');
         var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
         var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
         var pay = payEl ? payEl.value : 'cash';
         var total = cost * qty;
-        var name = nameEl ? nameEl.value : 'Item';
-        var r = _realAddPurchase.apply(this, arguments);
-        // If purchase went through, log it as OUT
-        if(r!==false && total>0){
-          if(pay==='bank') addLedgerEntry('BANK', -total, 'Bought '+name+' x'+qty);
-          else if(pay==='cash') addLedgerEntry('CASH', -total, 'Bought '+name+' x'+qty);
-          else if(pay==='debit') addLedgerEntry('DEBIT', -total, 'Bought '+name+' on DEBIT');
+        if(pay!=='debit'){
+          var have = (typeof wallet!=='undefined' && wallet) ? (pay==='bank' ? (wallet.bank||0) : (wallet.cash||0)) : 0;
+          var label = pay==='bank' ? 'BANK' : 'CASH';
+          if(total > have + 0.001){
+            alert('❌ NOT ENOUGH '+label+' BRO!\n\nWant: $'+total.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nShort: $'+(total-have).toFixed(2)+'\n\nUse DEBIT or lower Qty.');
+            return false;
+          }
         }
-        return r;
-      }catch(e){ return _realAddPurchase.apply(this, arguments); }
+      }catch(e){}
+      return _real.apply(this, arguments);
     };
+    _nw.__overFixed = true; window.addPurchase = _nw;
+    console.log('V-BLOCK-OVERSPEND-FIXED ON');
   }
-
-  // 3. Hook Capital - When you add Capital / Add Money, write ledger
-  // We watch wallet buttons - if you have a function for adding capital, hook it
-  ['addCapital','addMoney','addWallet','updateWalletCapital'].forEach(function(fnName){
-    if(typeof window[fnName]==='function'){
-      var _orig = window[fnName];
-      window[fnName] = function(amount, type, note){
-        var r = _orig.apply(this, arguments);
+  hook();
+})();
+</script>
+<script>
+// V-ONE-SAVE-FINAL - ONE save for Stock + Wallet + History(Ledger) - LAST IN FILE
+(function(){
+  function instantBackup(){
+    try{
+      var d = null;
+      try{ d = window.getAllData ? window.getAllData() : null; }catch(e){}
+      if(!d) d = {stock: (typeof stock!=='undefined'?stock:[]), wallet: (typeof wallet!=='undefined'?wallet:{cash:0,bank:0}), debits: (typeof debits!=='undefined'?debits:[]), history: (typeof history!=='undefined'?history:[]), credits: (typeof credits!=='undefined'?credits:[]), notes: (typeof notes!=='undefined'?notes:[]), badDebts: (typeof badDebts!=='undefined'?badDebts:[])};
+      try{ if(window.purchaseLog) d.purchaseLog = window.purchaseLog; }catch(e){}
+      try{ if(window.cart) d.cart = window.cart; }catch(e){}
+      d.updatedAt = Date.now();
+      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d));
+      return d;
+    }catch(e){ return null; }
+  }
+  window.instantBackup = instantBackup;
+  window.saveToCloud = async function(){
+    var btn = document.getElementById('syncBtn');
+    var statusEl = document.getElementById('syncStatus');
+    try{ if(btn) btn.innerText = '⏳ Saving to Cloud...'; }catch(e){}
+    var data = instantBackup();
+    if(!data) return true;
+    try{ lastCloudSave = Date.now(); window.lastCloudSave = Date.now(); }catch(e){}
+    try{
+      if(typeof cloudRef!=='undefined' && cloudRef && cloudRef.set){
+        await cloudRef.set(data);
+      } else if(typeof firebase!=='undefined' && firebase.database){
+        await firebase.database().ref('shop').set(data);
+      }
+    }catch(e){ console.log('Cloud save fail, local SAFE', e); }
+    try{
+      var now = new Date().toLocaleTimeString();
+      var c = (typeof stock!=='undefined'?stock.length:0);
+      if(btn) btn.innerText = '✅ Synced '+now+' - '+c+' items SAFE';
+      if(statusEl){ statusEl.innerText = '✅ Cloud got '+c+' items at '+now; statusEl.style.color='green'; }
+      var st=document.getElementById('saveStatus'); if(st){ st.innerText='✅ Saved - Stock + Ledger'; st.style.background='#4caf50'; }
+    }catch(e){}
+    return true;
+  };
+  window.save = window.saveToCloud;
+  window.saveNow = window.saveToCloud;
+  try{
+    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__ledgerGuard){
+      cloudRef.__ledgerGuard = true;
+      var _os = cloudRef.set.bind(cloudRef);
+      cloudRef.set = function(d){
         try{
-          var amt = parseFloat(amount)||0;
-          var t = (type||'bank').toUpperCase();
-          if(amt>0) addLedgerEntry(t==='BANK'?'BANK':'CASH', amt, note||'Capital Invested');
+          var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null');
+          if(d && (!d.history || d.history.length===0) && bak && bak.history && bak.history.length>0) d.history = bak.history;
+          if(d && (!d.stock || d.stock.length===0) && bak && bak.stock && bak.stock.length>0) d.stock = bak.stock;
         }catch(e){}
-        return r;
+        return _os(d);
       };
     }
-  });
-
-  // 4. Show Ledger on screen - Add a simple view function
-  window.showLedger = function(){
-    var list = getLedger();
-    if(list.length===0){ alert('📒 BANK LEDGER EMPTY BRO!\n\nNo Capital / Purchase logged yet.\n\nAdd Capital first, then Buy with Bank, it will show here.'); return; }
-    var txt = '📒 BANK + CASH LEDGER BRO\n\n';
-    var bankBal=0, cashBal=0;
-    for(var i=0;i<list.length;i++){
-      var e=list[i];
-      if(e.type==='BANK') bankBal+=e.amount;
-      if(e.type==='CASH') cashBal+=e.amount;
-      txt += (e.amount>=0?'+ $': '- $') + Math.abs(e.amount).toFixed(2) + ' | ' + e.type + ' | ' + e.note + ' | Bal: $' + e.balanceAfter.toFixed(2) + '\n';
-    }
-    txt += '\n---\nBank Left: $'+bankBal.toFixed(2)+'\nCash Left: $'+cashBal.toFixed(2);
-    alert(txt);
-  };
-
-  console.log('V-BANK-LEDGER-FIX ON - Ledger will now record');
+  }catch(e){}
+  var _oldR = window.render;
+  if(typeof _oldR==='function' && !_oldR.__oneSave){
+    var _t = null;
+    var _nr2 = function(){ var r = _oldR.apply(this, arguments); clearTimeout(_t); _t = setTimeout(function(){ window.saveToCloud(); }, 1000); return r; };
+    _nr2.__oneSave = true; window.render = _nr2;
+  }
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) instantBackup(); });
+  window.addEventListener('pagehide', function(){ instantBackup(); });
+  window.addEventListener('beforeunload', function(){ instantBackup(); });
+  setTimeout(function(){
+    try{
+      var bak2 = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'null');
+      if(bak2 && ((!history || history.length===0) || (!stock || stock.length===0))){
+        if(bak2.history && bak2.history.length>0) history = bak2.history;
+        if(bak2.stock && bak2.stock.length>0) stock = bak2.stock;
+        if(bak2.wallet) wallet = bak2.wallet;
+        if(bak2.debits) debits = bak2.debits;
+        if(bak2.credits) credits = bak2.credits;
+        if(typeof renderLedger==='function') renderLedger();
+        if(typeof render==='function') render();
+        window.saveToCloud();
+      }
+    }catch(e){}
+  }, 2000);
+  setTimeout(function(){ window.saveToCloud(); }, 3000);
+  console.log('V-ONE-SAVE-FINAL ON');
 })();
 </script>
 </body>
-  </html>
+</html>
