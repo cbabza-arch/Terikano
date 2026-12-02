@@ -2963,5 +2963,28 @@ setInterval(function(){
   }, true);
 })();
 </script>
+  <script>
+// V19 - RETURN DELETE STRAIGHT AWAY BRO - NO RESTART BRO
+(function(){
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if(!b) return;
+    var t = (b.textContent||'').toUpperCase();
+    if(t.indexOf('RETURN')===-1) return;
+
+    // After RETURN bro, force refresh 3 times bro - straight away bro!
+    [300, 1000, 2000].forEach(function(d){
+      setTimeout(function(){
+        try{ if(typeof save==='function') save(); }catch(err){}
+        try{ if(typeof render==='function') render(); }catch(err){}
+        try{ if(typeof renderLedger==='function') renderLedger(); }catch(err){}
+        try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
+        try{ if(typeof renderDebit==='function') renderDebit(); }catch(err){}
+        try{ if(typeof renderStock==='function') renderStock(); }catch(err){}
+      }, d);
+    });
+  });
+})();
+</script>
 </body>
 </html>
