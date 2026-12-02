@@ -2442,38 +2442,59 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-GUARD-ONLY - Tiny fix, never save empty over good data
+// V-FIX-FINAL - STOCK always = Items Bought. Never empty if purchases exist.
 (function(){
-  var cloudReady = false;
-  // Mark Cloud as ready only AFTER first real load
-  setTimeout(function(){ cloudReady = true; }, 5000);
-  var _oldSave = window.saveToCloud || window.save;
-  // Wrap your app's Firebase save - Block empty save in first 5 seconds
-  var _origSet = null;
+  var guard = false;
+  setTimeout(function(){ guard = true; }, 6000);
+
+  // 1. BLOCK the wipe - Never save empty STOCK to Cloud in first 6 sec
   try{
     if(typeof firebase!=='undefined' && firebase.database){
       var db = firebase.database();
       var ref = db.ref('shop');
-      _origSet = ref.set.bind(ref);
+      var origSet = ref.set.bind(ref);
       ref.set = function(data){
-        // If trying to save empty stock in first 5 sec, BLOCK IT bro!
-        if(!cloudReady && data && data.stock && data.stock.length===0){
-          console.log('🛑 GUARD BLOCKED empty save - would wipe Cloud!');
+        if(!guard && data && data.stock && data.stock.length===0){
+          console.log('🛑 BLOCKED WIPE');
           return Promise.resolve();
         }
-        // If trying to save empty stock but localStorage has good data, BLOCK IT
-        try{
-          var local = JSON.parse(localStorage.getItem('Terikano_PHONE_COPY')||'{}');
-          if(data && data.stock && data.stock.length===0 && local.stock && local.stock.length>0){
-            console.log('🛑 GUARD BLOCKED empty save - local has '+local.stock.length);
-            return Promise.resolve();
-          }
-        }catch(e){}
-        return _origSet(data);
+        return origSet(data);
       };
     }
   }catch(e){}
-  console.log('V-GUARD-ONLY ON - Never wipe Cloud with empty');
+
+  // 2. REBUILD STOCK from Items Bought every time app renders
+  function rebuild(){
+    try{
+      var log = window.purchaseLog || [];
+      if(log.length===0){ try{ log = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); }catch(e){} }
+      if(log.length===0) return;
+      if(typeof stock!=='undefined' && stock.length>0) return; // Stock already good, leave it
+      var map = {};
+      for(var i=0;i<log.length;i++){
+        var p = log[i];
+        var nm = (p.name||p.item||'').trim(); if(!nm) continue;
+        var k = nm.toLowerCase();
+        if(!map[k]) map[k] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
+        map[k].qty += (p.qty||0);
+        map[k].cost = p.cost||map[k].cost;
+        if(!map[k].sell) map[k].sell = Math.round(map[k].cost*1.3*20)/20;
+      }
+      stock = Object.keys(map).map(function(k){ return map[k]; });
+      console.log('✅ REBUILT STOCK from Items Bought: '+stock.length);
+      try{ if(typeof saveToCloud==='function' && guard) saveToCloud(); }catch(e){}
+      try{ if(typeof render==='function') render(); }catch(e){}
+    }catch(e){}
+  }
+
+  // Run rebuild after app loads + every time you open STOCK
+  setTimeout(rebuild, 2500);
+  setTimeout(rebuild, 5000);
+  document.addEventListener('click', function(e){
+    var t = e.target.textContent||'';
+    if(t.indexOf('STOCK')!==-1) setTimeout(rebuild, 300);
+  });
+  console.log('V-FIX-FINAL ON');
 })();
 </script>
 </body>
