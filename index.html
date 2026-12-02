@@ -2628,5 +2628,50 @@ setTimeout(function(){
   document.body.appendChild(b);
 }, 2000);
 </script>
+  <script>
+// V3-DIRECT-CLOUD - Bypass save(), write DIRECT + CHECK Cloud
+setTimeout(function(){
+  if(document.getElementById('fixV3Btn')) return;
+  var b = document.createElement('button');
+  b.id = 'fixV3Btn';
+  b.innerText = '🟢 V3 FIX - TAP INSIDE APP ONLY';
+  b.style = 'position:fixed;bottom:75px;left:20px;right:20px;padding:15px;background:green;color:white;font-size:18px;font-weight:bold;z-index:99999;border-radius:10px;';
+  b.onclick = function(){
+    var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
+    if(!p.length){ alert('No purchase!'); return; }
+    var total = 0;
+    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
+    var map = {};
+    p.forEach(function(x){
+      var nm=(x.name||'').trim(); if(!nm) return; var k=nm.toLowerCase();
+      if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
+      map[k].qty+=(x.qty||0);
+    });
+    stock = Object.keys(map).map(function(k){ return map[k]; });
+    history = [];
+    history.push({type:'CAPITAL', detail:'Capital to BANK', amount:total, time:new Date().toLocaleString(), date:new Date().toLocaleString()});
+    p.forEach(function(x){
+      history.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid '+(x.pay||'bank').toUpperCase(), amount:-((x.cost||0)*(x.qty||0)), time:x.date||new Date().toLocaleString(), date:x.date||new Date().toLocaleString()});
+    });
+    wallet = {cash:0, bank:0, g1:0, g2:0};
+    // LOCK IT - every auto-save from now MUST save THIS data, not empty
+    var locked = window.getAllData();
+    window.getAllData = function(){ return JSON.parse(JSON.stringify(locked)); };
+    try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(locked)); }catch(e){}
+    try{ if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+    // DIRECT TO FIREBASE - bypass all save() wrappers
+    try{
+      firebase.database().ref('shop').set(locked).then(function(){
+        // CHECK - read back from Cloud
+        firebase.database().ref('shop').once('value').then(function(snap){
+          var d = snap.val() || {};
+          alert('V3 DONE BRO!\n\nCloud CHECK:\nStock in Cloud: '+(d.stock?d.stock.length:0)+'\nHistory in Cloud: '+(d.history?d.history.length:0)+'\n\nIf Stock in Cloud = 3, NOW close app and reopen!');
+        });
+      }).catch(function(err){ alert('CLOUD FAILED BRO: '+err.message); });
+    }catch(e){ alert('DIRECT SAVE ERROR: '+e.message); }
+  };
+  document.body.appendChild(b);
+}, 2000);
+</script>
    </body>
 </html>
