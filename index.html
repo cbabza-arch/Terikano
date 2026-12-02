@@ -2497,68 +2497,138 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V30 - RESTORE ALL + KILL 1 DELETER FOR REAL BRO - TRAP, NOT JUST userTyped BRO
+// V34 - CLOUD ONLY BRO - NO MORE localStorage BRO - PHONE IS JUST A SCREEN BRO
 (function(){
+  var CLOUD_REF = 'shop'; // your Firebase path bro
+
+  function getCloud(){
+    try{
+      if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF);
+      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
+    }catch(e){}
+    return null;
+  }
+
+  // 1. getAllData = CLOUD data bro - includes purchaseLog bro!
   try{
-    var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-    if(bak && bak.history && bak.history.length>0){
-      var curLen = (typeof history!=='undefined' && history) ? history.length : 0;
-      var hasOnlyPurchase = true;
-      if(typeof history!=='undefined' && history){
-        history.forEach(function(h){ if(h.type!=='PURCHASE' && h.type!=='DEBIT') hasOnlyPurchase = false; });
-      }
-      if(curLen===0 || hasOnlyPurchase){
-        history = JSON.parse(JSON.stringify(bak.history)); window.history = history;
-        if(bak.stock){ stock = bak.stock; window.stock = bak.stock; }
-        if(bak.wallet) wallet = bak.wallet;
-        if(bak.credits) credits = bak.credits;
-        if(bak.debits) debits = bak.debits;
-        if(bak.purchaseLog) window.purchaseLog = bak.purchaseLog;
-        console.log('V30 RESTORED FROM BACKUP:', history.length);
-        setTimeout(function(){
-          try{ if(typeof save==='function') save(); }catch(e){}
+    var _oGet = window.getAllData;
+    if(typeof _oGet==='function' && !_oGet.__v34){
+      var _nGet = function(){
+        var d = _oGet() || {};
+        try{
+          if(typeof stock!=='undefined') d.stock = stock;
+          if(typeof wallet!=='undefined') d.wallet = wallet;
+          if(typeof credits!=='undefined') d.credits = credits;
+          if(typeof debits!=='undefined') d.debits = debits;
+          if(typeof history!=='undefined') d.history = history;
+          if(typeof notes!=='undefined') d.notes = notes;
+          if(typeof badDebts!=='undefined') d.badDebts = badDebts;
+          // purchaseLog IS CLOUD DATA NOW BRO, NOT PHONE BRO!
+          if(typeof window.purchaseLog!=='undefined') d.purchaseLog = window.purchaseLog;
+        }catch(e){}
+        return d;
+      };
+      _nGet.__v34 = true; window.getAllData = _nGet;
+    }
+  }catch(e){}
+
+  // 2. save() = CLOUD ONLY BRO!
+  var _origSave = window.save;
+  if(typeof _origSave==='function' && !_origSave.__v34){
+    var _newSave = function(){
+      // DON'T save to phone only bro - save to Cloud bro!
+      // Still call original so screen updates bro, but Cloud is truth bro!
+      var r = null;
+      try{ r = _origSave.apply(this, arguments); }catch(e){}
+      try{
+        var data = window.getAllData ? window.getAllData() : {};
+        // NEVER save empty to Cloud bro - that was the wipe bug bro!
+        if(!data.stock || data.stock.length===0){
+          // If stock empty bro, DON'T push bro - wait for Cloud pull bro!
+          console.log('V34 BLOCKED EMPTY CLOUD SAVE BRO - Cloud stays safe bro!');
+          return r;
+        }
+        var ref = getCloud();
+        if(ref) ref.set(data).then(function(){
+          console.log('V34 CLOUD SAVED BRO:', data.stock.length, 'stock,', (data.purchaseLog||[]).length, 'bought');
+        });
+      }catch(e){ console.log('V34 save fail', e); }
+      return r;
+    };
+    _newSave.__v34 = true;
+    window.save = _newSave;
+    console.log('V34 SAVE = CLOUD ONLY BRO');
+  }
+
+  // 3. LOAD = CLOUD ONLY BRO! On open bro, pull from Cloud bro, ignore phone bro!
+  function loadFromCloud(){
+    try{
+      var ref = getCloud();
+      if(!ref) return;
+      ref.once('value').then(function(snap){
+        var d = snap.val();
+        if(!d || !d.stock || d.stock.length===0){
+          console.log('V34 CLOUD EMPTY - ONE TIME MIGRATION FROM PHONE BRO');
+          // ONE TIME ONLY BRO - push phone purchaseLog to Cloud bro, then never use phone again bro!
+          try{
+            var pl = window.purchaseLog || [];
+            if(pl.length>0){
+              // Rebuild stock from purchaseLog bro, then save to Cloud bro!
+              var map = {};
+              var newHist = [];
+              var newDebits = [];
+              pl.forEach(function(x){
+                var nm=(x.name||'').trim(); if(!nm) return;
+                var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
+                if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
+                map[k].qty+=(x.qty||0);
+                if(pay==='debit'){ newDebits.push({supplier:supp,item:nm,amount:tot,qty:x.qty||0}); newHist.push({date:x.date||'',time:x.date||'',type:'DEBIT',detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+supp,amount:tot}); }
+                else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot});
+              });
+              stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
+              history = newHist; window.history = newHist;
+              debits = newDebits; window.debits = newDebits;
+              if(typeof save==='function') save(); // this saves to Cloud bro!
+              alert('✅ MIGRATED TO CLOUD BRO!\n\nPhone purchaseLog pushed to Cloud bro!\nFrom now bro, PHONE = SCREEN ONLY bro, CLOUD = TRUTH bro!');
+            }
+          }catch(e){}
+          return;
+        }
+        // CLOUD HAS DATA BRO - USE CLOUD BRO, IGNORE PHONE BRO!
+        console.log('V34 LOADED FROM CLOUD BRO:', d.stock.length);
+        if(typeof applyCloudData==='function') applyCloudData(d);
+        else {
+          stock = d.stock; window.stock = d.stock;
+          history = d.history||[]; window.history = history;
+          wallet = d.wallet||wallet;
+          credits = d.credits||[]; debits = d.debits||[];
+          window.purchaseLog = d.purchaseLog||[];
+        }
+        try{ if(typeof render==='function') render(); }catch(e){}
+        try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
+        try{ if(typeof renderHist==='function') renderHist(); }catch(e){}
+        try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+      });
+    }catch(e){ console.log('V34 load fail', e); }
+  }
+  // Listen to Cloud live bro - if other phone changes bro, this phone updates bro!
+  try{
+    var ref2 = getCloud();
+    if(ref2 && ref2.on){
+      ref2.on('value', function(snap){
+        var d = snap.val();
+        if(!d || !d.stock) return;
+        // Don't loop bro - only update if Cloud is newer / different bro
+        if(JSON.stringify(d.stock) !== JSON.stringify(stock)){
+          console.log('V34 CLOUD CHANGED - SYNCING BRO');
+          if(typeof applyCloudData==='function') applyCloudData(d);
           try{ if(typeof render==='function') render(); }catch(e){}
           try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-          try{ if(typeof renderHist==='function') renderHist(); }catch(e){}
-          try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-        }, 1000);
-      }
-    }
-  }catch(e){ console.log('V30 restore fail', e); }
-  function trapQty(el){
-    if(!el || el._v30trapped) return;
-    el._v30trapped = true;
-    try{
-      var proto = Object.getPrototypeOf(el);
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if(!desc || !desc.set) return;
-      var realSet = desc.set, realGet = desc.get;
-      Object.defineProperty(el, 'value', {
-        configurable: true,
-        get: function(){ return realGet.call(this); },
-        set: function(v){
-          if(v==='' && realGet.call(this)==='1' && !window._userDeleted1){ return; }
-          return realSet.call(this, v);
         }
       });
-    }catch(e){}
-  }
-  document.addEventListener('keydown', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
-      window._userDeleted1 = (e.key==='Backspace' || e.key==='Delete');
-      if(e.key==='1') e.target.dataset.userTyped = '1';
     }
-  }, true);
-  document.addEventListener('keyup', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){ window._userDeleted1 = false; }
-  }, true);
-  document.addEventListener('input', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){ e.target.dataset.userTyped = '1'; }
-  }, true);
-  setInterval(function(){
-    var q = document.getElementById('s_qty'); if(q){ q.dataset.userTyped='1'; trapQty(q); }
-    var pq = document.getElementById('p_qty'); if(pq){ pq.dataset.userTyped='1'; trapQty(pq); }
-  }, 500);
+  }catch(e){}
+  setTimeout(loadFromCloud, 2000);
 })();
 </script>
 </body>
