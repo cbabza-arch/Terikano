@@ -2497,19 +2497,60 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V35 - CLOUD = TRUTH, PHONE = OFFLINE CACHE BRO - WORKS NO INTERNET BRO!
+// V36 - CLOUD + OFFLINE + QTY 1 TRAP + NO REPEAT POPUP BRO
 (function(){
   var CLOUD_REF = 'shop';
+  // Stop migrate popup repeating bro - only once per open bro!
+  if(window.__v36Done) return;
+  window.__v36Done = true;
 
-  // 1. TURN ON FIREBASE OFFLINE BRO - THIS IS THE KEY BRO!
+  // --- QTY 1 TRAP BRO - THIS WAS IN V30 BRO, WE LOST IT BRO, NOW BACK BRO! ---
+  function trapQty(el){
+    if(!el || el._v36trapped) return;
+    el._v36trapped = true;
+    try{
+      var proto = Object.getPrototypeOf(el);
+      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+      if(!desc || !desc.set) return;
+      var realSet = desc.set, realGet = desc.get;
+      Object.defineProperty(el, 'value', {
+        configurable: true,
+        get: function(){ return realGet.call(this); },
+        set: function(v){
+          // v16.12 in UPPER code tries to set '' when value is '1' bro - BLOCK IT BRO!
+          if(v==='' && realGet.call(this)==='1' && !window._userDeleted1){ return; }
+          return realSet.call(this, v);
+        }
+      });
+    }catch(e){}
+  }
+  document.addEventListener('keydown', function(e){
+    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
+      window._userDeleted1 = (e.key==='Backspace' || e.key==='Delete');
+      if(e.key==='1') e.target.dataset.userTyped = '1';
+    }
+  }, true);
+  document.addEventListener('keyup', function(e){
+    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){ window._userDeleted1 = false; }
+  }, true);
+  document.addEventListener('input', function(e){
+    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){ e.target.dataset.userTyped = '1'; }
+  }, true);
+  setInterval(function(){
+    var q = document.getElementById('s_qty'); if(q){ q.dataset.userTyped='1'; trapQty(q); }
+    var pq = document.getElementById('p_qty'); if(pq){ pq.dataset.userTyped='1'; trapQty(pq); }
+    // If QTY is empty but user typed 1 bro, put 1 back bro!
+    if(q && q.value==='' && q.dataset.userTyped==='1' && document.activeElement===q){ q.value='1'; }
+  }, 500);
+
+  // --- CLOUD + OFFLINE BRO - SAME AS V35 BRO ---
   try{
     if(typeof firebase!=='undefined' && firebase.database){
       firebase.database().goOnline();
-      // Keep Cloud data synced even offline bro!
       firebase.database().ref(CLOUD_REF).keepSynced(true);
-      console.log('V35 OFFLINE CACHE ON BRO - Works no internet bro!');
+      console.log('V36 OFFLINE CACHE ON BRO');
     }
-  }catch(e){ console.log('V35 offline fail', e); }
+  }catch(e){}
 
   function getCloud(){
     try{
@@ -2519,10 +2560,9 @@ function showAppAfterActivation(){
     return null;
   }
 
-  // 2. getAllData = includes purchaseLog bro!
   try{
     var _oGet = window.getAllData;
-    if(typeof _oGet==='function' && !_oGet.__v35){
+    if(typeof _oGet==='function' && !_oGet.__v36){
       var _nGet = function(){
         var d = _oGet() || {};
         try{
@@ -2537,53 +2577,34 @@ function showAppAfterActivation(){
         }catch(e){}
         return d;
       };
-      _nGet.__v35 = true; window.getAllData = _nGet;
+      _nGet.__v36 = true; window.getAllData = _nGet;
     }
   }catch(e){}
 
-  // 3. save() = Try Cloud bro, if NO internet bro, Firebase queues it bro!
   var _origSave = window.save;
-  if(typeof _origSave==='function' && !_origSave.__v35){
+  if(typeof _origSave==='function' && !_origSave.__v36){
     var _newSave = function(){
       var r = null;
       try{ r = _origSave.apply(this, arguments); }catch(e){}
       try{
         var data = window.getAllData ? window.getAllData() : {};
-        if(!data.stock || data.stock.length===0){
-          console.log('V35 BLOCKED EMPTY SAVE BRO - Cloud safe bro!');
-          return r;
-        }
+        if(!data.stock || data.stock.length===0){ console.log('V36 BLOCKED EMPTY SAVE BRO'); return r; }
         var ref = getCloud();
-        if(ref){
-          // Firebase does this bro: if offline bro, it saves to phone cache bro, and auto-pushes when internet back bro!
-          ref.set(data).then(function(){
-            console.log('V35 CLOUD SAVED BRO - Online:', navigator.onLine ? 'YES' : 'NO - QUEUED BRO');
-          }).catch(function(err){ console.log('V35 queued for later bro', err); });
-        }
+        if(ref) ref.set(data).then(function(){ console.log('V36 CLOUD SAVED BRO'); });
       }catch(e){}
       return r;
     };
-    _newSave.__v35 = true;
-    window.save = _newSave;
-    console.log('V35 SAVE = CLOUD + OFFLINE QUEUE BRO');
+    _newSave.__v36 = true; window.save = _newSave;
   }
 
-  // 4. LIVE SYNC bro - When internet back bro, Cloud pushes to phone bro!
   try{
     var ref2 = getCloud();
     if(ref2 && ref2.on){
       ref2.on('value', function(snap){
-        var d = snap.val();
-        if(!d || !d.stock) return;
+        var d = snap.val(); if(!d || !d.stock) return;
         if(JSON.stringify(d.stock) !== JSON.stringify(stock)){
-          console.log('V35 CLOUD SYNCED BRO - Internet back bro!');
           if(typeof applyCloudData==='function') applyCloudData(d);
-          else {
-            stock = d.stock; window.stock = d.stock;
-            history = d.history||[]; window.history = history;
-            wallet = d.wallet||wallet; credits = d.credits||[]; debits = d.debits||[];
-            window.purchaseLog = d.purchaseLog||[];
-          }
+          else { stock = d.stock; window.stock = d.stock; history = d.history||[]; window.history = history; wallet = d.wallet||wallet; credits = d.credits||[]; debits = d.debits||[]; window.purchaseLog = d.purchaseLog||[]; }
           try{ if(typeof render==='function') render(); }catch(e){}
           try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
           try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
@@ -2592,25 +2613,24 @@ function showAppAfterActivation(){
     }
   }catch(e){}
 
-  // 5. Show OFFLINE / ONLINE bro, so you know bro!
   setTimeout(function(){
-    if(document.getElementById('v35Net')) return;
+    if(document.getElementById('v36Net')) return;
     var s = document.createElement('div');
-    s.id = 'v35Net';
+    s.id = 'v36Net';
     s.style = 'position:fixed;top:5px;right:5px;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold;z-index:99999;color:#fff;';
-    function upd(){ s.innerText = navigator.onLine ? '🟢 ONLINE - CLOUD SYNC' : '🟠 OFFLINE - SAVED TO PHONE, WILL SYNC'; s.style.background = navigator.onLine ? '#00c853' : '#ff9800'; }
-    upd();
-    window.addEventListener('online', upd); window.addEventListener('offline', upd);
+    function upd(){ s.innerText = navigator.onLine ? '🟢 ONLINE - CLOUD SYNC' : '🟠 OFFLINE - WILL SYNC'; s.style.background = navigator.onLine ? '#00c853' : '#ff9800'; }
+    upd(); window.addEventListener('online', upd); window.addEventListener('offline', upd);
     document.body.appendChild(s);
   }, 1000);
 
-  // 6. ONE TIME MIGRATION bro - phone purchaseLog -> Cloud bro, then Cloud is truth bro!
+  // --- MIGRATION - ONLY IF CLOUD REALLY EMPTY BRO, AND ONLY ONCE BRO, NO POPUP IF ALREADY DONE BRO ---
   setTimeout(function(){
     try{
       var ref = getCloud(); if(!ref) return;
       ref.once('value').then(function(snap){
         var d = snap.val();
-        if(d && d.stock && d.stock.length>0) return; // Cloud already has bro, done bro!
+        // Cloud already has your 4 items bro - from your screenshot bro - DON'T migrate again bro!
+        if(d && d.stock && d.stock.length>0) { console.log('V36 CLOUD ALREADY HAS DATA BRO - NO MIGRATE BRO'); return; }
         var pl = window.purchaseLog || [];
         if(pl.length===0) return;
         var map = {}; var newHist = []; var newDebits = [];
@@ -2625,7 +2645,7 @@ function showAppAfterActivation(){
         stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
         history = newHist; window.history = newHist; debits = newDebits; window.debits = newDebits;
         if(typeof save==='function') save();
-        console.log('V35 MIGRATED TO CLOUD BRO');
+        console.log('V36 MIGRATED ONCE BRO');
       });
     }catch(e){}
   }, 3000);
