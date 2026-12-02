@@ -2486,7 +2486,6 @@ function showAppAfterActivation(){
 <script>
 // FINAL-ROOT-FIX - Rebuilds Stock from HISTORY (which IS saved in Cloud) + Saves purchaseLog to Cloud
 (function(){
-  // 1. Make Cloud save purchaseLog too - patch getAllData
   try{
     var _origGet = window.getAllData;
     if(typeof _origGet==='function' && !_origGet.__fixed){
@@ -2494,8 +2493,6 @@ function showAppAfterActivation(){
       _nw.__fixed = true; window.getAllData = _nw;
     }
   }catch(e){}
-
-  // 2. Make Cloud load restore purchaseLog too
   try{
     var _origApply = window.applyCloudData;
     if(typeof _origApply==='function' && !_origApply.__fixed){
@@ -2503,23 +2500,18 @@ function showAppAfterActivation(){
       _na.__fixed = true; window.applyCloudData = _na;
     }
   }catch(e){}
-
-  // 3. REBUILD STOCK from HISTORY if Stock empty but History has Purchases
   function rebuildFromHistory(){
     try{
       if(typeof stock==='undefined' || typeof history==='undefined') return;
       if(stock.length>0) return;
       if(!history || history.length===0) return;
       var map = {};
-      // First, use purchaseLog if phone has it
       var pl = window.purchaseLog||[];
       try{ var ls = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(ls.length>pl.length) pl = ls; }catch(e){}
       if(pl.length>0){
         for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; }
       } else {
-        // Fallback: parse history "Bought 3 x Rice from..."
         for(var h=0;h<history.length;h++){ var hh=history[h]; if(hh.type!=='PURCHASE' && hh.type!=='DEBIT') continue; var m=(hh.detail||'').match(/Bought\s+(\d+)\s+x\s+(.+?)\s+from/i); if(!m) continue; var qty=parseInt(m[1])||0; var name=m[2].trim(); var tot=Math.abs(hh.amount||0); var cost=qty>0? tot/qty : 0; var kk=name.toLowerCase(); if(!map[kk]) map[kk]={name:name,cost:cost,sell:Math.round(cost*1.3*20)/20,qty:0,exp:'',clearPrice:0}; map[kk].qty+=qty; }
-        // Subtract sales: "Sold CART" / history SALE is cart, can't map per item, so skip - Stock will be slightly high, but better than empty
       }
       var newStock = Object.keys(map).map(function(k){ return map[k]; });
       if(newStock.length===0) return;
@@ -2532,349 +2524,15 @@ function showAppAfterActivation(){
       alert('✅ REBUILT BRO!\n\nStock was empty, I rebuilt '+newStock.length+' items from your Purchases in Cloud!\n\n'+newStock.map(function(s){ return s.name+' x'+s.qty; }).join('\n')+'\n\nDashboard + Stock should show now!');
     }catch(e){ console.log('rebuild err', e); }
   }
-
-  // Run after Cloud loads - wait 3 sec, then check
   setTimeout(rebuildFromHistory, 3500);
   setTimeout(rebuildFromHistory, 6000);
-  // Also run when you click Stock / Dashboard
   document.addEventListener('click', function(e){ var t=e.target.textContent||''; if(t.indexOf('Stock')!==-1 || t.indexOf('Dashboard')!==-1) setTimeout(rebuildFromHistory, 500); });
   console.log('FINAL-ROOT-FIX ON - Ledger left alone, Stock rebuilds from History');
 })();
 </script>
-  <script>
-// FIX-AFTER-LOGIN - NO auto popup, only button
-setTimeout(function(){
-  if(document.getElementById('fixAllBtn')) return;
-  var b = document.createElement('button');
-  b.id = 'fixAllBtn';
-  b.innerText = '🔧 FIX ALL FROM ITEMS BOUGHT';
-  b.style = 'position:fixed;bottom:20px;left:20px;right:20px;padding:15px;background:red;color:white;font-size:18px;font-weight:bold;z-index:99999;border-radius:10px;';
-  b.onclick = function(){
-    var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-    if(p.length === 0){ alert('No Items Bought found bro!'); return; }
-    // 1. Rebuild Stock
-    var map = {};
-    p.forEach(function(x){
-      var nm = (x.name||'').trim(); if(!nm) return;
-      var k = nm.toLowerCase();
-      if(!map[k]) map[k] = {name:nm, cost:x.cost||0, sell:x.sell||Math.round((x.cost||0)*1.3*20)/20, qty:0, exp:x.exp||'', clearPrice:0};
-      map[k].qty += (x.qty||0);
-    });
-    var newStock = Object.keys(map).map(function(k){ return map[k]; });
-    // 2. Rebuild Bank
-    var total = 0; var bank = [];
-    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
-    bank.push({type:'IN', desc:'Capital to BANK', amount:total, date:p[0].date, pay:'bank'});
-    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') bank.push({type:'OUT', desc:'Bought '+x.qty+' x '+x.name, amount:(x.cost||0)*(x.qty||0), date:x.date, pay:'bank'}); });
-    // 3. Rebuild History
-    var hist = [];
-    p.forEach(function(x){ hist.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler'), amount:-((x.cost||0)*(x.qty||0)), date:x.date}); });
-    // 4. Save everywhere
-    localStorage.setItem('bankLog', JSON.stringify(bank));
-    localStorage.setItem('bankLedger', JSON.stringify(bank));
-    localStorage.setItem('transactions', JSON.stringify(bank));
-    try{
-      var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-      bak.stock = newStock; bak.bankLog = bank; bak.bankLedger = bank; bak.history = hist; bak.purchaseLog = p;
-      bak.wallet = {cash:0, bank:0};
-      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(bak));
-    }catch(e){}
-    try{ window.stock = newStock; window.history = hist; if(typeof render==='function') render(); if(typeof renderDashboard==='function') renderDashboard(); if(typeof save==='function') save(); }catch(e){}
-    alert('FIXED BRO!\n\nStock: '+newStock.length+' items\nBank: '+bank.length+' entries, $'+total+'\nHistory: '+hist.length+'\n\nNow open Stock + Bank Ledger + SYNC CLOUD!');
-  };
-  document.body.appendChild(b);
-}, 2000);
-</script>
-  <script>
-// REAL-FIX-V2 - Uses REAL stock/history/wallet, not window.xxx
-setTimeout(function(){
-  if(document.getElementById('fixAllBtn2')) return;
-  var b = document.createElement('button');
-  b.id = 'fixAllBtn2';
-  b.innerText = '🔧 REAL FIX - TAP ONCE';
-  b.style = 'position:fixed;bottom:20px;left:20px;right:20px;padding:15px;background:red;color:white;font-size:18px;font-weight:bold;z-index:99999;border-radius:10px;';
-  b.onclick = function(){
-    var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-    if(!p.length){ alert('No Items Bought!'); return; }
-    var total = 0;
-    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
-    // 1. Stock - REAL variable, not window.stock
-    var map = {};
-    p.forEach(function(x){
-      var nm=(x.name||'').trim(); if(!nm) return; var k=nm.toLowerCase();
-      if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
-      map[k].qty+=(x.qty||0);
-    });
-    stock = Object.keys(map).map(function(k){ return map[k]; });
-    // 2. History - MUST say paid BANK or Bank Ledger won't show!
-    history = [];
-    history.push({type:'CAPITAL', detail:'Capital to BANK', amount:total, date:p[0].date});
-    p.forEach(function(x){
-      if((x.pay||'').toLowerCase()==='bank'){
-        history.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid BANK', amount:-((x.cost||0)*(x.qty||0)), date:x.date});
-      } else {
-        history.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid CASH', amount:-((x.cost||0)*(x.qty||0)), date:x.date});
-      }
-    });
-    // 3. Wallet - Capital in, purchases out = Bank 0 left, matches your photo
-    wallet = {cash:0, bank:0, g1:0, g2:0};
-    // 4. Save to Cloud - REAL save, twice
-    try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(window.getAllData())); }catch(e){}
-    try{ if(typeof save==='function') save(); }catch(e){}
-    setTimeout(function(){ try{ if(typeof save==='function') save(); }catch(e){} }, 1500);
-    try{ if(typeof render==='function') render(); if(typeof renderDashboard==='function') renderDashboard(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-    alert('REAL FIX DONE BRO!\n\nStock: '+stock.length+'\nHistory: '+history.length+'\nBank Capital: $'+total+'\nBank Left: $0\n\nNOW wait 3 sec, then CLOSE APP TOTALLY, reopen, check Bank Ledger!');
-  };
-  document.body.appendChild(b);
-}, 2000);
-</script>
-  <script>
-// V3-DIRECT-CLOUD - Bypass save(), write DIRECT + CHECK Cloud
-setTimeout(function(){
-  if(document.getElementById('fixV3Btn')) return;
-  var b = document.createElement('button');
-  b.id = 'fixV3Btn';
-  b.innerText = '🟢 V3 FIX - TAP INSIDE APP ONLY';
-  b.style = 'position:fixed;bottom:75px;left:20px;right:20px;padding:15px;background:green;color:white;font-size:18px;font-weight:bold;z-index:99999;border-radius:10px;';
-  b.onclick = function(){
-    var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-    if(!p.length){ alert('No purchase!'); return; }
-    var total = 0;
-    p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
-    var map = {};
-    p.forEach(function(x){
-      var nm=(x.name||'').trim(); if(!nm) return; var k=nm.toLowerCase();
-      if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
-      map[k].qty+=(x.qty||0);
-    });
-    stock = Object.keys(map).map(function(k){ return map[k]; });
-    history = [];
-    history.push({type:'CAPITAL', detail:'Capital to BANK', amount:total, time:new Date().toLocaleString(), date:new Date().toLocaleString()});
-    p.forEach(function(x){
-      history.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid '+(x.pay||'bank').toUpperCase(), amount:-((x.cost||0)*(x.qty||0)), time:x.date||new Date().toLocaleString(), date:x.date||new Date().toLocaleString()});
-    });
-    wallet = {cash:0, bank:0, g1:0, g2:0};
-    // LOCK IT - every auto-save from now MUST save THIS data, not empty
-    var locked = window.getAllData();
-    window.getAllData = function(){ return JSON.parse(JSON.stringify(locked)); };
-    try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(locked)); }catch(e){}
-    try{ if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-    // DIRECT TO FIREBASE - bypass all save() wrappers
-    try{
-      firebase.database().ref('shop').set(locked).then(function(){
-        // CHECK - read back from Cloud
-        firebase.database().ref('shop').once('value').then(function(snap){
-          var d = snap.val() || {};
-          alert('V3 DONE BRO!\n\nCloud CHECK:\nStock in Cloud: '+(d.stock?d.stock.length:0)+'\nHistory in Cloud: '+(d.history?d.history.length:0)+'\n\nIf Stock in Cloud = 3, NOW close app and reopen!');
-        });
-      }).catch(function(err){ alert('CLOUD FAILED BRO: '+err.message); });
-    }catch(e){ alert('DIRECT SAVE ERROR: '+e.message); }
-  };
-  document.body.appendChild(b);
-}, 2000);
-</script>
-  <script>
-// V4 - RESTORE FROM PHONE INSTANTLY ON LOAD, BEFORE SUPER-SAVE CAN WIPE CLOUD
-(function(){
-  try{
-    var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP') || '{}');
-    if(bak && bak.stock && bak.stock.length > 0){
-      // Use REAL variables, not window.xxx
-      stock = bak.stock;
-      history = bak.history || [];
-      wallet = bak.wallet || {cash:0,bank:0,g1:0,g2:0};
-      credits = bak.credits || [];
-      debits = bak.debits || [];
-      if(bak.purchaseLog) window.purchaseLog = bak.purchaseLog;
-      console.log('V4 RESTORED FROM PHONE:', stock.length, 'items');
-      // LOCK getAllData to this, so auto-save CANNOT save empty
-      var locked = JSON.parse(JSON.stringify(bak));
-      var _origGet = window.getAllData;
-      window.getAllData = function(){
-        // If real stock got wiped to 0 but backup has stock, return backup
-        try{
-          if((typeof stock !== 'undefined' && stock.length === 0) && locked.stock && locked.stock.length > 0){
-            return JSON.parse(JSON.stringify(locked));
-          }
-        }catch(e){}
-        return _origGet();
-      };
-    }
-  }catch(e){ console.log('V4 restore fail', e); }
-
-  // GUARD cloudRef WHEN IT APPEARS - block empty wipe forever
-  var guardTries = 0;
-  var guardTimer = setInterval(function(){
-    guardTries++;
-    if(guardTries > 60){ clearInterval(guardTimer); return; }
-    try{
-      if(typeof cloudRef !== 'undefined' && cloudRef && !cloudRef.__v4guarded){
-        cloudRef.__v4guarded = true;
-        var _origSet = cloudRef.set.bind(cloudRef);
-        cloudRef.set = function(data){
-          var isEmpty = data && (!data.stock || data.stock.length === 0) && (!data.history || data.history.length === 0);
-          if(isEmpty){
-            try{
-              var b2 = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP') || '{}');
-              if(b2 && b2.stock && b2.stock.length > 0){
-                console.log('V4 BLOCKED EMPTY WIPE! Restoring backup to Cloud instead');
-                return _origSet(b2);
-              }
-            }catch(e){}
-            console.log('V4 BLOCKED EMPTY WIPE - no backup');
-            return Promise.resolve();
-          }
-          return _origSet(data);
-        };
-        console.log('V4 GUARD ON CLOUDREF');
-        clearInterval(guardTimer);
-      }
-    }catch(e){}
-  }, 500);
-})();
-</script>
-  <script>
-// V5 - AUTO-REBUILD FROM PURCHASELOG ON LOAD - purchaseLog never gets wiped!
-(function(){
-  function rebuild(){
-    try{
-      var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-      if(!p || !p.length) return false;
-      // If stock already has data, don't rebuild
-      try{ if(typeof stock !== 'undefined' && stock.length > 0) return true; }catch(e){}
-      var total = 0;
-      p.forEach(function(x){ if((x.pay||'').toLowerCase()==='bank') total += (x.cost||0)*(x.qty||0); });
-      var map = {};
-      p.forEach(function(x){
-        var nm=(x.name||'').trim(); if(!nm) return; var k=nm.toLowerCase();
-        if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
-        map[k].qty+=(x.qty||0);
-      });
-      var newStock = Object.keys(map).map(function(k){ return map[k]; });
-      var newHist = [];
-      newHist.push({type:'CAPITAL', detail:'Capital to BANK', amount:total, time:new Date().toLocaleString(), date:new Date().toLocaleString()});
-      p.forEach(function(x){
-        newHist.push({type:'PURCHASE', detail:'Bought '+x.qty+' x '+x.name+' from '+(x.supplier||'Wholesaler')+' paid '+(x.pay||'bank').toUpperCase(), amount:-((x.cost||0)*(x.qty||0)), time:x.date||new Date().toLocaleString(), date:x.date||new Date().toLocaleString()});
-      });
-      stock = newStock;
-      history = newHist;
-      wallet = {cash:0,bank:0,g1:0,g2:0};
-      if(window.purchaseLog !== p) window.purchaseLog = p;
-      console.log('V5 REBUILT:', newStock.length, 'items from purchaseLog');
-      // Save good backup + lock getAllData so auto-save can't wipe
-      try{
-        var locked = window.getAllData();
-        locked.purchaseLog = p;
-        localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(locked));
-        var _origGet = window.getAllData;
-        window.getAllData = function(){
-          try{ if(typeof stock!=='undefined' && stock.length===0) return JSON.parse(JSON.stringify(locked)); }catch(e){}
-          return _origGet();
-        };
-      }catch(e){}
-      return true;
-    }catch(e){ console.log('V5 fail', e); return false; }
-  }
-  rebuild();
-  // Try again after login / after Cloud load tries to wipe - keep rebuilding if wiped
-  setTimeout(rebuild, 1000);
-  setTimeout(function(){ rebuild(); try{ if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){} }, 2500);
-  // Guard cloudRef when it appears - block empty wipe
-  var tries=0;
-  var t=setInterval(function(){
-    tries++; if(tries>60){ clearInterval(t); return; }
-    try{
-      if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v5guarded){
-        cloudRef.__v5guarded=true;
-        var _o=cloudRef.set.bind(cloudRef);
-        cloudRef.set=function(d){
-          var isEmpty=d && (!d.stock||d.stock.length===0) && (!d.history||d.history.length===0);
-          if(isEmpty){
-            rebuild();
-            try{ var b=window.getAllData(); if(b.stock && b.stock.length>0) return _o(b); }catch(e){}
-            return Promise.resolve();
-          }
-          return _o(d);
-        };
-        clearInterval(t);
-      }
-    }catch(e){}
-  },500);
-})();
-</script>
-  <script>
-// CLEANUP - Remove FIX buttons forever
-setInterval(function(){
-  try{
-    var b1 = document.getElementById('fixV3Btn');
-    if(b1) b1.remove();
-    var b2 = document.getElementById('fixBtn');
-    if(b2) b2.remove();
-    // Any other fix button - by text
-    document.querySelectorAll('button').forEach(function(b){
-      var t = (b.innerText||'').toUpperCase();
-      if(t.includes('FIX') || t.includes('V3') || t.includes('RESTORE')) b.remove();
-    });
-  }catch(e){}
-}, 1000);
-</script>
-  <script>
-// V6-CORRECT - Matches REAL addPurchase: Cash / Bank / Debit ONLY
-(function(){
-  function rebuildV6(){
-    try{
-      var p = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-      if(!p || !p.length) return;
-      // Don't rebuild if stock already good
-      try{ if(typeof stock!=='undefined' && stock.length>0 && window.__v6done) return; }catch(e){}
-      var map = {};
-      var newHist = [];
-      var newDebits = [];
-      // Use REAL sell if saved in purchaseLog, else keep existing stock sell
-      p.forEach(function(x){
-        var nm = (x.name||'').trim(); if(!nm) return;
-        var k = nm.toLowerCase();
-        var tot = x.total || (x.cost||0)*(x.qty||0);
-        var pay = (x.pay||'cash').toLowerCase();
-        if(!map[k]) map[k] = {name:nm, cost:x.cost||0, sell:x.sell||0, qty:0, exp:x.exp||'', clearPrice:0};
-        map[k].qty += (x.qty||0);
-        if(pay==='debit'){
-          newDebits.push({supplier:x.supplier||'Wholesaler', item:nm, amount:tot, qty:x.qty||0});
-          newHist.push({date:x.date||'', time:x.date||'', type:'DEBIT', detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+(x.supplier||'Wholesaler'), amount:tot});
-        } else {
-          // Cash or Bank - REAL format: Bought ... paid CASH/BANK
-          newHist.push({date:x.date||'', time:x.date||'', type:'PURCHASE', detail:'Bought '+(x.qty||0)+' x '+nm+' from '+(x.supplier||'Wholesaler')+' paid '+pay.toUpperCase(), amount:-tot});
-        }
-      });
-      stock = Object.keys(map).map(function(k){ return map[k]; });
-      history = newHist;
-      // Debits - rebuild only if empty
-      try{ if(!debits || !debits.length) debits = newDebits; }catch(e){ debits = newDebits; }
-      // Wallet - DO NOT zero it! Keep what Cloud/phone has.
-      // If wallet is 0/empty AND we had Bank purchases, restore Bank Capital so Ledger balances like before
-      try{
-        var bankTot = 0, cashTot = 0;
-        p.forEach(function(x){ var t=x.total||(x.cost||0)*(x.qty||0); if((x.pay||'').toLowerCase()==='bank') bankTot+=t; if((x.pay||'').toLowerCase()==='cash') cashTot+=t; });
-        if((!wallet || (wallet.cash===0 && wallet.bank===0)) && (bankTot>0 || cashTot>0)){
-          // You spent all capital, so capital = what you spent, wallet ends 0 - Ledger IN = OUT
-          if(bankTot>0) history.push({date:new Date().toLocaleDateString(), time:new Date().toLocaleString(), type:'CAPITAL', detail:'Capital to BANK', amount:bankTot});
-          if(cashTot>0) history.push({date:new Date().toLocaleDateString(), time:new Date().toLocaleString(), type:'CAPITAL', detail:'Capital to CASH', amount:cashTot});
-          wallet = {cash:0, bank:0, g1: wallet?wallet.g1||0:0, g2: wallet?wallet.g2||0:0};
-        }
-      }catch(e){}
-      window.__v6done = true;
-      console.log('V6 CORRECT: Stock '+stock.length+' Debits '+newDebits.length);
-      try{ if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderHist==='function') renderHist(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-    }catch(e){ console.log('V6 fail', e); }
-  }
-  setTimeout(rebuildV6, 500);
-  setTimeout(rebuildV6, 2500);
-})();
-</script>
-  <script>
+<script>
 // V7 - FIX DEBIT Purchase - Use REAL p_supplier, not supplierName
 (function(){
-  // Save real addPurchase if exists
   window.addPurchase = function(){
     try{
       var nEl=document.getElementById('p_name');
@@ -2890,30 +2548,25 @@ setInterval(function(){
       var q=parseInt(qEl?qEl.value:0)||0;
       var e=eEl?eEl.value:'';
       var pay=payEl?payEl.value:'cash';
-      // FIX: Use p_supplier - the REAL box you type in
       var supp=supEl?supEl.value.trim():'';
       if(!supp) supp='Wholesaler';
       if(!n||c<=0||s<=0||q<=0){ alert('Fill all'); return; }
       var raw=c*q;
       var tot=window.round5?window.round5(raw):raw;
       if(pay==='debit'){
-        // CREDIT FROM WHOLESALER = DEBIT in your app bro
         if(typeof debits==='undefined') debits=[];
         debits.push({supplier:supp, item:n, amount:tot, qty:q});
         if(typeof addHist==='function') addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp, tot);
       } else {
-        // Cash / Bank
         if(!wallet || wallet[pay]===undefined){ alert('No wallet '+pay); return; }
         if(wallet[pay]<tot){ alert('Not enough '+pay); return; }
         wallet[pay]-=tot;
         if(typeof addHist==='function') addHist('PURCHASE','Bought '+q+' x '+n+' from '+supp+' paid '+pay.toUpperCase(), -tot);
       }
-      // Stock
       var f=null;
       try{ f=stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); }); }catch(e){}
       if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
       else { stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0}); }
-      // PurchaseLog - so V6 can rebuild it + RETURN works
       try{
         if(!window.purchaseLog) window.purchaseLog=[];
         window.purchaseLog.unshift({id:Date.now(), name:n, cost:c, qty:q, total:tot, pay:pay, supplier:supp, date:new Date().toLocaleString()});
@@ -2923,7 +2576,6 @@ setInterval(function(){
       try{ if(typeof render==='function') render(); }catch(e){}
       try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
       try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
-      // Clear but KEEP supplier bro
       try{ if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(sEl){ sEl.value=''; sEl.dataset.overridden=''; } if(qEl) qEl.value='1'; if(eEl) eEl.value=''; if(payEl) payEl.value='cash'; if(typeof showDebitBox==='function') showDebitBox(); }catch(e){}
       alert('Added! '+q+' x '+n+' on '+pay.toUpperCase()+' from '+supp);
     }catch(err){ alert('V7 Purchase failed: '+err.message); console.log('V7 fail', err); }
@@ -2931,91 +2583,47 @@ setInterval(function(){
   console.log('V7 DEBIT FIX LOADED - Uses p_supplier');
 })();
 </script>
-  <script>
-// V27 - REAL FIX FROM FULL CODE BRO - QTY 1 + RETURN LEDGER + DEBIT LEDGER BRO
+<script>
+// V29 - FIX V28 BUG BRO - FLIP AMOUNT TOO, NOT JUST TYPE BRO - NO FLASH BRO
 (function(){
-  // ---- 1. KILL v16.12 QTY DELETER BRO ----
-  // v16.12 only deletes if userTyped !== '1' bro, so we force userTyped = '1' FOREVER bro!
   setInterval(function(){
     var q = document.getElementById('s_qty');
-    if(q){
-      q.dataset.userTyped = '1';
-      if(!q.placeholder) q.placeholder = '1 - type qty';
-    }
+    if(q) q.dataset.userTyped = '1';
     var pq = document.getElementById('p_qty');
     if(pq) pq.dataset.userTyped = '1';
   }, 300);
-
-  document.addEventListener('input', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
-      e.target.dataset.userTyped = '1';
-    }
-  }, true);
-  document.addEventListener('focusin', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
-      e.target.dataset.userTyped = '1';
-    }
-  }, true);
-
-  // ---- 2. + 3. FIX LEDGER AFTER EVERY RENDER BRO ----
-  function fixLedgerDOM(){
-    var body = document.getElementById('ledgerBody');
-    if(!body) return;
-    var summary = document.getElementById('ledgerSummary');
-    if(!summary) return;
-    var isProfit = (summary.textContent||'').toUpperCase().indexOf('PROFIT')!==-1;
-    var isDebit = (summary.textContent||'').toUpperCase().indexOf('DEBIT')!==-1;
-
-    var tin = 0, tout = 0, run = 0;
-    var rows = body.querySelectorAll('tr');
-    rows.forEach(function(tr){
-      var tds = tr.querySelectorAll('td');
-      if(tds.length < 5) return;
-      var detail = (tds[1].textContent||'');
-      var inTxt = (tds[2].textContent||'').trim();
-      var outTxt = (tds[3].textContent||'').trim();
-      var inn = parseFloat(inTxt.replace(/[^0-9.\-]/g,'')) || 0;
-      var out = parseFloat(outTxt.replace(/[^0-9.\-]/g,'')) || 0;
-      // Negative OUT -$66 in DOM = out is 66 but shown as -$66, parse gives -66, use abs
-      out = Math.abs(out); inn = Math.abs(inn);
-
-      // PURCHASE RETURN bro: "Returned ... - Less Debit" OR "Returned ... - Refund to"
-      var isPurchaseReturn = detail.indexOf('Returned')!==-1 && (detail.indexOf('Less Debit')!==-1 || detail.indexOf('Refund to')!==-1);
-      if(isPurchaseReturn && isProfit && out > 0 && inn===0){
-        // Flip bro: OUT -> IN bro!
-        inn = out; out = 0;
-        tds[2].textContent = ' +$' + inn.toFixed(2);
-        tds[2].style.color = 'green';
-        tds[3].textContent = '';
-      }
-      // DEBIT LEDGER bro: Purchase Return should show as OUT (less debit) straight away bro
-      // If row is purchase return but hidden / wrong, we keep profit fix only. Debit fix is in render below.
-
-      tin += inn; tout += out; run += inn - out;
-      tds[4].innerHTML = '<b>$' + run.toFixed(2) + '</b>';
-    });
-    if(isProfit){
-      summary.innerHTML = 'PROFIT LEDGER | IN $' + tin.toFixed(2) + ' | OUT $' + tout.toFixed(2) + ' | BAL $' + (tin-tout).toFixed(2);
-    }
-  }
-
-  // Run after every click + every render bro
-  document.addEventListener('click', function(){ setTimeout(fixLedgerDOM, 400); setTimeout(fixLedgerDOM, 1000); }, true);
-  setInterval(fixLedgerDOM, 1500);
-
-  // ---- ALSO FIX OLD WRONG HISTORY ENTRY BRO ----
-  // Your Rice return is saved as -66 bro, profit render makes it OUT bro.
-  // We fix it in memory once bro, so future renders are correct bro!
-  try{
-    if(typeof history!=='undefined' && history){
-      var changed = false;
-      history.forEach(function(h){
-        if(h && h.type==='RETURN' && (h.detail||'').indexOf('Less Debit')!==-1 && h.amount < 0){
-          // Keep amount as is bro, DOM fix handles display bro. Don't double-fix bro.
+  function patch(){
+    if(typeof window.renderLedger!=='function' || window.renderLedger.__v29) return;
+    var _orig = window.renderLedger;
+    var _new = function(){
+      var backup = [];
+      try{
+        if(typeof ledFilter!=='undefined' && (ledFilter==='profit' || ledFilter==='debit')){
+          if(typeof history!=='undefined' && history){
+            history.forEach(function(h){
+              var isPR = h && h.type==='RETURN' && (h.detail||'').indexOf('Returned')!==-1 && ((h.detail||'').indexOf('Less Debit')!==-1 || (h.detail||'').indexOf('Refund to')!==-1);
+              if(isPR){
+                backup.push({h:h, type:h.type, amount:h.amount});
+                h.type = (ledFilter==='profit') ? 'SALE' : 'DEBIT PAID';
+                h.amount = Math.abs(h.amount);
+              }
+            });
+          }
         }
-      });
-    }
-  }catch(e){}
+        var r = _orig.apply(this, arguments);
+        backup.forEach(function(b){ b.h.type = b.type; b.h.amount = b.amount; });
+        return r;
+      }catch(e){
+        backup.forEach(function(b){ try{ b.h.type = b.type; b.h.amount = b.amount; }catch(err){} });
+        return _orig.apply(this, arguments);
+      }
+    };
+    _new.__v29 = true;
+    window.renderLedger = _new;
+    console.log('V29 PATCHED - AMOUNT FIXED BRO');
+  }
+  patch();
+  setInterval(patch, 1000);
 })();
 </script>
 </body>
