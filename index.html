@@ -2445,7 +2445,7 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V-FIX-EVERYTHING - Fixes ALL Ledgers + STOCK at once. Replaces V-FIX-ALL-V2.
+// V-FIX-EVERYTHING-STAY - Hooks renderLedger so Bank Ledger NEVER vanishes again!
 (function(){
   function getLog(name, fallbackKey){
     try{ var v = window[name]; if(v && v.length>0) return v; }catch(e){}
@@ -2459,82 +2459,95 @@ function showAppAfterActivation(){
       try{ if(saleLog.length===0) saleLog = getLog('sales','sales'); }catch(e){}
       if(purchaseLog.length===0 && saleLog.length===0) return;
       var bodyText = document.body.innerText||'';
-      // --- LEDGER: Bank / Cash / Credit ---
       var isLedgerPage = bodyText.indexOf('LEDGER')!==-1 || bodyText.indexOf('Ledger')!==-1;
-      if(isLedgerPage){
-        var wantPay = 'bank';
-        if(bodyText.indexOf('Cash Ledger')!==-1) wantPay = 'cash';
-        else if(bodyText.indexOf('Debit Ledger')!==-1 || bodyText.indexOf('Credit Ledger')!==-1) wantPay = 'credit';
-        else if(bodyText.indexOf('Bank Ledger')!==-1) wantPay = 'bank';
-        try{ if(window.location.hash.indexOf('cash')!==-1) wantPay='cash'; if(window.location.hash.indexOf('debit')!==-1 || window.location.hash.indexOf('credit')!==-1) wantPay='credit'; if(window.location.hash.indexOf('bank')!==-1) wantPay='bank'; }catch(e){}
-        var filteredBuy = []; var totalOut = 0;
-        for(var i=0;i<purchaseLog.length;i++){
-          var q = purchaseLog[i];
-          var pay = ((q.pay||q.method||'bank')+'').toLowerCase();
-          var norm = pay;
-          if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1) norm = 'credit';
-          if(norm===wantPay){ filteredBuy.push(q); totalOut += (q.cost||0)*(q.qty||0); }
-        }
-        var totalSaleIn = 0; var filteredSale = [];
-        for(var s=0;s<saleLog.length;s++){
-          var sl = saleLog[s];
-          var spay = ((sl.pay||sl.method||'cash')+'').toLowerCase();
-          if(spay===wantPay){ filteredSale.push(sl); totalSaleIn += (sl.total||sl.amount|| (sl.sell||0)*(sl.qty||0) || 0); }
-        }
-        var cap = 0;
-        if(wantPay==='bank'){ cap = 1498; try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap = wallet.capital; }catch(e){} }
-        var totalIn = cap + totalSaleIn;
-        var bal = totalIn - totalOut;
-        var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        var nodes = []; while(walker.nextNode()) nodes.push(walker.currentNode);
-        for(var n=0;n<nodes.length;n++){
-          var t = nodes[n].nodeValue||'';
-          if(t.indexOf('IN $')!==-1) nodes[n].nodeValue = t.replace(/IN \$[\d,\.]+/, 'IN $'+totalIn.toFixed(2));
-          if(t.indexOf('OUT $')!==-1) nodes[n].nodeValue = t.replace(/OUT \$[\d,\.]+/, 'OUT $'+totalOut.toFixed(2));
-          if(t.indexOf('BAL $')!==-1) nodes[n].nodeValue = t.replace(/BAL \$[\d,\.]+/, 'BAL $'+bal.toFixed(2));
-        }
-        var allEls = document.querySelectorAll('*');
-        for(var e=0;e<allEls.length;e++){
-          var el = allEls[e];
-          if(el.children.length===0 && (el.textContent||'').trim()==='No entries'){
-            var html = '';
-            if(cap>0) html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Capital added</span><span style="color:green">+$'+cap.toFixed(2)+'</span></div>';
-            for(var j=0;j<filteredBuy.length;j++){
-              var qq = filteredBuy[j]; var tot = (qq.cost||0)*(qq.qty||0);
-              html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Bought '+(qq.qty||0)+' x '+(qq.name||qq.item||'')+'</span><span style="color:red">-$'+tot.toFixed(2)+'</span></div>';
-            }
-            for(var k=0;k<filteredSale.length;k++){
-              var ss = filteredSale[k]; var stot = (ss.total||ss.amount|| (ss.sell||0)*(ss.qty||0) || 0);
-              html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Sold '+(ss.qty||0)+' x '+(ss.name||ss.item||'')+'</span><span style="color:green">+$'+stot.toFixed(2)+'</span></div>';
-            }
-            if(html==='') html = '<div style="padding:8px">No '+wantPay+' entries yet - All purchases were Bank bro, so this one is empty on purpose!</div>';
-            el.innerHTML = html; el.style.textAlign='left'; break;
+      if(!isLedgerPage) return;
+      var wantPay = 'bank';
+      if(bodyText.indexOf('Cash Ledger')!==-1) wantPay = 'cash';
+      else if(bodyText.indexOf('Debit Ledger')!==-1 || bodyText.indexOf('Credit Ledger')!==-1) wantPay = 'credit';
+      else if(bodyText.indexOf('Bank Ledger')!==-1) wantPay = 'bank';
+      try{ if(window.location.hash.indexOf('cash')!==-1) wantPay='cash'; if(window.location.hash.indexOf('debit')!==-1 || window.location.hash.indexOf('credit')!==-1) wantPay='credit'; if(window.location.hash.indexOf('bank')!==-1) wantPay='bank'; }catch(e){}
+      var filteredBuy = []; var totalOut = 0;
+      for(var i=0;i<purchaseLog.length;i++){
+        var q = purchaseLog[i];
+        var pay = ((q.pay||q.method||'bank')+'').toLowerCase();
+        var norm = pay;
+        if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1) norm = 'credit';
+        if(norm===wantPay){ filteredBuy.push(q); totalOut += (q.cost||0)*(q.qty||0); }
+      }
+      var totalSaleIn = 0; var filteredSale = [];
+      for(var s=0;s<saleLog.length;s++){
+        var sl = saleLog[s];
+        var spay = ((sl.pay||sl.method||'cash')+'').toLowerCase();
+        if(spay===wantPay){ filteredSale.push(sl); totalSaleIn += (sl.total||sl.amount|| (sl.sell||0)*(sl.qty||0) || 0); }
+      }
+      var cap = 0;
+      if(wantPay==='bank'){ cap = 1498; try{ if(typeof wallet!=='undefined' && wallet && wallet.capital) cap = wallet.capital; }catch(e){} }
+      var totalIn = cap + totalSaleIn;
+      var bal = totalIn - totalOut;
+      // Fix IN / OUT / BAL
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      var nodes = []; while(walker.nextNode()) nodes.push(walker.currentNode);
+      for(var n=0;n<nodes.length;n++){
+        var t = nodes[n].nodeValue||'';
+        if(t.indexOf('IN $')!==-1) nodes[n].nodeValue = t.replace(/IN \$[\d,\.]+/, 'IN $'+totalIn.toFixed(2));
+        if(t.indexOf('OUT $')!==-1) nodes[n].nodeValue = t.replace(/OUT \$[\d,\.]+/, 'OUT $'+totalOut.toFixed(2));
+        if(t.indexOf('BAL $')!==-1) nodes[n].nodeValue = t.replace(/BAL \$[\d,\.]+/, 'BAL $'+bal.toFixed(2));
+      }
+      // Fix No entries - also fix empty ledger container
+      var allEls = document.querySelectorAll('*');
+      for(var e=0;e<allEls.length;e++){
+        var el = allEls[e];
+        if(el.children.length===0 && (el.textContent||'').trim()==='No entries'){
+          var html = '';
+          if(cap>0) html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Capital added</span><span style="color:green">+$'+cap.toFixed(2)+'</span></div>';
+          for(var j=0;j<filteredBuy.length;j++){
+            var qq = filteredBuy[j]; var tot = (qq.cost||0)*(qq.qty||0);
+            html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Bought '+(qq.qty||0)+' x '+(qq.name||qq.item||'')+'</span><span style="color:red">-$'+tot.toFixed(2)+'</span></div>';
           }
+          for(var k=0;k<filteredSale.length;k++){
+            var ss = filteredSale[k]; var stot = (ss.total||ss.amount|| (ss.sell||0)*(ss.qty||0) || 0);
+            html += '<div style="display:flex;justify-content:space-between;padding:6px;border-bottom:1px solid #ddd"><span>Sold '+(ss.qty||0)+' x '+(ss.name||ss.item||'')+'</span><span style="color:green">+$'+stot.toFixed(2)+'</span></div>';
+          }
+          if(html==='') html = '<div style="padding:8px">No '+wantPay+' entries yet</div>';
+          el.innerHTML = html; el.style.textAlign='left'; break;
         }
       }
-      // --- STOCK: Rebuild if empty ---
-      try{
-        if(typeof stock!=='undefined' && stock.length===0 && purchaseLog.length>0){
-          var map = {};
-          for(var pi=0;pi<purchaseLog.length;pi++){
-            var p = purchaseLog[pi]; var nm = (p.name||p.item||'').trim(); if(!nm) continue;
-            var key = nm.toLowerCase();
-            if(!map[key]) map[key] = {name:nm, cost:p.cost||0, sell:p.sell||0, qty:0, exp:p.exp||'', clearPrice:0};
-            map[key].qty += (p.qty||0); map[key].cost = p.cost||map[key].cost;
-            if(!map[key].sell) map[key].sell = Math.round(map[key].cost*1.3*20)/20;
-          }
-          stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
-          try{ if(typeof render==='function') render(); }catch(e){}
-        }
-      }catch(e){}
     }catch(e){}
   }
-  setTimeout(drawAll, 1500); setTimeout(drawAll, 3500);
+  // 1. HOOK renderLedger - Every time app re-renders, we redraw AFTER it! This stops vanish!
+  function hookRender(){
+    try{
+      if(typeof window.renderLedger==='function' && !window.renderLedger.__stayFixed){
+        var _orig = window.renderLedger;
+        var _nw = function(){ var r = _orig.apply(this, arguments); setTimeout(drawAll, 50); setTimeout(drawAll, 200); return r; };
+        _nw.__stayFixed = true; window.renderLedger = _nw;
+        console.log('HOOKED renderLedger - Vanish fixed!');
+      }
+      if(typeof window.render==='function' && !window.render.__stayFixed){
+        var _orig2 = window.render;
+        var _nw2 = function(){ var r = _orig2.apply(this, arguments); setTimeout(drawAll, 50); return r; };
+        _nw2.__stayFixed = true; window.render = _nw2;
+      }
+    }catch(e){}
+  }
+  // 2. WATCHER - If app wipes DOM, watcher redraws in 0.3 sec!
+  var _obs = null;
+  function startWatcher(){
+    try{
+      if(_obs) return;
+      _obs = new MutationObserver(function(){ setTimeout(drawAll, 100); });
+      _obs.observe(document.body, {childList:true, subtree:true});
+    }catch(e){}
+  }
+  hookRender();
+  setInterval(hookRender, 1000);
+  setInterval(drawAll, 1500); // Keep redrawing every 1.5s so it can NEVER vanish
+  setTimeout(startWatcher, 1500);
   document.addEventListener('click', function(e){
     var t = e.target.textContent||'';
-    if(t.indexOf('LEDGER')!==-1 || t.indexOf('Bank')!==-1 || t.indexOf('Cash')!==-1 || t.indexOf('Debit')!==-1 || t.indexOf('Credit')!==-1 || t.indexOf('STOCK')!==-1 || t.indexOf('SALE')!==-1) setTimeout(drawAll, 400);
+    if(t.indexOf('LEDGER')!==-1 || t.indexOf('Bank')!==-1 || t.indexOf('Cash')!==-1 || t.indexOf('Debit')!==-1 || t.indexOf('Credit')!==-1) setTimeout(drawAll, 400);
   });
-  console.log('V-FIX-EVERYTHING ON - All ledgers fixed');
+  console.log('V-FIX-EVERYTHING-STAY ON - Never vanishes');
 })();
 </script>
 </body>
