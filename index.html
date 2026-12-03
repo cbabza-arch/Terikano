@@ -2164,9 +2164,9 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V52 FIXED - PASTE OVER OLD V52 BRO!
+// V53 SINGLE - OVERRIDE V52 BRO! ALL IN CLOUD, NO LOCAL BRO!
 (function(){
-  if(window._v52Done) return; window._v52Done=true;
+  if(window._v53Done) return; window._v53Done=true;
 
   // ===== TOP BAND BRO =====
   function bandUpdate(){
@@ -2181,18 +2181,17 @@ function showAppAfterActivation(){
   window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate);
   setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
 
-  // ===== CLOUD GUARD BRO - NOTES INCLUDED BRO! =====
+  // ===== CLOUD GUARD BRO - CLOUD ONLY, NO LOCAL BRO! =====
   function getCloud(){ try{ if(typeof firebase!=='undefined'&&firebase.database) return firebase.database().ref('shop'); if(typeof cloudRef!=='undefined'&&cloudRef) return cloudRef; }catch(e){} return null; }
   try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().goOnline(); firebase.database().ref('shop').keepSynced(true); } }catch(e){}
   var _oGet=window.getAllData;
-  if(typeof _oGet==='function'&&!_oGet.__v52){ var _nGet=function(){ var d=_oGet()||{}; try{ d.stock=stock; d.wallet=wallet; d.credits=credits; d.debits=debits; d.history=history; d.notes=notes; d.badDebts=badDebts; if(window.purchaseLog!==undefined) d.purchaseLog=window.purchaseLog; }catch(e){} return d; }; _nGet.__v52=true; window.getAllData=_nGet; }
+  if(typeof _oGet==='function'&&!_oGet.__v53){ var _nGet=function(){ var d=_oGet()||{}; try{ d.stock=stock; d.wallet=wallet; d.credits=credits; d.debits=debits; d.history=history; d.notes=notes; d.badDebts=badDebts; if(window.purchaseLog!==undefined) d.purchaseLog=window.purchaseLog; }catch(e){} return d; }; _nGet.__v53=true; window.getAllData=_nGet; }
   var _oApply=window.applyCloudData;
-  if(typeof _oApply==='function'&&!_oApply.__v52){ var _nApply=function(d){ var r=_oApply(d); try{ if(d&&d.purchaseLog){ window.purchaseLog=d.purchaseLog; } if(typeof renderNotes==='function') renderNotes(); }catch(e){} return r; }; _nApply.__v52=true; window.applyCloudData=_nApply; }
+  if(typeof _oApply==='function'&&!_oApply.__v53){ var _nApply=function(d){ var r=_oApply(d); try{ if(d&&d.purchaseLog){ window.purchaseLog=d.purchaseLog; } if(typeof renderNotes==='function') renderNotes(); }catch(e){} return r; }; _nApply.__v53=true; window.applyCloudData=_nApply; }
 
-  // Cloud listen - STOCK + WALLET + NOTES bro!
   try{
     var ref2=getCloud();
-    if(ref2&&ref2.on&&!window._v52CloudOn){ window._v52CloudOn=true; var lastKey='';
+    if(ref2&&ref2.on&&!window._v53CloudOn){ window._v53CloudOn=true; var lastKey='';
       ref2.on('value',function(snap){ var d=snap.val(); if(!d||!d.stock) return;
         var key=JSON.stringify(d.stock)+'|'+JSON.stringify(d.wallet||{})+'|'+JSON.stringify(d.notes||[])+'|'+JSON.stringify(d.history||[]);
         if(key===lastKey) return; lastKey=key;
@@ -2201,51 +2200,40 @@ function showAppAfterActivation(){
     }
   }catch(e){}
 
-  // ===== SALE TOTAL - ONE TRUTH BRO, NO FLICKER BRO! =====
-  // parseFloat bro, not parseInt bro! 1.5 stays 1.5 bro!
+  // ===== SALE TOTAL - ONE TRUTH BRO =====
   window.getSaleTotal = function(){ return (parseFloat((document.getElementById('s_price')||{}).value)||0) * (parseFloat((document.getElementById('s_qty')||{}).value)||0); };
-  // NO fixSaleTotal, NO input listener, NO render override for total bro! That was flicker bro!
 
-  // ===== PURCHASE QTY 1 GUARD BRO - NO DELETE BRO! =====
-  // We do NOT touch p_qty bro! We only GUARD it bro!
-  // If old fixQty deletes 1 bro, we put it back bro!
+  // ===== PURCHASE QTY 1 GUARD BRO =====
   var _lastPqty='1', _pWasTyping=false;
-  document.addEventListener('input', function(e){
-    if(e.target && e.target.id==='p_qty'){ _lastPqty=e.target.value; _pWasTyping=true; }
-  }, true);
-  document.addEventListener('focusin', function(e){
-    if(e.target && e.target.id==='p_qty'){ _pWasTyping=true; if(!e.target.value && _lastPqty) e.target.value=_lastPqty; }
-  }, true);
-  setInterval(function(){
-    var p=document.getElementById('p_qty'); if(!p) return;
-    // If box became empty while you are typing 1 bro, restore bro!
-    if(_pWasTyping && p.value==='' && document.activeElement===p && _lastPqty==='1'){ p.value='1'; }
-  }, 300);
+  document.addEventListener('input', function(e){ if(e.target && e.target.id==='p_qty'){ _lastPqty=e.target.value; _pWasTyping=true; } }, true);
+  document.addEventListener('focusin', function(e){ if(e.target && e.target.id==='p_qty'){ _pWasTyping=true; if(!e.target.value && _lastPqty) e.target.value=_lastPqty; } }, true);
+  setInterval(function(){ var p=document.getElementById('p_qty'); if(!p) return; if(_pWasTyping && p.value==='' && document.activeElement===p && _lastPqty==='1'){ p.value='1'; } }, 300);
 
   // ===== HIDE COST STAFF BRO =====
   var _st=document.createElement('style'); _st.innerHTML='body.staff-mode #secStock table th:nth-child(2),body.staff-mode #secStock table td:nth-child(2){display:none !important;}body.staff-mode #p_cost,body.staff-mode #e_cost{display:none !important;}';
   document.head.appendChild(_st);
   function checkStaff(){ try{ if(typeof isStaff==='function'&&isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
   var _oldRender=window.render;
-  if(typeof _oldRender==='function'&&!_oldRender.__v52){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v52=true; window.render=_nr; }
+  if(typeof _oldRender==='function'&&!_oldRender.__v53){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v53=true; window.render=_nr; }
   setTimeout(checkStaff,1000);
 
-  // ===== NOTEPAD - IMMEDIATE CLOUD SAVE BRO, NO LOCALSTORAGE BRO! =====
-  function saveNowBro(){
-    try{
-      var data = typeof getAllData==='function' ? getAllData() : null;
-      if(!data) return;
-      var ref=getCloud(); if(ref) ref.set(data);
-    }catch(e){}
-  }
-  var _origAddAuto = window.addNoteAuto;
-  window.addNoteAuto = function(t){
-    try{ notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){}
-    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
-    saveNowBro(); // NOW bro, not in 2 sec bro! Close app = still there bro!
-  };
+  // ===== EXPIRY - 3 WARNINGS BRO - NEW BRO! =====
+  window.renderAlerts=function(){let low=stock.filter(x=>x.qty<5),exp30=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=30&&d>14;}),exp14=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=14&&d>7;}),exp7=stock.filter(x=>daysToExpiry(x.exp)<=7),cl=stock.filter(x=>x.clearPrice>0);document.getElementById('lowStockAlertArea').innerHTML=low.length?`<div class="flash-low">⚠️ LOW STOCK! ${low.map(x=>x.name+' ('+x.qty+')').join(', ')}</div>`:'';document.getElementById('expiryAlertArea').innerHTML=(exp7.length?`<div class="flash-exp">🚨 EXPIRY URGENT (7d)! ${exp7.map(x=>{let d=daysToExpiry(x.exp);return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left');}).join(' | ')}</div>`:'')+(exp14.length?`<div style="background:#ff9800;color:#fff;padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">🟠 EXPIRY WARNING (14d) - Put on Clearance NOW bro! ${exp14.map(x=>x.name+' - '+daysToExpiry(x.exp)+'d left').join(' | ')}</div>`:'')+(exp30.length?`<div style="background:#fff3cd;color:#856404;padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">🟡 EXPIRY SOON (30d) - Start Clearance bro! ${exp30.map(x=>x.name+' - '+daysToExpiry(x.exp)+'d left').join(' | ')}</div>`:'');document.getElementById('clearanceAlertArea').innerHTML=cl.length?`<div class="flash-low">🏷️ CLEARANCE! ${cl.map(x=>x.name+' NOW $'+x.clearPrice.toFixed(2)).join(' | ')}</div>`:'';};
 
-  // ===== OWE CHANGE - CAPTURE BEFORE + RE-ADD AFTER BRO! =====
+  // ===== NOTEPAD - CLOUD ONLY BRO - FIXED BRO! =====
+  function saveNowBro(){ try{ var data=typeof getAllData==='function'?getAllData():null; if(!data) return; try{ data.notes=notes; }catch(e){} var ref=getCloud(); if(ref) ref.set(data); }catch(e){} }
+  window.addNoteAuto = function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
+  window.addNoteManual = function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
+  window.save = function(){ saveNowBro(); };
+
+  // Draft auto-store bro - type + close without Add = saved bro!
+  function autoAddDraft(){ var el=document.getElementById('noteText'); if(!el) return; var t=(el.value||'').trim(); if(!t) return; var exists=false; try{ (notes||[]).forEach(function(n){ if((n.text||'')===t) exists=true; }); }catch(e){} if(exists){ el.value=''; return; } window.addNoteAuto(t); try{ el.value=''; }catch(e){} }
+  document.addEventListener('focusout', function(e){ if(e.target&&e.target.id==='noteText') setTimeout(autoAddDraft,300); }, true);
+  document.addEventListener('keydown', function(e){ if(e.target&&e.target.id==='noteText'&&e.key==='Enter'){ e.preventDefault(); autoAddDraft(); } }, true);
+  window.addEventListener('beforeunload', function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
+  window.addEventListener('pagehide', function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
+
+  // ===== OWE CHANGE - ONLY THIS BRO! IF NO COINS = AUTO TO NOTEPAD BRO! =====
   var pendingOwe=null;
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('button'):null; if(!b) return;
@@ -2262,19 +2250,11 @@ function showAppAfterActivation(){
       else pendingOwe=null;
     }catch(err){}
     if(pendingOwe){
-      setTimeout(function(){
-        if(!pendingOwe) return;
-        try{
-          var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; });
-          if(!exists){ window.addNoteAuto(pendingOwe); }
-          if(typeof renderNotes==='function') renderNotes();
-        }catch(err){}
-        pendingOwe=null;
-      },1500);
+      setTimeout(function(){ if(!pendingOwe) return; try{ var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; }); if(!exists){ window.addNoteAuto(pendingOwe); } if(typeof renderNotes==='function') renderNotes(); }catch(err){} pendingOwe=null; },1500);
     }
   },true);
 
-  console.log('V52 FIXED ON BRO!');
+  console.log('V53 SINGLE ON BRO - CLOUD ONLY!');
 })();
 </script>
 </body>
