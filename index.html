@@ -2732,5 +2732,98 @@ function showAppAfterActivation(){
   }
 })();
 </script>
+  <script>
+// V29-PURCHASE-FIX BRO - PURCHASE RECORD SHOW AGAIN BRO!
+(function(){
+  if(window._purFixDone) return; window._purFixDone=true;
+
+  // 1. Backup Purchase to phone bro, so never gone bro!
+  function getPur(){
+    try{
+      if(window.purchaseLog && window.purchaseLog.length) return window.purchaseLog;
+      var s=localStorage.getItem('v29_purchase_backup');
+      if(s) return JSON.parse(s);
+    }catch(e){}
+    return [];
+  }
+  function savePurBackup(){
+    try{
+      var p=getPur();
+      if(p.length) localStorage.setItem('v29_purchase_backup', JSON.stringify(p));
+    }catch(e){}
+  }
+
+  // 2. Restore if empty bro!
+  setTimeout(function(){
+    var p=getPur();
+    if((!window.purchaseLog || !window.purchaseLog.length) && p.length){
+      window.purchaseLog=p;
+      try{ purchaseLog=p; }catch(e){}
+    }
+    showPur();
+  },1500);
+  setTimeout(showPur,3000);
+
+  // 3. SHOW Purchase on screen bro!
+  function showPur(){
+    var p=getPur();
+    if(!p.length) return;
+    savePurBackup();
+
+    // Find Purchase area bro - try all IDs bro!
+    var area=document.getElementById('purchaseLogArea')||document.getElementById('purchaseList')||document.getElementById('purchasesArea')||document.getElementById('itemsBoughtArea');
+    if(!area){
+      // Find by text bro - ITEMS BOUGHT / PURCHASE RECORD bro!
+      var divs=document.querySelectorAll('div');
+      for(var i=0;i<divs.length;i++){
+        var t=(divs[i].innerText||'').toUpperCase();
+        if((t.includes('ITEMS BOUGHT')||t.includes('PURCHASE RECORD')||t.includes('PURCHASE LOG')) && t.length<2000){
+          area=divs[i]; break;
+        }
+      }
+    }
+    if(!area) return;
+
+    // If area already has our list bro, update bro, not stack bro!
+    var old=document.getElementById('v29_purList');
+    if(old) old.remove();
+
+    var html='<div id="v29_purList" style="margin-top:8px;">';
+    p.slice(0,20).forEach(function(x){
+      var nm=x.name||x.item||'Item';
+      var q=x.qty||0;
+      var tot=x.total||((x.cost||0)*q);
+      var d=x.date||x.time||'';
+      html+='<div style="background:#fff;padding:8px;border:1px solid #ddd;border-radius:6px;margin:4px 0;font-size:13px;">'+q+' x '+nm+' = $'+parseFloat(tot||0).toFixed(2)+' <span style="color:#888;">'+d+'</span></div>';
+    });
+    html+='<div style="font-size:11px;color:#888;">Total Purchase Records: '+p.length+' bro</div></div>';
+    area.insertAdjacentHTML('beforeend', html);
+  }
+  window.showPur=showPur;
+
+  // 4. Hook Add bro - after add, save + show bro!
+  var origAdd=window.addPurchase;
+  if(typeof origAdd==='function'){
+    window.addPurchase=function(){
+      var r=origAdd.apply(this, arguments);
+      setTimeout(function(){
+        savePurBackup();
+        showPur();
+        if(typeof render==='function'){ try{ render(); }catch(e){} setTimeout(showPur,500); }
+      },500);
+      return r;
+    };
+  }
+
+  // 5. Hook Render bro - every render, show purchase again bro!
+  var origRender=window.render;
+  if(typeof origRender==='function' && !origRender.__purFix){
+    var nr=function(){ var r=origRender.apply(this, arguments); setTimeout(showPur,300); return r; };
+    nr.__purFix=true; window.render=nr;
+  }
+
+  console.log('V29 PURCHASE FIX ON BRO!');
+})();
+</script>
 </body>
 </html>
