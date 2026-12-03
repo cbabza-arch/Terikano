@@ -2754,5 +2754,81 @@ function showAppAfterActivation(){
   console.log('V19 ON BRO - REBUILD + GUARD FROM YOUR HINT BRO!');
 })();
 </script>
+  <script>
+// V20-MERGE BRO - FIX V19 BUG BRO! STOCK MUST EQUAL PURCHASE BRO!
+(function(){
+  if(window._v20Done) return; window._v20Done=true;
+  window._v19Done = true; // STOP OLD V19 BRO, V20 REPLACES IT BRO!
+
+  function mergeStockFromPurchase(){
+    try{
+      var p = null;
+      try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) p = purchaseLog; }catch(e){}
+      if(!p || !p.length){
+        try{ if(window.purchaseLog && window.purchaseLog.length) p = window.purchaseLog; }catch(e){}
+      }
+      if(!p || !p.length) return false;
+      try{ if(typeof stock==='undefined') stock = []; }catch(e){}
+      try{ window.stock = stock; }catch(e){}
+
+      // COUNT UNIQUE NAMES BRO - NOT JUST LENGTH BRO!
+      var stockNames = {};
+      stock.forEach(function(s){ if(s && s.name) stockNames[(s.name||'').toLowerCase().trim()] = true; });
+
+      var added = [];
+      var changed = false;
+      p.forEach(function(x){
+        var nm=(x.name||x.item||'').trim(); if(!nm) return;
+        var k=nm.toLowerCase();
+        if(stockNames[k]) return; // ALREADY IN STOCK BRO, SKIP BRO!
+        // MISSING BRO - ADD IT BRO!
+        var qq = parseInt(x.qty)||0;
+        var cc = parseFloat(x.cost)||0;
+        var ss = x.sell ? parseFloat(x.sell) : Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
+        stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:x.exp||'', clearPrice:0});
+        stockNames[k]=true;
+        added.push(nm+' '+qq);
+        changed=true;
+      });
+
+      if(changed){
+        try{ window.stock = stock; }catch(e){}
+        console.log('V20 MERGED BRO - Added missing to Stock: '+added.join(', '));
+        try{ if(typeof render==='function') render(); }catch(e){}
+        // SAVE MERGED TO CLOUD BRO!
+        try{
+          if(typeof window.saveCloudFixed==='function') window.saveCloudFixed();
+          else if(typeof save==='function') save();
+        }catch(e){}
+        return true;
+      } else {
+        console.log('V20 CHECK BRO - Stock already = Purchase bro, no merge needed bro!');
+        return true;
+      }
+    }catch(e){ console.log('V20 fail bro', e); return false; }
+  }
+  window.mergeStockFromPurchase = mergeStockFromPurchase;
+
+  // Run on load bro!
+  setTimeout(mergeStockFromPurchase, 1200);
+  setTimeout(mergeStockFromPurchase, 3500);
+  setTimeout(function(){ mergeStockFromPurchase(); try{ if(typeof render==='function') render(); }catch(e){} }, 6000);
+
+  // Run when Cloud loads bro - if Cloud gives 1 item bro, merge to 4 bro!
+  try{
+    var _oA = window.applyCloudData;
+    if(typeof _oA==='function' && !_oA.__v20){
+      var _nA = function(d){
+        var r = _oA.apply(this, arguments);
+        setTimeout(mergeStockFromPurchase, 800);
+        return r;
+      };
+      _nA.__v20=true; window.applyCloudData=_nA;
+    }
+  }catch(e){}
+
+  console.log('V20-MERGE ON BRO - STOCK MUST EQUAL PURCHASE BRO!');
+})();
+</script>
 </body>
 </html>
