@@ -2864,255 +2864,125 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V41 - BACKGROUND = QTY BRO, JUMP IN = AUTO 1 + SELECTED BRO, TYPE = REPLACES BRO, NO DELETE BRO!
+// V47 FINAL COMBINED - V41 + V42 + V45 IN ONE BRO - ZERO setInterval BRO - NO FLICKER BRO!
 (function(){
-  function setup(el){
-    if(!el || el._v41) return;
-    el._v41 = true;
-    el.placeholder = 'QTY'; // Background bro = QTY bro!
+  // ===== V41 - QTY BRO - NO INTERVAL BRO! =====
+  function setupQty(el){
+    if(!el || el._v47) return;
+    el._v47 = true;
+    el.placeholder = 'QTY';
     el.setAttribute('inputmode','numeric');
-
-    // JUMP IN BRO - tap / focus bro!
     el.addEventListener('focus', function(){
-      // If empty bro, auto put 1 bro!
-      if(el.value === '' || el.value === null){
-        try{ el.value = '1'; }catch(e){}
-      }
-      // SELECT ALL bro! So when you type '5' bro, it replaces '1' bro! No delete needed bro!
-      setTimeout(function(){
-        try{ el.select(); }catch(e){}
-        try{ el.setSelectionRange(0, el.value.length); }catch(e){}
-      }, 50);
+      if(el.value===''){ try{ el.value='1'; }catch(e){} }
+      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
     }, true);
-
-    // Also on click / touch bro - if empty, auto 1 + select bro!
     el.addEventListener('click', function(){
-      if(el.value === ''){
-        try{ el.value = '1'; }catch(e){}
-        setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
-      } else {
-        // If already has 1 bro, select it bro so typing replaces bro!
-        setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
-      }
+      if(el.value===''){ try{ el.value='1'; }catch(e){} }
+      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
     }, true);
-
-    // LEAVE bro - if you left it empty bro, show QTY background bro!
-    el.addEventListener('blur', function(){
-      if(el.value === ''){
-        el.placeholder = 'QTY';
-      }
-    }, true);
+    el.addEventListener('blur', function(){ if(el.value==='') el.placeholder='QTY'; }, true);
   }
-
-  setInterval(function(){
+  // Run on tap bro, not interval bro!
+  document.addEventListener('click', function(){
     var q = document.getElementById('s_qty');
     var pq = document.getElementById('p_qty');
-    if(q){
-      setup(q);
-      // Background bro - if NOT focused and empty bro, make sure placeholder QTY bro, not '1' bro!
-      if(document.activeElement !== q && q.value === '' ){
-        q.placeholder = 'QTY';
-      }
-      // If NOT focused and value is '1' but you never typed bro? Keep it? No bro - V41 wants background QTY bro!
-      // So if NOT focused and you didn't type bro, clear to QTY bro!
-      if(document.activeElement !== q && q.value === '1' && !q.dataset.youTyped){
-        // Don't force clear if you just left it as 1 on purpose bro - only clear on first load bro!
-        if(!q.dataset.v41First){
-          q.dataset.v41First = '1';
-          try{ q.value = ''; }catch(e){}
-          q.placeholder = 'QTY';
-        }
-      }
-    }
-    if(pq){
-      setup(pq);
-      if(document.activeElement !== pq && pq.value === ''){
-        pq.placeholder = 'QTY';
-      }
-      if(document.activeElement !== pq && pq.value === '1' && !pq.dataset.youTyped){
-        if(!pq.dataset.v41First){
-          pq.dataset.v41First = '1';
-          try{ pq.value = ''; }catch(e){}
-          pq.placeholder = 'QTY';
-        }
-      }
-    }
-  }, 800);
+    if(q) setupQty(q);
+    if(pq) setupQty(pq);
+  });
 
-  // Remember you typed bro, so we don't clear your '1' bro!
-  document.addEventListener('input', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
-      if(e.target.value !== '') e.target.dataset.youTyped = '1';
-    }
-  }, true);
-
-  console.log('V41 ON BRO - BACKGROUND QTY, JUMP IN AUTO 1 SELECTED BRO!');
-})();
-</script>
-  <script>
-// V42 FINAL - MILLS CASH ON SPOT OVERRIDE BRO - FOR TERY CODE BRO!
-(function(){
+  // ===== V42 - MILLS CASH ON SPOT BRO - NO INTERVAL BRO! =====
   var origSell = window.sellToMills;
-
-  // 1. Add Cash box inside COCO section bro - right under millsInfo bro!
-  function addBox(){
+  var millsBoxDone = false;
+  function addMillsBox(){
+    if(millsBoxDone) return;
     var info = document.getElementById('millsInfo');
     if(!info) return;
-    if(document.getElementById('v42_mills_box')) return;
+    if(document.getElementById('v47_mills_box')){ millsBoxDone=true; return; }
+    millsBoxDone = true;
     var div = document.createElement('div');
-    div.id = 'v42_mills_box';
+    div.id = 'v47_mills_box';
     div.style.cssText = 'margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
-    div.innerHTML = `
-      <label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br>
-      <input id="v42_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = use Estimate bro. Type cash you picked bro, e.g. 465"
-        style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" />
-      <div id="v42_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>
-      <div style="font-size:12px;color:#666;">Pick cash bro -> Count bro -> Type here bro -> THEN press SELL ALL COCO bro!</div>
-    `;
+    div.innerHTML = '<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v47_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v47_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div><div style="font-size:12px;color:#666;">Pick cash -> Count -> Type here -> THEN press SELL ALL COCO bro!</div>';
     info.parentNode.insertBefore(div, info.nextSibling);
-
-    var cashEl = document.getElementById('v42_mills_cash');
-    var diffEl = document.getElementById('v42_mills_diff');
-    function upd(){
-      var est = 0;
-      try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
-      if(!cashEl.value){
-        diffEl.innerHTML = 'Estimate: $' + est.toFixed(2) + ' bro - No override bro, will use Estimate bro.';
-        diffEl.style.color = '#333';
-      } else {
+    var cashEl = document.getElementById('v47_mills_cash');
+    var diffEl = document.getElementById('v47_mills_diff');
+    cashEl.addEventListener('input', function(){
+      var est = 0; try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
+      if(!cashEl.value){ diffEl.innerHTML = 'Estimate: $'+est.toFixed(2)+' bro - No override, will use Estimate bro.'; }
+      else{
         var act = parseFloat(cashEl.value)||0;
         var d = act - est;
-        var col = d>=0 ? '#1b5e20' : '#c62828';
-        diffEl.innerHTML = 'Estimate: $' + est.toFixed(2) + ' | Actual Cash: $' + act.toFixed(2) + ' | Diff: <span style="color:'+col+'">' + (d>=0?'+':'') + '$' + d.toFixed(2) + ' bro</span>';
+        diffEl.innerHTML = 'Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(d>=0?'+':'')+'$'+d.toFixed(2)+' bro';
       }
-    }
-    cashEl.addEventListener('input', upd);
-    setInterval(upd, 1000);
+    });
   }
-  setInterval(addBox, 800);
+  // Only when you open COCO section bro!
+  document.addEventListener('click', function(e){
+    var t = (e.target.innerText||'') + (e.target.textContent||'');
+    if(t.indexOf('COCO')!==-1 || t.indexOf('MILLS')!==-1){ setTimeout(addMillsBox, 300); }
+  });
 
-  // 2. OVERRIDE sellToMills bro - use ACTUAL if you typed bro!
-  window.sellToMills = function(){
-    var est = 0, kg = 0;
-    try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
-    try{ kg = (typeof cocoKg==='function') ? cocoKg() : 0; }catch(e){}
-    if(kg <= 0){ alert('No Coco'); return; }
+  if(!window._v47SellWrapped){
+    window._v47SellWrapped = true;
+    window.sellToMills = function(){
+      var est=0, kg=0;
+      try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
+      try{ kg = (typeof cocoKg==='function') ? cocoKg() : 0; }catch(e){}
+      if(kg<=0){ alert('No Coco'); return; }
+      var cashEl = document.getElementById('v47_mills_cash');
+      var s = cashEl ? cashEl.value.trim() : '';
+      var actual = s ? (parseFloat(s)||0) : 0;
+      if(!s || actual<=0){ return origSell(); }
+      if(!confirm('MILLS CASH OVERRIDE BRO!\n\nEstimate: $'+est.toFixed(2)+'\nActual Cash: $'+actual.toFixed(2)+'\nDiff: $'+(actual-est).toFixed(2)+'\n\nOK to save ACTUAL $'+actual.toFixed(2)+' to Cash bro?')) return;
+      wallet.cash += actual;
+      var g1=wallet.g1, g2=wallet.g2; wallet.g1=0; wallet.g2=0;
+      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+' Diff $'+(actual-est).toFixed(2)+')', actual);
+      if(typeof save==='function') save();
+      if(typeof updateWallet==='function') updateWallet();
+      if(typeof renderDashboard==='function') renderDashboard();
+      if(cashEl) cashEl.value='';
+      alert('Sold '+kg.toFixed(4)+' kg for ACTUAL $'+actual.toFixed(2)+' bro!');
+    };
+  }
 
-    var cashEl = document.getElementById('v42_mills_cash');
-    var actualStr = cashEl ? cashEl.value.trim() : '';
-    var actual = actualStr ? (parseFloat(actualStr)||0) : 0;
-
-    // If you left empty bro, use old auto bro - no change bro!
-    if(!actualStr || actual <= 0){
-      return origSell();
-    }
-
-    // YOU TYPED ACTUAL BRO - use ACTUAL bro!
-    if(!confirm('MILLS CASH OVERRIDE BRO!\n\nEstimate: $' + est.toFixed(2) + '\nActual Cash you picked: $' + actual.toFixed(2) + '\nDiff: $' + (actual-est).toFixed(2) + '\n\nPress OK to save ACTUAL $' + actual.toFixed(2) + ' to Cash bro!')){
-      return;
-    }
-
-    // Same as original bro, but with ACTUAL bro, not Estimate bro!
-    wallet.cash += actual;
-    var g1 = wallet.g1, g2 = wallet.g2;
-    wallet.g1 = 0; wallet.g2 = 0;
-    // Keep estimate in history bro for proof bro!
-    addHist('MILLS', 'Sold ' + (g1+g2) + ' coco = ' + kg.toFixed(4) + 'kg → CASH (Est $' + est.toFixed(2) + ' → Actual $' + actual.toFixed(2) + ' Diff $' + (actual-est).toFixed(2) + ')', actual);
-    if(typeof save==='function') save();
-    if(typeof updateWallet==='function') updateWallet();
-    if(typeof renderDashboard==='function') renderDashboard();
-    if(cashEl) cashEl.value = ''; // Clear for next time bro!
-    alert('Sold ' + kg.toFixed(4) + ' kg for ACTUAL $' + actual.toFixed(2) + ' bro!\nEstimate was $' + est.toFixed(2) + ' bro, you overrode to actual bro!');
-  };
-
-  console.log('V42 FINAL ON BRO - MILLS ACTUAL CASH OVERRIDE BRO!');
-})();
-</script>
-  <script>
-// V45 - NO FLICKER BRO - PRO HEADER ONLY UPDATES WHEN NUMBERS CHANGE BRO!
-(function(){
-  var lastKey = '';
-  var doneExit = false;
-
-  function fixProOnce(){
-    var candidates = document.querySelectorAll('div, span, h3, h4, p');
+  // ===== V45 - COCO PRO HEADER BRO - NO INTERVAL BRO! =====
+  var lastKey = '', proBuilt = false;
+  function buildPro(){
+    var all = document.querySelectorAll('div, span, h3');
     var target = null;
-    for(var i=0;i<candidates.length;i++){
-      var t = (candidates[i].innerText||'').trim();
-      if(t.indexOf('COCO LEDGER')===0 && t.length < 300 && t.indexOf('RETURN')===-1){
-        if(candidates[i].querySelectorAll('div').length===0){
-          target = candidates[i];
-          break;
-        }
-      }
-      // If already PRO bro, find it by PRO HEADER bro!
-      if(t.indexOf('PRO HEADER')!==-1 && candidates[i].id!=='v45_wrap'){
-        // This is already our PRO box bro, use it as target bro, don't rebuild bro!
-        target = candidates[i];
-        break;
-      }
+    for(var i=0;i<all.length;i++){
+      var t = (all[i].innerText||'').trim();
+      if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')!==-1 && all[i].querySelectorAll('div').length>0){ target=all[i]; break; }
+      if(t.indexOf('COCO LEDGER')===0 && t.length<250 && t.indexOf('RETURN')===-1 && all[i].querySelectorAll('div').length===0){ target=all[i]; break; }
     }
     if(!target) return;
-
     var txt = target.innerText||'';
-    // If already PRO bro, just check if numbers changed bro!
-    if(txt.indexOf('PRO HEADER')!==-1){
-      // Get numbers from the 3 cards bro, compare bro!
-      var mAll = txt.match(/\$([\d\.\-]+)/g);
-      if(!mAll) return;
-      var key = mAll.join('|');
-      if(key === lastKey) return; // SAME BRO, DO NOTHING BRO! NO FLICKER BRO!
-      lastKey = key;
-      return; // Numbers same bro, don't rebuild bro!
-    }
-
+    if(txt.indexOf('PRO')!==-1 && proBuilt) return; // Already built bro, DO NOT REBUILD bro! NO FLICKER bro!
     var mIn = txt.match(/IN \$([\d\.\-]+)/);
     var mOut = txt.match(/OUT \$([\d\.\-]+)/);
     if(!mIn || !mOut) return;
-    var inn = parseFloat(mIn[1])||0;
-    var out = parseFloat(mOut[1])||0;
+    var inn = parseFloat(mIn[1])||0, out = parseFloat(mOut[1])||0;
+    var key = inn+'|'+out;
+    if(key===lastKey && proBuilt) return;
+    lastKey = key; proBuilt = true;
     var profit = out - inn;
-    var col = profit >= 0 ? '#1b5e20' : '#c62828';
-    var sign = profit >= 0 ? '+' : '';
-    lastKey = '$'+inn.toFixed(2)+'|$'+out.toFixed(2)+'|$'+profit.toFixed(2);
-
-    // Build ONCE bro!
+    var col = profit>=0 ? '#1b5e20' : '#c62828';
+    var sign = profit>=0 ? '+' : '';
     target.style.cssText = 'background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
-    target.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div style="font-weight:900;font-size:16px;white-space:nowrap;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div>
-        <button onclick="document.getElementById('secLedger').classList.add('hidden');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;white-space:nowrap;">✕ EXIT</button>
-      </div>
-      <div style="display:flex;gap:8px;margin-top:10px;text-align:center;">
-        <div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$${inn.toFixed(2)}</div></div>
-        <div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$${out.toFixed(2)}</div></div>
-        <div style="flex:1;background:${col};color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;opacity:0.9;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">${sign}$${profit.toFixed(2)}</div></div>
-      </div>
-      <div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>
-    `;
+    target.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div><button onclick="document.getElementById(\'secLedger\').classList.add(\'hidden\');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;">✕ EXIT</button></div><div style="display:flex;gap:8px;margin-top:10px;text-align:center;"><div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$'+inn.toFixed(2)+'</div></div><div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$'+out.toFixed(2)+'</div></div><div style="flex:1;background:'+col+';color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">'+sign+'$'+profit.toFixed(2)+'</div></div></div><div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>';
+  }
+  document.addEventListener('click', function(e){
+    var t = (e.target.innerText||'') + (e.target.textContent||'');
+    if(t.indexOf('Coco')!==-1 || t.indexOf('LEDGER')!==-1){ setTimeout(buildPro, 400); }
+  });
+  // Reset proBuilt when new sale happens bro, so next time it rebuilds once bro!
+  var _origRender = window.renderLedger;
+  if(typeof _origRender==='function' && !window._v47Wrapped){
+    window._v47Wrapped = true;
+    window.renderLedger = function(){ var r = _origRender.apply(this, arguments); proBuilt = false; setTimeout(buildPro, 300); return r; };
   }
 
-  function addExitOnce(){
-    if(doneExit) return;
-    var ledger = document.getElementById('secLedger') || document.querySelector('[id*="Ledger"]');
-    if(!ledger) return;
-    if(document.getElementById('v44_exit_btn')){ doneExit = true; return; }
-    if(document.getElementById('v45_exit_btn')){ doneExit = true; return; }
-    var btn = document.createElement('button');
-    btn.id = 'v45_exit_btn';
-    btn.innerText = '✕ CLOSE / BACK TO DASHBOARD';
-    btn.style.cssText = 'background:#000;color:#fff;width:100%;padding:12px;border-radius:10px;font-weight:bold;margin:10px 0;';
-    btn.onclick = function(){
-      ledger.classList.add('hidden');
-      window.scrollTo(0,0);
-    };
-    ledger.insertBefore(btn, ledger.firstChild);
-    doneExit = true;
-  }
-
-  // Run slow bro, NOT every 800ms bro! Every 2 seconds bro, and only if changed bro!
-  setInterval(function(){ fixProOnce(); addExitOnce(); }, 2000);
-  console.log('V45 ON BRO - NO FLICKER BRO!');
+  console.log('V47 ON BRO - COMBINED, ZERO INTERVAL, NO FLICKER BRO!');
 })();
 </script>
 </body>
