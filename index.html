@@ -2831,59 +2831,69 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V11 - FIX V10 STUPID BUG BRO + FIX YELLOW BAR BRO!
+// V12 - FORCE ADD BRO - READS p_ INPUTS DIRECTLY BRO!
 (function(){
-  // 1. DELETE OLD STUPID RED BAR BRO!
-  var oldRed = document.getElementById('v10_testBtn'); if(oldRed) oldRed.remove();
-  // 2. DELETE OLD YELLOW BAR BRO - THE ONE WITH MONTHS BRO!
-  var oldYellow = document.getElementById('v8_personBar'); if(oldYellow) oldYellow.remove();
-  document.querySelectorAll('#v8_personBar').forEach(function(el){ el.remove(); });
+  var old = document.getElementById('v11_testBtn'); if(old) old.remove();
+  var old2 = document.getElementById('v10_testBtn'); if(old2) old2.remove();
 
-  // 3. NEW RED BAR BRO - NO "ADD TO STOCK" WORDS INSIDE BRO! SO IT WON'T TRIGGER ITSELF BRO!
-  var testBtn = document.createElement('div');
-  testBtn.id = 'v11_testBtn';
-  testBtn.innerText = '🔴 TAP ME TO TEST BRO';
-  testBtn.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:red;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:16px;';
-  testBtn.onclick = function(){ alert('✅ SCRIPT WORKS BRO! Now login + go to PURCHASE bro!'); };
-  document.body.appendChild(testBtn);
+  // NEW BUTTON BRO - ALWAYS ON TOP BRO!
+  var btn = document.createElement('div');
+  btn.id = 'v12_forceBtn';
+  btn.innerText = '🟢 FORCE ADD TO STOCK BRO - TAP ME BRO!';
+  btn.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#00c853;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:16px;';
+  btn.onclick = function(){
+    var sup = document.getElementById('p_supplier');
+    var nm = document.getElementById('p_name');
+    var cost = document.getElementById('p_cost');
+    var sell = document.getElementById('p_sell');
+    var qty = document.getElementById('p_qty');
+    var exp = document.getElementById('p_exp');
 
-  // 4. FIXED CLICK LISTENER BRO - ONLY IF YOU TAP THE REAL BUTTON BRO, NOT THE RED BAR BRO!
-  function isRealAddToStock(el){
-    if(!el) return false;
-    // Must be exact text bro, not containing bro!
-    var txt = (el.innerText||el.value||'').trim();
-    if(txt === '+ ADD TO STOCK' || txt === 'ADD TO STOCK' || txt === '+ ADD TO STOCK ') return true;
-    return false;
-  }
+    var vSup = sup ? sup.value : '';
+    var vName = nm ? nm.value : '';
+    var vCost = cost ? cost.value : '';
+    var vSell = sell ? sell.value : '';
+    var vQty = qty ? qty.value : '';
+    var vExp = exp ? exp.value : '';
 
-  document.addEventListener('click', function(e){
-    var t = e.target;
-    // Check t AND its parent bro, but NOT the red bar bro!
-    var check = t;
-    for(var i=0;i<3;i++){
-      if(!check) break;
-      if(check.id==='v11_testBtn') return; // Ignore red bar bro!
-      if(isRealAddToStock(check)){
-        alert('V11 SAW REAL ADD TO STOCK CLICK BRO!\nTag: '+check.tagName+'\nNow check if stock went up bro!');
-        return;
-      }
-      check = check.parentElement;
+    alert('V12 READS BRO:\nSupplier: '+vSup+'\nItem: '+vName+'\nCost: '+vCost+'\nSell: '+vSell+'\nQty: '+vQty+'\nExpiry: '+(vExp||'EMPTY BRO!')+'\n\nIf Expiry EMPTY bro, I will auto-fill 2027-12-31 bro and try again bro!');
+
+    // AUTO-FILL EXPIRY BRO IF EMPTY BRO!
+    if(exp && !vExp){
+      exp.value = '2027-12-31';
+      try{ exp.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
+      vExp = '2027-12-31';
     }
-  }, true);
+    if(!vName || !vQty || !vCost){
+      alert('CANNOT ADD BRO!\nMissing: ' + (!vName?'Item ':'') + (!vQty?'Qty ':'') + (!vCost?'Cost ':'') + '\nFill them bro!');
+      return;
+    }
+    // TRY TO CALL ORIGINAL FUNCTION BRO - FIND IT BRO!
+    try{
+      // Try common names bro!
+      if(typeof addToStock==='function'){ addToStock(); alert('Called addToStock() bro! Check stock below bro!'); return; }
+      if(typeof addPurchase==='function'){ addPurchase(); alert('Called addPurchase() bro!'); return; }
+      if(typeof savePurchase==='function'){ savePurchase(); alert('Called savePurchase() bro!'); return; }
+    }catch(e){ alert('Original function error bro: '+e.message); }
 
-  // 5. RECOUNT EVERY 2 SEC BRO - AFTER YOU LOGIN BRO!
-  setInterval(function(){
-    var found = 0;
+    // IF NO FUNCTION FOUND BRO, FIND THE REAL BUTTON AND CLICK IT BRO!
+    var realBtn = null;
     document.querySelectorAll('button, div, input').forEach(function(el){
-      if(isRealAddToStock(el)) found++;
+      var t = (el.innerText||el.value||'').toLowerCase();
+      if(t.includes('add to stock') && el.id!=='v12_forceBtn'){
+        // Only if it's small bro, not the whole page bro!
+        if((el.innerText||'').length < 50) realBtn = el;
+      }
     });
-    // Update red bar bro, but DON'T put the words "ADD TO STOCK" inside bro, or it will trigger itself again bro!
-    testBtn.innerText = '🔴 TAP ME TO TEST BRO - Found Button: '+found+' - Login then go to PURCHASE bro!';
-    // Delete yellow bar if it comes back with months bro!
-    var y = document.getElementById('v8_personBar'); if(y) y.remove();
-  }, 2000);
-
-  console.log('V11 ON BRO!');
+    if(realBtn){
+      alert('Found real button bro! Tag: '+realBtn.tagName+' Text: '+realBtn.innerText+'\nClicking it now bro!');
+      realBtn.click();
+    } else {
+      alert('NO REAL BUTTON FOUND BRO!\nFound Button: 0 bro means button text has emoji/newline bro!\nTell me bro, what does button look like bro? Screenshot bottom part bro!');
+    }
+  };
+  document.body.appendChild(btn);
+  console.log('V12 ON BRO!');
 })();
 </script>
 </body>
