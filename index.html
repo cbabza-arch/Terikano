@@ -2966,5 +2966,132 @@ function showAppAfterActivation(){
   console.log('V25 LOADED BRO - 1 Click DEBIT = Open Ledger bro!');
 })();
 </script>
+  <script>
+// V26-UNIFY-STOCK BRO - CLOUD ONLY BRO! MUST BE LAST BRO!
+(function(){
+  if(window._v26Done) return; window._v26Done=true;
+
+  // 1. SYNC FUNCTION BRO - Make window.stock and stock SAME bro!
+  function syncStocks(){
+    try{
+      var a = (typeof stock!=='undefined' ? stock : []);
+      var b = (typeof window.stock!=='undefined' ? window.stock : []);
+      // Take the BIGGER one bro! Bigger = newer bro!
+      var bigger = (a.length >= b.length) ? a : b;
+      // If one has items other doesn't have bro, MERGE by name bro!
+      var map = {};
+      a.concat(b).forEach(function(s){
+        if(!s || !s.name) return;
+        var k = s.name.toLowerCase().trim();
+        if(!map[k]) map[k] = s;
+        else map[k].qty = Math.max(map[k].qty||0, s.qty||0);
+      });
+      var merged = Object.keys(map).map(function(k){ return map[k]; });
+      if(merged.length > bigger.length) bigger = merged;
+      // Put SAME array in BOTH boxes bro!
+      try{ stock = bigger; }catch(e){}
+      try{ window.stock = bigger; }catch(e){}
+      // Same for purchaseLog bro!
+      var plA = (typeof purchaseLog!=='undefined' ? purchaseLog : []);
+      var plB = (typeof window.purchaseLog!=='undefined' ? window.purchaseLog : []);
+      var plBigger = (plA.length >= plB.length) ? plA : plB;
+      try{ window.purchaseLog = plBigger; }catch(e){}
+      try{ purchaseLog = plBigger; }catch(e){}
+      return bigger;
+    }catch(e){ return []; }
+  }
+  window.syncStocks = syncStocks;
+
+  // 2. FIX getAllData BRO - Use SYNCED stock bro, CLOUD ONLY bro!
+  window.getAllData = function(){
+    syncStocks();
+    var d = {};
+    try{
+      d.stock = (typeof stock!=='undefined' ? stock : []);
+      d.wallet = (typeof wallet!=='undefined' ? wallet : {});
+      d.credits = (typeof credits!=='undefined' ? credits : []);
+      d.debits = (typeof debits!=='undefined' ? debits : []);
+      d.history = (typeof history!=='undefined' ? history : []);
+      d.notes = (typeof notes!=='undefined' ? notes : []);
+      d.badDebts = (typeof badDebts!=='undefined' ? badDebts : []);
+      d.storeName = (typeof storeName!=='undefined' ? storeName : 'TERIKANO STORE');
+      d.openingStockVal = (typeof openingStockVal!=='undefined' ? openingStockVal : 0);
+      d.ownerPass = (typeof ownerPass!=='undefined' ? ownerPass : '1234');
+      d.staffPass = (typeof staffPass!=='undefined' ? staffPass : '1111');
+      d.purchaseLog = (typeof window.purchaseLog!=='undefined' ? window.purchaseLog : []);
+      d.updatedAt = Date.now();
+    }catch(e){}
+    return d;
+  };
+
+  // 3. FIX applyCloudData BRO - After Cloud loads bro, SYNC bro!
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    // If Cloud is empty bro but we HAVE local bro, DON'T wipe bro!
+    try{
+      var haveLocal = (typeof window.stock!=='undefined' && window.stock && window.stock.length);
+      var cloudEmpty = (!d || (!d.stock || !d.stock.length) && (!d.purchaseLog || !d.purchaseLog.length));
+      if(cloudEmpty && haveLocal){
+        console.log('V26 STOP BRO - Cloud empty, keeping local bro!');
+        return;
+      }
+    }catch(e){}
+    var r = null;
+    try{ if(typeof _origApply==='function') r = _origApply.apply(this, arguments); }catch(e){}
+    try{
+      if(d && d.purchaseLog) { window.purchaseLog = d.purchaseLog; try{ purchaseLog = d.purchaseLog; }catch(e){} }
+      if(d && d.stock) { try{ window.stock = d.stock; }catch(e){} }
+      syncStocks();
+      if(typeof render==='function') render();
+      if(typeof renderPurchaseLog==='function') renderPurchaseLog();
+    }catch(e){}
+    return r;
+  };
+
+  // 4. GUARD cloudRef.set BRO - NEVER save OLD stock over NEW stock bro!
+  try{
+    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v26guarded){
+      cloudRef.__v26guarded=true;
+      var _oSet = cloudRef.set.bind(cloudRef);
+      cloudRef.set = function(d){
+        try{
+          syncStocks();
+          var synced = window.getAllData();
+          // If incoming d is OLD bro (smaller stock) but synced is NEW bro, use synced bro!
+          if(synced.stock && synced.stock.length > (d && d.stock ? d.stock.length : 0)){
+            d = synced;
+            console.log('V26 GUARD BRO - Blocked OLD save, using NEW stock bro: '+d.stock.length);
+          }
+          if(synced.purchaseLog && synced.purchaseLog.length > (d && d.purchaseLog ? d.purchaseLog.length : 0)){
+            d.purchaseLog = synced.purchaseLog;
+          }
+        }catch(e){}
+        return _oSet(d);
+      };
+    }
+  }catch(e){}
+
+  // 5. SAFE SAVE BRO - CLOUD ONLY BRO!
+  window.save = function(){
+    try{
+      if(window._v26Saving) return; window._v26Saving=true;
+      setTimeout(function(){ window._v26Saving=false; }, 800);
+      var d = window.getAllData();
+      if(typeof cloudRef!=='undefined' && cloudRef){
+        cloudRef.set(d).catch(function(){});
+        try{ lastCloudSave = Date.now(); }catch(e){}
+      }
+    }catch(e){}
+  };
+  window.saveCloudFixed = window.save;
+
+  // 6. SYNC ON LOAD BRO!
+  setTimeout(syncStocks, 1000);
+  setTimeout(syncStocks, 3000);
+  setTimeout(syncStocks, 6000);
+
+  console.log('V26 LOADED BRO - One Stock, Cloud Only bro!');
+})();
+</script>
 </body>
 </html>
