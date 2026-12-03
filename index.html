@@ -2121,6 +2121,237 @@ function showAppAfterActivation(){
 </script>
 
 <script>
+// ===== v18.1 - CLEAR DATA CLEARS *EVERYTHING* - PROFIT + BANK + ALL =====
+document.addEventListener('click', function(e){
+  let btn = e.target.closest('button');
+  if(!btn) return;
+  if(!/clear data|clear all|reset/i.test(btn.innerText)) return;
+  if(!confirm('⚠️ CLEAR EVERYTHING?\n\nThis will CLEAR ALL:\n- Sales / Cash\n- Notepad / OWE\n- BANK Ledger\n- PROFIT Ledger\n- Coco / Credit / Debit\n- Person Ledger\n- Capital / Report / History\n\nALL will go to $0. Cannot undo.\n\nAre you SURE?')){
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    return false;
+  }
+  try{
+    localStorage.clear();
+    sessionStorage.clear();
+    if(window.indexedDB && indexedDB.databases){
+      indexedDB.databases().then(dbs=>{ dbs.forEach(db=>{ if(db.name) indexedDB.deleteDatabase(db.name); }); }).catch(()=>{});
+    }
+    try{
+      if(typeof firebase!=='undefined' && firebase.database()){
+        firebase.database().ref('shop').remove();
+        firebase.database().ref('shop_notes_backup').remove();
+      }
+    }catch(err){}
+  }catch(err){}
+  alert('✅ ALL CLEARED\n\n- Bank Ledger $0\n- Profit Ledger $0\n- Sales $0\n- Cash $0\n- Notepad Empty\n\nPage will reload now.');
+  setTimeout(()=>{ location.reload(); }, 600);
+}, true);
+console.log('v18.1 CLEAR EVERYTHING ON');
+</script>
+
+<script>
+// ===== v16.14 - DECIMAL QTY - 1.2, 0.5, 2.5 ALLOWED =====
+setTimeout(()=>{
+  if(window.decimalQtyFixed) return;
+  window.decimalQtyFixed = true;
+  let qty = document.getElementById('s_qty');
+  if(!qty) return;
+  qty.type = 'number';
+  qty.step = 'any';
+  qty.min = '0';
+  qty.inputMode = 'decimal';
+  qty.placeholder = '1 - type qty e.g. 1.2';
+  function updateTotal(){
+    let price = document.getElementById('s_price');
+    let tot = document.getElementById('saleTotal');
+    if(!price || !tot) return;
+    let qVal = parseFloat(qty.value) || 1;
+    let pVal = parseFloat(price.value) || 0;
+    tot.innerText = 'Total: $' + (pVal * qVal).toFixed(2);
+  }
+  qty.addEventListener('input', ()=>{ qty.dataset.userTyped = '1'; updateTotal(); });
+  qty.addEventListener('change', ()=>{ updateTotal(); });
+  document.addEventListener('click', function(e){
+    let btn = e.target.closest('button');
+    if(!btn) return;
+    let txt = (btn.innerText || '').toLowerCase();
+    if(txt.includes('add to cart')){ if(qty.value){ qty.value = String(parseFloat(qty.value)); } }
+  }, true);
+  setInterval(()=>{
+    let q = document.getElementById('s_qty');
+    if(q && q.step !== 'any'){ q.step = 'any'; q.inputMode = 'decimal'; q.placeholder = '1 - type qty e.g. 1.2'; }
+  }, 1000);
+  console.log('v16.14 DECIMAL QTY ON');
+}, 500);
+</script>
+
+<script>
+// ===== v16.19 FIXED - NO MORE FAKE NOTES BRO! =====
+setTimeout(()=>{
+  if(window.nameFix) return;
+  window.nameFix = true;
+  function findNameInputs(){
+    let list = [];
+    document.querySelectorAll('input, select, textarea').forEach(el=>{
+      if(el.id==='noteText') return;
+      if(el.id==='searchItem') return;
+      if(el.id==='s_price') return;
+      if(el.id==='s_qty') return;
+      if(el.id==='cashGiven') return;
+      let id = (el.id||'').toLowerCase();
+      let ph = (el.placeholder||'').toLowerCase();
+      let nm = (el.name||'').toLowerCase();
+      if(id.includes('cust') || ph.includes('customer') || nm.includes('cust') || id==='creditName' || id==='s_customer' || id==='custName' || id==='customerName'){
+        list.push(el);
+      }
+    });
+    return list;
+  }
+  let nameInputs = findNameInputs();
+  nameInputs.forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      let val = inp.value;
+      nameInputs.forEach(other=>{ if(other !== inp) other.value = val; });
+      window.lastCustomerName = val;
+    });
+  });
+  document.addEventListener('click', (e)=>{
+    let btn = e.target.closest('button');
+    if(!btn) return;
+    let btnText = (btn.innerText||'').toLowerCase();
+    if(btnText.includes('add to cart') || btnText.includes('debit') || btnText.includes('checkout') || btnText.includes('sale') || btnText.includes('pay')){
+      let name = '';
+      findNameInputs().forEach(inp=>{ if(inp.value.trim()) name = inp.value.trim(); });
+      if(!name) name = window.lastCustomerName || '';
+      if(!name && btnText.includes('debit')){
+        name = prompt('Customer name for DEBIT?');
+        if(!name) return;
+        findNameInputs().forEach(inp=>{ inp.value = name; });
+        window.lastCustomerName = name;
+      }
+      if(!name) name = 'Walk-in';
+      let hidden = document.getElementById('customerName') || document.getElementById('s_customer') || document.getElementById('custName');
+      if(hidden) hidden.value = name;
+      console.log('v16.19 FIXED - Name used:', name);
+    }
+  });
+  console.log('v16.19 FIXED ON - No more fake notes bro!');
+}, 1000);
+</script>
+
+<script>
+// ===== v17 CLEAN =====
+setTimeout(()=>{
+  let pay = document.getElementById('s_pay');
+  let price = document.getElementById('s_price');
+  let qty = document.getElementById('s_qty');
+  if(qty){ qty.type='number'; qty.step='any'; qty.style.background='#ffffcc'; }
+  function getCartName(){
+    let name = '';
+    document.querySelectorAll('input').forEach(inp=>{
+      let ph = (inp.placeholder||'').toLowerCase();
+      let id = (inp.id||'').toLowerCase();
+      if((ph.includes('customer') || id.includes('cust')) && inp.value.trim()){ name = inp.value.trim(); }
+    });
+    return name || 'Walk-in';
+  }
+  function updateChange(){
+    if(!pay || !price || !qty) return;
+    let total = (parseFloat(price.value)||0) * (parseFloat(qty.value)||1);
+    let paid = parseFloat(pay.value)||0;
+    let ch = paid - total;
+    let tot = document.getElementById('saleTotal');
+    if(tot) tot.innerText = 'Total: $' + total.toFixed(2);
+    let box = document.getElementById('myChangeBox');
+    if(!box){
+      box = document.createElement('div');
+      box.id = 'myChangeBox';
+      box.style.cssText = 'background:#e8ffe8;padding:6px;border-radius:6px;margin-top:5px;font-weight:bold;';
+      pay.parentNode.appendChild(box);
+    }
+    box.innerText = getCartName() + ' - Change: $' + (ch>0?ch.toFixed(2):'0.00');
+  }
+  if(pay) pay.addEventListener('input', updateChange);
+  let notepad = null;
+  document.querySelectorAll('div').forEach(d=>{
+    if((d.innerText||'').includes('NOTEPAD - Seen by BOTH')){
+      if(!notepad || d.innerText.length < notepad.innerText.length) notepad = d;
+    }
+  });
+  if(notepad && !document.getElementById('notepadHideBtn')){
+    let btn = document.createElement('button');
+    btn.id = 'notepadHideBtn';
+    btn.innerText = 'Hide ⬆️';
+    btn.style.cssText = 'float:right;background:#222;color:#fff;border:none;padding:4px 12px;border-radius:6px;';
+    notepad.children[0].appendChild(btn);
+    let hidden = false;
+    btn.addEventListener('click', ()=>{
+      hidden = !hidden;
+      for(let i=1;i<notepad.children.length;i++) notepad.children[i].style.display = hidden?'none':'';
+      btn.innerText = hidden?'Show ⬇️':'Hide ⬆️';
+    });
+  }
+  let realAlert = window.alert;
+  window.alert = function(msg){
+    let m = (msg||'').toString().toLowerCase();
+    if(m.includes('must enter customer name') || m.includes('enter customer name')){
+      let hasName = false;
+      document.querySelectorAll('input').forEach(inp=>{
+        if(inp.value && inp.value.trim().length > 1 && ((inp.placeholder||'').toLowerCase().includes('customer') || (inp.id||'').toLowerCase().includes('cust'))) hasName = true;
+      });
+      if(hasName) return;
+    }
+    return realAlert(msg);
+  };
+  console.log('v17 CLEAN ON');
+}, 1000);
+</script>
+
+<script>
+// v22 - Clear flag
+document.addEventListener('click', function(e){
+  let b=e.target.closest('button'); if(!b) return;
+  let t=(b.innerText||'').toLowerCase();
+  if(t.includes('add to cart') || t.includes('checkout')){
+    window.__clearSaleNext=true;
+    document.getElementById('searchItem').value='';
+    setTimeout(()=>{ filterSaleList(); if(t.includes('checkout')){ document.querySelectorAll('input').forEach(i=>{ if((i.parentElement?.innerText||'').toLowerCase().includes('cash given')) i.value=''; }); } }, 400);
+  }
+}, true);
+</script>
+
+<script>
+// ===== ACTIVATION LOCK - BY TIIB'AA =====
+var VALID_CODES = ["TERIKANO-2026", "TIIBAA-2026"];
+function checkActivation(){
+  var code = document.getElementById('activationCodeInput').value.trim().toUpperCase();
+  if(VALID_CODES.indexOf(code) !== -1){
+    localStorage.setItem('terikano_activated','YES');
+    localStorage.setItem('terikano_activation_code',code);
+    showAppAfterActivation();
+  } else {
+    document.getElementById('activationError').innerText = "❌ Wrong Code bro. Ask Owner for correct code.";
+  }
+}
+function showAppAfterActivation(){
+  document.getElementById('activationScreen').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+(function(){
+  setTimeout(function(){
+    if(localStorage.getItem('terikano_activated') === 'YES'){
+      var a = document.getElementById('activationScreen');
+      if(a) a.classList.add('hidden');
+    } else {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('activationScreen').classList.remove('hidden');
+    }
+  }, 500);
+})();
+</script>
+
+<script>
 // V5 - ONLY ONE BRO! NEVER WIPE NOTES BRO!
 (function(){
   if(window._v5Done) return; window._v5Done=true;
@@ -2129,7 +2360,6 @@ function showAppAfterActivation(){
   window._lastGoodCredits = [];
   window._lastGoodBad = [];
   window._lastGoodStore = '';
-
   function getCloud(){
     try{
       if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
@@ -2137,7 +2367,6 @@ function showAppAfterActivation(){
     }catch(e){} return null;
   }
   try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().goOnline(); firebase.database().ref('shop').keepSynced(true); } }catch(e){}
-
   function buildFullData(){
     var d={};
     try{
@@ -2166,7 +2395,6 @@ function showAppAfterActivation(){
     return d;
   }
   window.getAllData=function(){ return buildFullData(); };
-
   var _oApply=window.applyCloudData;
   if(typeof _oApply==='function' && !_oApply.__v5){
     var _nApply=function(d){
@@ -2187,7 +2415,6 @@ function showAppAfterActivation(){
     };
     _nApply.__v5=true; window.applyCloudData=_nApply;
   }
-
   try{
     var _c=getCloud();
     if(_c&&_c.off&&_c.on&&!window._v5Listener){
@@ -2203,21 +2430,17 @@ function showAppAfterActivation(){
       });
     }
   }catch(e){}
-
   window.getSaleTotal=function(){ return (parseFloat((document.getElementById('s_price')||{}).value)||0)*(parseFloat((document.getElementById('s_qty')||{}).value)||0); };
-
   var _lastPqty='1',_pWasTyping=false;
   document.addEventListener('input',function(e){ if(e.target&&e.target.id==='p_qty'){_lastPqty=e.target.value;_pWasTyping=true;} },true);
   document.addEventListener('focusin',function(e){ if(e.target&&e.target.id==='p_qty'){_pWasTyping=true; if(!e.target.value&&_lastPqty) e.target.value=_lastPqty;} },true);
   setInterval(function(){ var p=document.getElementById('p_qty'); if(!p) return; if(_pWasTyping&&p.value===''&&document.activeElement===p&&_lastPqty==='1'){p.value='1';} },300);
-
   var _st=document.createElement('style'); _st.innerHTML='body.staff-mode #secStock table th:nth-child(2),body.staff-mode #secStock table td:nth-child(2){display:none !important;}body.staff-mode #p_cost,body.staff-mode #e_cost{display:none !important;}';
   document.head.appendChild(_st);
   function checkStaff(){ try{ if(typeof isStaff==='function'&&isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
   var _oldRender=window.render;
   if(typeof _oldRender==='function'&&!_oldRender.__v5){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v5=true; window.render=_nr; }
   setTimeout(checkStaff,1000);
-
   window.renderAlerts=function(){
     function box(title,color,bg,items,fmt){
       if(!items.length) return '';
@@ -2240,14 +2463,10 @@ function showAppAfterActivation(){
     document.getElementById('expiryAlertArea').innerHTML=box('🚨 EXPIRY URGENT (7d)','#fff','#d32f2f',exp7,x=>{let d=daysToExpiry(x.exp);return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left');})+box('🟠 EXPIRY WARNING (14d)','#fff','#ff9800',exp14,x=>x.name+' - '+daysToExpiry(x.exp)+'d left')+box('🟡 EXPIRY SOON (30d)','#856404','#fff3cd',exp30,x=>x.name+' - '+daysToExpiry(x.exp)+'d left');
     document.getElementById('clearanceAlertArea').innerHTML=box('🏷️ CLEARANCE','#000','#e3f2fd',cl,x=>x.name+' NOW $'+x.clearPrice.toFixed(2));
   };
-
   function saveNowBro(){
     try{
       if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
-      if(!window._cloudLoaded){
-        console.log('V5 SAVE BLOCKED BRO - Cloud not loaded yet!');
-        return;
-      }
+      if(!window._cloudLoaded){ console.log('V5 SAVE BLOCKED BRO - Cloud not loaded yet!'); return; }
       var data=buildFullData();
       try{ lastCloudSave=Date.now(); }catch(e){}
       var ref=getCloud(); if(ref) ref.set(data);
@@ -2259,7 +2478,6 @@ function showAppAfterActivation(){
   }
   window.save=saveNowBro;
   window.saveToCloud=async function(){ saveNowBro(); return true; };
-
   window.addNoteAuto=function(t){
     var txt=(t||'').trim(); if(!txt) return;
     try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); window._lastGoodNotes=JSON.parse(JSON.stringify(notes)); console.log('V5 NOTE ADDED BRO: '+txt+' Total: '+notes.length); }catch(e){}
@@ -2267,13 +2485,11 @@ function showAppAfterActivation(){
     saveNowBro();
   };
   window.addNoteManual=function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
-
   function autoAddDraft(){ var el=document.getElementById('noteText'); if(!el) return; var t=(el.value||'').trim(); if(!t) return; var exists=false; try{ (notes||[]).forEach(function(n){ if((n.text||'')===t) exists=true; }); }catch(e){} if(exists){ el.value=''; return; } window.addNoteAuto(t); try{ el.value=''; }catch(e){} }
   document.addEventListener('focusout',function(e){ if(e.target&&e.target.id==='noteText') setTimeout(autoAddDraft,300); },true);
   document.addEventListener('keydown',function(e){ if(e.target&&e.target.id==='noteText'&&e.key==='Enter'){ e.preventDefault(); autoAddDraft(); } },true);
   window.addEventListener('beforeunload',function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
   window.addEventListener('pagehide',function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
-
   setTimeout(function(){
     try{
       if(typeof firebase!=='undefined'&&firebase.database){
@@ -2291,7 +2507,6 @@ function showAppAfterActivation(){
       }
     }catch(e){}
   },1500);
-
   function bandUpdate(){
     var el=document.getElementById('v52_band');
     if(!el){ el=document.createElement('div'); el.id='v52_band'; el.style.cssText='text-align:center;padding:6px;font-weight:bold;font-size:13px;border-radius:8px;margin:6px 0;'; var app=document.getElementById('mainApp')||document.body; app.insertBefore(el,app.firstChild); }
@@ -2300,7 +2515,6 @@ function showAppAfterActivation(){
   }
   window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate);
   setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
-
   var pendingOwe=null;
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('button'):null; if(!b) return;
@@ -2319,106 +2533,172 @@ function showAppAfterActivation(){
       setTimeout(function(){ if(!pendingOwe) return; try{ var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; }); if(!exists){ window.addNoteAuto(pendingOwe); } if(typeof renderNotes==='function') renderNotes(); }catch(err){} pendingOwe=null; },1500);
     }
   },true);
-
   console.log('V5 ON BRO - ONLY ONE, NEVER WIPE BRO!');
 })();
 </script>
-  <script>
-// V-PERSON-FIX - STOP JUMPING BACK TO TOOTI BRO!
-(function(){
-  if(window._personFixDone) return; window._personFixDone=true;
-  window._lockedPerson = window._lockedPerson || null;
 
-  function findPersonSelect(){
-    // Find PERSON LEDGER section bro
-    var selects = document.querySelectorAll('select');
-    for(var i=0;i<selects.length;i++){
-      var s = selects[i];
-      // Check if its options look like people bro - Tooti, Meere, Rebecca etc
-      var txt = s.innerText || '';
-      var opts = Array.from(s.options||[]).map(o=>o.text||'').join(' ');
-      // Person select is the one after "PERSON LEDGER" bro, usually 2nd select in ledger bro
-      // We find by parent containing PERSON LEDGER bro
-      var parent = s.closest('div');
-      var found = false;
-      var el = s;
-      for(var j=0;j<5 && el;j++){ el = el.parentElement; if(el && (el.innerText||'').includes('PERSON LEDGER')){ found=true; break; } }
-      if(found) return s;
+<script>
+// V7 - PERSON + BUY ON DEBIT FIX BRO! ONLY ONE BRO!
+(function(){
+  if(window._v7Done) return; window._v7Done=true;
+  window._lockedPerson = null;
+  window._lastGoodDebits = window._lastGoodDebits || [];
+  try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(debits)); }catch(e){}
+
+  function getPersonSection(){
+    var divs = document.querySelectorAll('div');
+    for(var i=0;i<divs.length;i++){
+      var t = divs[i].innerText||'';
+      if(t.includes('PERSON LEDGER') && t.includes('Type') && divs[i].querySelectorAll('select').length>=2){
+        if(t.length < 3000) return divs[i];
+      }
+    }
+    return null;
+  }
+  function getPersonSelect(){
+    var sec = getPersonSection();
+    if(sec){
+      var sels = sec.querySelectorAll('select');
+      if(sels.length>=2) return sels[sels.length-1];
+    }
+    var all = document.querySelectorAll('select');
+    for(var i=0;i<all.length;i++){
+      var opts = Array.from(all[i].options||[]).map(o=>(o.text||'').toLowerCase()).join(' ');
+      if(opts.includes('tooti') || opts.includes('meere') || opts.includes('rebecca')) return all[i];
     }
     return null;
   }
 
-  function findTypeSelect(){
-    var s = findPersonSelect();
-    if(!s) return null;
-    // Type select is just before person select bro
-    var all = Array.from(document.querySelectorAll('select'));
-    var idx = all.indexOf(s);
-    if(idx>0) return all[idx-1];
-    return null;
-  }
-
-  // When you select Meere bro, LOCK IT bro!
   document.addEventListener('change', function(e){
     var t = e.target;
     if(!t || t.tagName!=='SELECT') return;
-    var ps = findPersonSelect();
+    var ps = getPersonSelect();
     if(t===ps){
-      window._lockedPerson = t.value;
-      console.log('PERSON LOCKED BRO: '+window._lockedPerson);
-      // Force re-render with locked person bro, after 100ms bro
+      window._lockedPerson = t.value || (t.options[t.selectedIndex]?t.options[t.selectedIndex].text:'');
+      console.log('V7 PERSON LOCKED BRO: '+window._lockedPerson);
       setTimeout(function(){
-        try{
-          var ps2 = findPersonSelect();
+        try{ if(typeof renderPersonLedger==='function') renderPersonLedger(); else if(typeof render==='function') render(); }catch(err){}
+        setTimeout(function(){
+          var ps2 = getPersonSelect();
           if(ps2 && window._lockedPerson){
-            ps2.value = window._lockedPerson;
-            // Try to trigger app's own render bro
-            if(typeof renderPersonLedger==='function') renderPersonLedger();
-            else if(typeof renderLedger==='function') renderLedger();
-            else if(typeof render==='function') render();
-            // Re-apply again bro, because render resets it bro!
-            setTimeout(function(){
-              var ps3 = findPersonSelect();
-              if(ps3 && window._lockedPerson) ps3.value = window._lockedPerson;
-            }, 200);
+            for(var i=0;i<ps2.options.length;i++){
+              if(ps2.options[i].value===window._lockedPerson || ps2.options[i].text===window._lockedPerson){ ps2.selectedIndex=i; break; }
+            }
           }
-        }catch(err){}
-      }, 100);
+        }, 300);
+      }, 150);
     }
   }, true);
 
-  // Every render bro, put back your selected person bro! Don't let it jump to Tooti bro!
   setInterval(function(){
     try{
-      var ps = findPersonSelect();
-      if(!ps) return;
-      // If user selected someone bro, keep it bro!
-      if(window._lockedPerson && ps.value !== window._lockedPerson){
-        // Only if locked person still exists in options bro
-        var exists = false;
-        for(var i=0;i<ps.options.length;i++){ if(ps.options[i].value===window._lockedPerson || ps.options[i].text===window._lockedPerson) exists=true; }
-        if(exists){
-          ps.value = window._lockedPerson;
-          // Also trigger change so table updates bro
-          try{ ps.dispatchEvent(new Event('change', {bubbles:true})); }catch(e){}
+      var ps = getPersonSelect();
+      if(!ps || !window._lockedPerson) return;
+      var cur = ps.value || (ps.options[ps.selectedIndex]?ps.options[ps.selectedIndex].text:'');
+      if(cur !== window._lockedPerson){
+        for(var i=0;i<ps.options.length;i++){
+          if(ps.options[i].value===window._lockedPerson || ps.options[i].text===window._lockedPerson){
+            ps.selectedIndex=i;
+            try{ ps.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
+            break;
+          }
         }
       }
-      // If no lock yet bro, remember current bro
-      if(!window._lockedPerson && ps.value) window._lockedPerson = ps.value;
     }catch(e){}
   }, 500);
 
-  // Also fix: When you tap dropdown bro, stop auto-render from closing it bro!
-  document.addEventListener('click', function(e){
-    var t = e.target;
-    if(t && t.tagName==='SELECT'){
-      // Remember current before open bro
-      var ps = findPersonSelect();
-      if(ps) window._lockedPerson = ps.value;
-    }
-  }, true);
+  var _oApply2 = window.applyCloudData;
+  if(typeof _oApply2==='function' && !_oApply2.__v7){
+    var _nApply2 = function(d){
+      if(!d) return;
+      try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(debits)); }catch(e){}
+      if(d.debits && window._lastGoodDebits.length > d.debits.length){
+        console.log('V7 BLOCKED DEBIT WIPE BRO! Local: '+window._lastGoodDebits.length+' Cloud: '+d.debits.length);
+        d.debits = JSON.parse(JSON.stringify(window._lastGoodDebits));
+        setTimeout(function(){ try{ if(typeof save==='function') save(); }catch(e){} }, 500);
+        return;
+      }
+      if(d.debits && d.debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(d.debits));
+      return _oApply2(d);
+    };
+    _nApply2.__v7 = true; window.applyCloudData = _nApply2;
+  }
 
-  console.log('V-PERSON-FIX ON BRO - Meere will stay bro!');
+  document.addEventListener('click', function(e){
+    var b = e.target.closest?e.target.closest('button'):null;
+    if(!b) return;
+    var txt = (b.innerText||'').toLowerCase();
+    if(txt.indexOf('add to stock')===-1) return;
+    var supName = '';
+    var itemName = '';
+    var cost = 0, qty = 0, total = 0;
+    var payVal = '';
+    try{
+      var purchaseDiv = null;
+      document.querySelectorAll('div').forEach(function(d){ if((d.innerText||'').includes('TOTAL TO PAY') && !purchaseDiv) purchaseDiv = d; });
+      if(purchaseDiv){
+        var ins = purchaseDiv.querySelectorAll('input');
+        if(ins.length>=5){
+          supName = (ins[0].value||'').trim();
+          itemName = (ins[1].value||'').trim();
+          if(!itemName){
+            var sel = purchaseDiv.querySelector('select');
+            if(sel) itemName = sel.options[sel.selectedIndex]?sel.options[sel.selectedIndex].text:'';
+          }
+          cost = parseFloat(ins[2].value)||0;
+          qty = parseFloat(ins[4].value)||0;
+        }
+        var sels = purchaseDiv.querySelectorAll('select');
+        for(var i=0;i<sels.length;i++){
+          var v = (sels[i].value||'').toLowerCase();
+          if(v.includes('debit') || v.includes('credit') || v.includes('cash') || v.includes('bank')) payVal = v;
+        }
+      }
+      if(!supName) supName = (document.getElementById('p_supplier')||{}).value || (document.getElementById('supplierName')||{}).value || '';
+      if(!itemName) itemName = (document.getElementById('p_name')||{}).value || '';
+      if(!cost) cost = parseFloat((document.getElementById('p_cost')||{}).value)||0;
+      if(!qty) qty = parseFloat((document.getElementById('p_qty')||{}).value)||0;
+      total = cost * qty;
+    }catch(err){}
+    var debitsBefore = 0;
+    try{ debitsBefore = (typeof debits!=='undefined' ? debits.length : 0); }catch(err){}
+    console.log('V7 PURCHASE BRO - Supplier: '+supName+' Item: '+itemName+' Qty: '+qty+' Cost: '+cost+' Total: '+total+' Pay: '+payVal+' DebitsBefore: '+debitsBefore);
+    if(payVal.indexOf('debit')===-1) return;
+    window._cloudLoaded = true;
+    setTimeout(function(){
+      try{
+        var after = (typeof debits!=='undefined' ? debits.length : 0);
+        console.log('V7 DEBIT CHECK - Before: '+debitsBefore+' After: '+after);
+        if(after <= debitsBefore && supName && itemName && qty>0){
+          var newDebit = {
+            supplier: supName, name: supName, item: itemName,
+            amount: total, total: total, qty: qty, cost: cost,
+            detail: 'Bought '+qty+' x '+itemName+' on DEBIT from '+supName,
+            time: (typeof nowStr==='function' ? nowStr() : new Date().toLocaleString()),
+            date: new Date().toLocaleDateString(), paid: 0, status: 'OWE'
+          };
+          if(typeof debits!=='undefined'){
+            debits.unshift(newDebit);
+            window._lastGoodDebits = JSON.parse(JSON.stringify(debits));
+          }
+          try{
+            var found = false;
+            if(typeof stock!=='undefined'){
+              stock.forEach(function(s){ if((s.name||'').toLowerCase()===itemName.toLowerCase()){ found=true; } });
+              if(!found){ stock.push({name:itemName, qty:qty, cost:cost, price:cost, sell:cost, exp:''}); }
+            }
+          }catch(err){}
+          try{ if(typeof history!=='undefined') history.unshift({type:'DEBIT', detail:'Bought '+qty+' x '+itemName+' on DEBIT from '+supName, amount:total, time:newDebit.time}); }catch(err){}
+          try{ if(typeof render==='function') render(); }catch(err){}
+          try{ if(typeof save==='function') save(); }catch(err){}
+          alert('✅ DEBIT SAVED BRO!\nYou owe '+supName+' $'+total.toFixed(2)+'\n'+qty+' x '+itemName);
+        } else {
+          console.log('V7 DEBIT OK BRO - App saved it bro!');
+        }
+      }catch(err){ console.log('V7 debit check fail '+err); }
+    }, 2000);
+  }, true);
+  console.log('V7 ON BRO - PERSON + BUY ON DEBIT FIX BRO!');
 })();
 </script>
 </body>
