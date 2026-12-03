@@ -3028,5 +3028,36 @@ function showAppAfterActivation(){
   console.log('V42 FINAL ON BRO - MILLS ACTUAL CASH OVERRIDE BRO!');
 })();
 </script>
+  <script>
+// V43 - COCO MONEY STILL DIRECT TO CASH BRO, ONLY DISPLAY = PROFIT BRO!
+(function(){
+  // 1. Cash stays direct bro - DO NOT CHANGE bro!
+  // wallet.cash += actual  <-- STAYS BRO!
+
+  // 2. Fix Coco Ledger header bro - from BAL -$ to PROFIT +$ bro!
+  function fixCocoHeader(){
+    var els = document.querySelectorAll('div, span, h3, h4');
+    for(var i=0;i<els.length;i++){
+      var t = els[i].innerText || '';
+      if(t.indexOf('COCO LEDGER')!==-1 && t.indexOf('BAL')!==-1){
+        var mIn = t.match(/IN \$([\d\.\-]+)/);
+        var mOut = t.match(/OUT \$([\d\.\-]+)/);
+        if(mIn && mOut){
+          var inn = parseFloat(mIn[1])||0;
+          var out = parseFloat(mOut[1])||0;
+          var profit = out - inn;
+          var col = profit >= 0 ? '#1b5e20' : '#c62828';
+          if(t.indexOf('COCO PROFIT')===-1){
+            els[i].innerHTML = 'COCO LEDGER | IN $' + inn.toFixed(2) + ' (Barter) | OUT $' + out.toFixed(2) + ' (Mills Cash) | <span style="color:#fff;background:'+col+';padding:2px 6px;border-radius:6px;">COCO PROFIT $' + profit.toFixed(2) + ' bro!</span><br><span style="font-size:11px;color:#fff;">Cash already added to Cash Acc bro - This is report only bro, NOT double cash bro!</span>';
+          }
+        }
+        break;
+      }
+    }
+  }
+  setInterval(fixCocoHeader, 800);
+  console.log('V43 ON BRO - CASH STILL DIRECT, COCO BAL = PROFIT BRO!');
+})();
+</script>
 </body>
 </html>
