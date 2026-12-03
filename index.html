@@ -1948,22 +1948,30 @@ setTimeout(()=>{
 </script>
 
 <script>
-// ===== v16.19 - FIX CUSTOMER NAME FOR CHANGE + DEBIT =====
+// ===== v16.19 FIXED - NO MORE FAKE NOTES BRO! =====
 setTimeout(()=>{
   if(window.nameFix) return;
   window.nameFix = true;
+
   function findNameInputs(){
     let list = [];
     document.querySelectorAll('input, select, textarea').forEach(el=>{
+      if(el.id==='noteText') return; // NEVER TOUCH NOTEPAD BRO!
+      if(el.id==='searchItem') return;
+      if(el.id==='s_price') return;
+      if(el.id==='s_qty') return;
+      if(el.id==='cashGiven') return;
       let id = (el.id||'').toLowerCase();
       let ph = (el.placeholder||'').toLowerCase();
       let nm = (el.name||'').toLowerCase();
-      if(id.includes('cust') || ph.includes('cust') || ph.includes('customer') || nm.includes('cust') || id.includes('name') || ph.includes('name')){
+      // ONLY customer boxes bro, NOT note box bro!
+      if(id.includes('cust') || ph.includes('customer') || nm.includes('cust') || id==='creditName' || id==='s_customer' || id==='custName' || id==='customerName'){
         list.push(el);
       }
     });
     return list;
   }
+
   let nameInputs = findNameInputs();
   nameInputs.forEach(inp=>{
     inp.addEventListener('input', ()=>{
@@ -1972,9 +1980,13 @@ setTimeout(()=>{
       window.lastCustomerName = val;
     });
   });
+
   document.addEventListener('click', (e)=>{
-    let btnText = (e.target.innerText||'').toLowerCase();
-    if(btnText.includes('add to cart') || btnText.includes('debit') || btnText.includes('sale') || btnText.includes('pay') || btnText.includes('add note') || btnText.includes('save')){
+    let btn = e.target.closest('button');
+    if(!btn) return;
+    let btnText = (btn.innerText||'').toLowerCase();
+    // FIXED BRO! NO add note, NO save bro! ONLY sale / debit bro!
+    if(btnText.includes('add to cart') || btnText.includes('debit') || btnText.includes('checkout') || btnText.includes('sale') || btnText.includes('pay')){
       let name = '';
       findNameInputs().forEach(inp=>{ if(inp.value.trim()) name = inp.value.trim(); });
       if(!name) name = window.lastCustomerName || '';
@@ -1985,26 +1997,15 @@ setTimeout(()=>{
         window.lastCustomerName = name;
       }
       if(!name) name = 'Walk-in';
-      let noteInputs = document.querySelectorAll('input');
-      noteInputs.forEach(ni=>{
-        let ph = (ni.placeholder||'').toLowerCase();
-        if(ph.includes('note') || ph.includes('write')){
-          if(!ni.value.includes(name)){
-            if(ni.value.trim() === '' || ni.value.toLowerCase().includes('change')){
-              ni.value = name + ' - Change paid - ' + ni.value;
-            }
-          }
-        }
-      });
+      // NEVER TOUCH NOTEPAD BRO! REMOVED THAT PART BRO!
       let hidden = document.getElementById('customerName') || document.getElementById('s_customer') || document.getElementById('custName');
       if(hidden) hidden.value = name;
-      console.log('v16.19 NAME FIX - Name used:', name);
+      console.log('v16.19 FIXED - Name used:', name);
     }
   });
-  console.log('v16.19 NAME FIX ON - Found ' + nameInputs.length + ' name boxes');
+  console.log('v16.19 FIXED ON - No more fake notes bro!');
 }, 1000);
 </script>
-
 <script>
 // ===== v17 CLEAN - ALL IN ONE - NOTHING ELSE NEEDED =====
 setTimeout(()=>{
@@ -2320,6 +2321,104 @@ function showAppAfterActivation(){
   },true);
 
   console.log('V5 ON BRO - ONLY ONE, NEVER WIPE BRO!');
+})();
+</script>
+  <script>
+// V-PERSON-FIX - STOP JUMPING BACK TO TOOTI BRO!
+(function(){
+  if(window._personFixDone) return; window._personFixDone=true;
+  window._lockedPerson = window._lockedPerson || null;
+
+  function findPersonSelect(){
+    // Find PERSON LEDGER section bro
+    var selects = document.querySelectorAll('select');
+    for(var i=0;i<selects.length;i++){
+      var s = selects[i];
+      // Check if its options look like people bro - Tooti, Meere, Rebecca etc
+      var txt = s.innerText || '';
+      var opts = Array.from(s.options||[]).map(o=>o.text||'').join(' ');
+      // Person select is the one after "PERSON LEDGER" bro, usually 2nd select in ledger bro
+      // We find by parent containing PERSON LEDGER bro
+      var parent = s.closest('div');
+      var found = false;
+      var el = s;
+      for(var j=0;j<5 && el;j++){ el = el.parentElement; if(el && (el.innerText||'').includes('PERSON LEDGER')){ found=true; break; } }
+      if(found) return s;
+    }
+    return null;
+  }
+
+  function findTypeSelect(){
+    var s = findPersonSelect();
+    if(!s) return null;
+    // Type select is just before person select bro
+    var all = Array.from(document.querySelectorAll('select'));
+    var idx = all.indexOf(s);
+    if(idx>0) return all[idx-1];
+    return null;
+  }
+
+  // When you select Meere bro, LOCK IT bro!
+  document.addEventListener('change', function(e){
+    var t = e.target;
+    if(!t || t.tagName!=='SELECT') return;
+    var ps = findPersonSelect();
+    if(t===ps){
+      window._lockedPerson = t.value;
+      console.log('PERSON LOCKED BRO: '+window._lockedPerson);
+      // Force re-render with locked person bro, after 100ms bro
+      setTimeout(function(){
+        try{
+          var ps2 = findPersonSelect();
+          if(ps2 && window._lockedPerson){
+            ps2.value = window._lockedPerson;
+            // Try to trigger app's own render bro
+            if(typeof renderPersonLedger==='function') renderPersonLedger();
+            else if(typeof renderLedger==='function') renderLedger();
+            else if(typeof render==='function') render();
+            // Re-apply again bro, because render resets it bro!
+            setTimeout(function(){
+              var ps3 = findPersonSelect();
+              if(ps3 && window._lockedPerson) ps3.value = window._lockedPerson;
+            }, 200);
+          }
+        }catch(err){}
+      }, 100);
+    }
+  }, true);
+
+  // Every render bro, put back your selected person bro! Don't let it jump to Tooti bro!
+  setInterval(function(){
+    try{
+      var ps = findPersonSelect();
+      if(!ps) return;
+      // If user selected someone bro, keep it bro!
+      if(window._lockedPerson && ps.value !== window._lockedPerson){
+        // Only if locked person still exists in options bro
+        var exists = false;
+        for(var i=0;i<ps.options.length;i++){ if(ps.options[i].value===window._lockedPerson || ps.options[i].text===window._lockedPerson) exists=true; }
+        if(exists){
+          ps.value = window._lockedPerson;
+          // Also trigger change so table updates bro
+          try{ ps.dispatchEvent(new Event('change', {bubbles:true})); }catch(e){}
+        }
+      }
+      // If no lock yet bro, remember current bro
+      if(!window._lockedPerson && ps.value) window._lockedPerson = ps.value;
+    }catch(e){}
+  }, 500);
+
+  // Also fix: When you tap dropdown bro, stop auto-render from closing it bro!
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    if(t && t.tagName==='SELECT'){
+      // Remember current before open bro
+      var ps = findPersonSelect();
+      if(ps) window._lockedPerson = ps.value;
+    }
+  }, true);
+
+  console.log('V-PERSON-FIX ON BRO - Meere will stay bro!');
 })();
 </script>
 </body>
