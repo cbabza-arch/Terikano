@@ -2831,46 +2831,59 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V10 - TEST IF SCRIPT RUNS BRO!
+// V11 - FIX V10 STUPID BUG BRO + FIX YELLOW BAR BRO!
 (function(){
-  window._v8Done = false;
-  window._v9Done = false;
-  window._v10Done = true;
+  // 1. DELETE OLD STUPID RED BAR BRO!
+  var oldRed = document.getElementById('v10_testBtn'); if(oldRed) oldRed.remove();
+  // 2. DELETE OLD YELLOW BAR BRO - THE ONE WITH MONTHS BRO!
+  var oldYellow = document.getElementById('v8_personBar'); if(oldYellow) oldYellow.remove();
+  document.querySelectorAll('#v8_personBar').forEach(function(el){ el.remove(); });
 
+  // 3. NEW RED BAR BRO - NO "ADD TO STOCK" WORDS INSIDE BRO! SO IT WON'T TRIGGER ITSELF BRO!
   var testBtn = document.createElement('div');
-  testBtn.id = 'v10_testBtn';
-  testBtn.innerText = '🔴 TAP ME TO TEST BRO - IF ALERT SHOWS, SCRIPT WORKS BRO!';
+  testBtn.id = 'v11_testBtn';
+  testBtn.innerText = '🔴 TAP ME TO TEST BRO';
   testBtn.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:red;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:16px;';
-  testBtn.onclick = function(){ alert('✅ SCRIPT WORKS BRO!\nNow tap ADD TO STOCK bro, tell me what alert you see bro!'); };
+  testBtn.onclick = function(){ alert('✅ SCRIPT WORKS BRO! Now login + go to PURCHASE bro!'); };
   document.body.appendChild(testBtn);
+
+  // 4. FIXED CLICK LISTENER BRO - ONLY IF YOU TAP THE REAL BUTTON BRO, NOT THE RED BAR BRO!
+  function isRealAddToStock(el){
+    if(!el) return false;
+    // Must be exact text bro, not containing bro!
+    var txt = (el.innerText||el.value||'').trim();
+    if(txt === '+ ADD TO STOCK' || txt === 'ADD TO STOCK' || txt === '+ ADD TO STOCK ') return true;
+    return false;
+  }
 
   document.addEventListener('click', function(e){
     var t = e.target;
-    var txt = (t.innerText||t.value||t.textContent||'').trim().slice(0,100);
-    var tag = t.tagName;
-    if(txt.toLowerCase().includes('add to stock')){
-      alert('V10 SAW ADD TO STOCK CLICK BRO!\nTag: '+tag+'\nText: '+txt);
-    }
-  }, true);
-
-  document.addEventListener('touchstart', function(e){
-    var t = e.target;
-    var txt = (t.innerText||t.value||'').trim().slice(0,100);
-    if(txt.toLowerCase().includes('add to stock')){
-      alert('V10 SAW TOUCH ON ADD TO STOCK BRO!\nTag: '+t.tagName+'\nText: '+txt);
-    }
-  }, true);
-
-  setTimeout(function(){
-    var found = 0;
-    document.querySelectorAll('*').forEach(function(el){
-      if((el.innerText||'').trim()==='+ ADD TO STOCK' || (el.value||'')==='+ ADD TO STOCK'){
-        found++;
+    // Check t AND its parent bro, but NOT the red bar bro!
+    var check = t;
+    for(var i=0;i<3;i++){
+      if(!check) break;
+      if(check.id==='v11_testBtn') return; // Ignore red bar bro!
+      if(isRealAddToStock(check)){
+        alert('V11 SAW REAL ADD TO STOCK CLICK BRO!\nTag: '+check.tagName+'\nNow check if stock went up bro!');
+        return;
       }
+      check = check.parentElement;
+    }
+  }, true);
+
+  // 5. RECOUNT EVERY 2 SEC BRO - AFTER YOU LOGIN BRO!
+  setInterval(function(){
+    var found = 0;
+    document.querySelectorAll('button, div, input').forEach(function(el){
+      if(isRealAddToStock(el)) found++;
     });
-    testBtn.innerText = '🔴 TAP ME TO TEST BRO - Found ADD TO STOCK: '+found;
+    // Update red bar bro, but DON'T put the words "ADD TO STOCK" inside bro, or it will trigger itself again bro!
+    testBtn.innerText = '🔴 TAP ME TO TEST BRO - Found Button: '+found+' - Login then go to PURCHASE bro!';
+    // Delete yellow bar if it comes back with months bro!
+    var y = document.getElementById('v8_personBar'); if(y) y.remove();
   }, 2000);
-  console.log('V10 ON BRO!');
+
+  console.log('V11 ON BRO!');
 })();
 </script>
 </body>
