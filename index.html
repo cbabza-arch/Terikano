@@ -2668,27 +2668,35 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V29-SEA-FIX BRO - ONE ONLY BRO! SAVED LIGHT + NO AUTOFILL BRO!
+// V29-FINAL-FIX BRO - ONE ONLY BRO! NO NEW BAR + NO AUTOFILL BRO!
 (function(){
-  if(window._seaFixDone) return; window._seaFixDone=true;
+  if(window._finalFixDone) return; window._finalFixDone=true;
 
-  // --- 1. SAVED LIGHT BRO - FOR VESSEL WIFI BRO! ---
-  var light=document.createElement('div');
-  light.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999999;background:#ff0;color:#000;font-size:14px;font-weight:bold;text-align:center;padding:8px;';
-  light.innerHTML='🟡 READY BRO';
-  document.body.appendChild(light);
-  function setLight(t,c){ try{ light.innerHTML=t; light.style.background=c; }catch(e){} }
-
+  // --- 1. USE YOUR ORIGINAL GREEN BAR BRO - NO NEW BAR BRO! ---
+  function findOrig(){
+    var all=document.querySelectorAll('div,header,span');
+    for(var i=0;i<all.length;i++){
+      var t=(all[i].textContent||'');
+      if((t.includes('ONLINE')||t.includes('Cloud')||t.includes('Synced')) && all[i].getBoundingClientRect().top < 120){
+        return all[i];
+      }
+    }
+    return null;
+  }
   var origSave=window.saveNowBro;
   if(typeof origSave==='function'){
     window.saveNowBro=function(){
-      setLight('🟡 SAVING... DO NOT CLOSE BRO! Vessel WiFi slow bro!','#ff0');
+      var bar=findOrig();
+      if(bar){ bar.textContent='🟡 SAVING... DO NOT CLOSE BRO!'; bar.style.background='#ff0'; bar.style.color='#000'; }
       try{ origSave(); }catch(e){}
-      setTimeout(function(){ setLight('🟢 SAVED BRO - Safe to close bro! '+new Date().toLocaleTimeString(),'#0f0'); },8000);
+      setTimeout(function(){
+        var bar2=findOrig();
+        if(bar2){ bar2.textContent='🟢 SAVED BRO - Safe to close! '+new Date().toLocaleTimeString(); bar2.style.background='#0f0'; bar2.style.color='#000'; }
+      },8000);
     };
   }
 
-  // --- 2. NO AUTOFILL + CLEAR QTY BRO! ---
+  // --- 2. NO AUTOFILL + CLEAR QTY BRO - SAME AS BEFORE BRO! ---
   function fixInputs(){
     document.querySelectorAll('input').forEach(function(inp){
       inp.setAttribute('autocomplete','off');
@@ -2708,7 +2716,6 @@ function showAppAfterActivation(){
   }
   fixInputs(); setTimeout(fixInputs,1000); setTimeout(fixInputs,3000);
 
-  // Clear Qty after Add bro!
   var origAdd=window.addPurchase;
   if(typeof origAdd==='function'){
     window.addPurchase=function(){
@@ -2723,7 +2730,6 @@ function showAppAfterActivation(){
       return r;
     };
   }
-  console.log('V29 SEA FIX LOADED BRO!');
 })();
 </script>
 </body>
