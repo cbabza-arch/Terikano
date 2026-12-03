@@ -2257,5 +2257,62 @@ function showAppAfterActivation(){
   console.log('V53 SINGLE ON BRO - CLOUD ONLY!');
 })();
 </script>
+  <script>
+// V53 FIX - DON'T DELETE ON REOPEN BRO! CLOUD ONLY BRO!
+(function(){
+  if(window._v53FixDone) return; window._v53FixDone=true;
+
+  window._cloudLoaded = false;
+  window._cloudFirstNotes = null;
+
+  // 1. Mark cloud loaded bro, when first cloud data comes bro!
+  try{
+    var ref = null;
+    if(typeof firebase!=='undefined'&&firebase.database) ref=firebase.database().ref('shop');
+    if(ref){
+      ref.once('value', function(snap){
+        var d=snap.val()||{};
+        window._cloudLoaded=true;
+        // If cloud has notes bro, FORCE them back bro, even if app wiped bro!
+        if(d.notes && d.notes.length){
+          window._cloudFirstNotes = d.notes;
+          try{ notes = d.notes; if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+          console.log('CLOUD NOTES RESTORED BRO: '+d.notes.length);
+        }
+      });
+    }
+  }catch(e){}
+
+  // 2. BLOCK save bro, until cloud loaded bro! So empty notes can't wipe cloud bro!
+  var _origGet = window.getAllData;
+  // Wrap save bro - if cloud not loaded bro, DON'T save empty notes bro!
+  var _oldSave = window.save;
+  window.save = function(){
+    if(!window._cloudLoaded){
+      // Only allow save if notes NOT empty bro, else it's startup empty wipe bro!
+      try{ if(!notes || notes.length===0){ console.log('BLOCKED EMPTY SAVE BRO - Cloud not loaded yet'); return; } }catch(e){ return; }
+    }
+    try{ if(typeof _oldSave==='function') _oldSave(); }catch(e){}
+  };
+
+  // 3. On load bro, if app tries to apply empty cloud bro, restore bro!
+  var _oApply = window.applyCloudData;
+  if(typeof _oApply==='function' && !_oApply.__v53fix){
+    var _nApply=function(d){
+      // If cloud data has NO notes bro, but we had notes from cloud before bro, keep them bro!
+      if(d && (!d.notes || d.notes.length===0) && window._cloudFirstNotes && window._cloudFirstNotes.length){
+        d.notes = window._cloudFirstNotes;
+        try{ notes = d.notes; }catch(e){}
+      }
+      var r=_oApply(d);
+      try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+      return r;
+    };
+    _nApply.__v53fix=true; window.applyCloudData=_nApply;
+  }
+
+  console.log('V53 FIX ON - NO MORE AUTO DELETE BRO!');
+})();
+</script>
 </body>
 </html>
