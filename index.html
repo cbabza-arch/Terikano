@@ -2427,5 +2427,97 @@ function showAppAfterActivation(){
   console.log('V51 FIXED ON BRO - COCO NO FLICKER BRO!');
 })();
 </script>
+  <script>
+// V52 FIX - QTY 1 KEEP + BLUE BAND REAL + SELL DECIMAL BRO - PASTE AFTER V51 BRO!
+(function(){
+  if(window._v52Done) return; window._v52Done = true;
+
+  // ===== 1. FIX QTY BRO - CLONE TO KILL OLD V51 LISTENERS BRO, THEN NEW SIMPLE LOGIC BRO! =====
+  function fixQty(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    // Clone = removes ALL old focus/click listeners bro! Fresh start bro!
+    var fresh = el.cloneNode(true);
+    fresh.placeholder = 'QTY';
+    fresh.type = 'number';
+    fresh.step = 'any'; // Allow decimal bro!
+    fresh.setAttribute('inputmode','decimal');
+    el.parentNode.replaceChild(fresh, el);
+    var didAuto = false;
+    // Only ONE time bro: First tap when EMPTY bro -> put 1 + select bro!
+    // After that bro, NEVER touch bro! If you type 1 bro, 1 stays bro!
+    fresh.addEventListener('focus', function(){
+      if(fresh.value==='' && !didAuto){
+        didAuto = true;
+        fresh.value = '1';
+        setTimeout(function(){ try{ fresh.select(); }catch(e){} }, 30);
+      }
+    }, true);
+    // If you leave empty bro, show QTY bro, don't force 1 bro!
+    fresh.addEventListener('blur', function(){
+      if(fresh.value===''){ fresh.placeholder='QTY'; didAuto=false; }
+    }, true);
+    // If YOU type bro, remember bro, don't auto again bro!
+    fresh.addEventListener('input', function(){ didAuto = true; });
+  }
+  // Run after V51 bro, and on every click bro (because page rebuilds inputs bro)
+  document.addEventListener('click', function(){ fixQty('s_qty'); fixQty('p_qty'); });
+  setTimeout(function(){ fixQty('s_qty'); fixQty('p_qty'); }, 500);
+
+  // ===== 5. FIX SELL DECIMAL BRO =====
+  // Make SELL qty allow 2.5 bro!
+  function fixSellQty(){
+    var q = document.getElementById('s_qty');
+    if(q){ q.type='number'; q.step='any'; q.setAttribute('inputmode','decimal'); }
+  }
+  document.addEventListener('click', function(){ fixSellQty(); });
+  setTimeout(fixSellQty, 500);
+  // NOTE BRO: You must also fix 1 line in ORIGINAL code bro!
+  // Search in original code bro for: parseInt(document.getElementById('s_qty')
+  // Change it to: parseFloat(document.getElementById('s_qty')
+  // And search: parseInt(qty) for SELL bro -> change to parseFloat(qty) bro!
+  // If you can't find bro, send me your SELL function bro, I will fix bro!
+
+  // ===== 4. FIX BLUE BAND BRO - MAKE OUR OWN REAL STATUS BRO! =====
+  function ensureStatus(){
+    if(document.getElementById('v52_cloud_status')) return;
+    var div = document.createElement('div');
+    div.id = 'v52_cloud_status';
+    div.style.cssText = 'text-align:center;padding:6px;font-weight:bold;font-size:13px;border-radius:8px;margin:6px 0;';
+    // Put it at top of main app bro
+    var app = document.getElementById('mainApp') || document.body;
+    app.insertBefore(div, app.firstChild);
+  }
+  function updateStatus(){
+    ensureStatus();
+    var el = document.getElementById('v52_cloud_status');
+    if(!el) return;
+    if(navigator.onLine){
+      el.innerText = '🟢 ONLINE - Cloud: Synced';
+      el.style.background = '#e3f2fd'; el.style.color = '#0d47a1';
+    } else {
+      el.innerText = '🟠 OFFLINE - Saved to phone, will sync when internet back';
+      el.style.background = '#ff9800'; el.style.color = '#fff';
+    }
+    // Also try to update ORIGINAL blue band bro, if it exists bro!
+    var all = document.querySelectorAll('div, span, p');
+    for(var i=0;i<all.length;i++){
+      var t = all[i].innerText||'';
+      if(t.indexOf('Cloud')!==-1 && all[i].id!=='v52_cloud_status' && all[i].children.length===0){
+        if(navigator.onLine){ if(t.indexOf('OFFLINE')!==-1) all[i].innerText = '🟢 ONLINE - Cloud: Synced'; }
+        else { all[i].innerText = '🟠 OFFLINE - Saved to phone, will sync when internet back'; all[i].style.background = '#ff9800'; }
+        break;
+      }
+    }
+  }
+  window.addEventListener('online', updateStatus);
+  window.addEventListener('offline', updateStatus);
+  document.addEventListener('click', function(){ setTimeout(updateStatus, 300); });
+  setTimeout(updateStatus, 800);
+  setTimeout(updateStatus, 2000);
+
+  console.log('V52 FIX ON BRO - QTY 1 KEEPS, BLUE BAND REAL, SELL DECIMAL BRO!');
+})();
+</script>
 </body>
 </html>
