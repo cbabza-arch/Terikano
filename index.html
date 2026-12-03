@@ -2163,11 +2163,10 @@ function showAppAfterActivation(){
     }
   }, 500);
 })();
-</script>
-<script>
-// V50 ULTIMATE - ALL VERSIONS IN ONE BRO - ZERO setInterval BRO - NO DUPLICATES BRO!
+</script><script>
+// V51 FIXED - V50 + COCO NO FLICKER BRO - PASTE THIS ONLY BRO!
 (function(){
-  if(window._v50Done) return; window._v50Done = true;
+  if(window._v51Done) return; window._v51Done = true;
   var CLOUD_REF = 'shop';
 
   // ===== V37 - KILL GREEN BADGE + BLUE BAND OFFLINE BRO =====
@@ -2182,7 +2181,7 @@ function showAppAfterActivation(){
 
   // ===== QTY - V39+V40+V41 BRO =====
   function setupQty(el){
-    if(!el || el._v50) return; el._v50=true;
+    if(!el || el._v51) return; el._v51=true;
     el.placeholder='QTY'; el.setAttribute('inputmode','numeric');
     el.addEventListener('focus', function(){ if(el.value===''){ try{ el.value='1'; }catch(e){} } setTimeout(function(){ try{ el.select(); }catch(e){} }, 50); }, true);
     el.addEventListener('click', function(){ if(el.value===''){ try{ el.value='1'; }catch(e){} } setTimeout(function(){ try{ el.select(); }catch(e){} }, 50); }, true);
@@ -2194,11 +2193,10 @@ function showAppAfterActivation(){
   // ===== CLOUD - V36 + DOOR GUARD NO INTERVAL BRO =====
   function getCloud(){ try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF); if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef; }catch(e){} return null; }
   try{ if(typeof firebase!=='undefined' && firebase.database){ firebase.database().goOnline(); firebase.database().ref(CLOUD_REF).keepSynced(true); } }catch(e){}
-  // Door Guard: wrap cloudRef.set ONCE bro, not interval bro! Blocks empty wipe bro!
   try{
     var cref = getCloud();
-    if(cref && !cref._v50Guard){
-      cref._v50Guard = true;
+    if(cref && !cref._v51Guard){
+      cref._v51Guard = true;
       var _origSet = cref.set.bind(cref);
       cref.set = function(d){
         var isEmpty = !d || !d.stock || d.stock.length===0;
@@ -2211,25 +2209,25 @@ function showAppAfterActivation(){
   }catch(e){}
 
   var _oGet = window.getAllData;
-  if(typeof _oGet==='function' && !_oGet.__v50){
+  if(typeof _oGet==='function' && !_oGet.__v51){
     var _nGet=function(){ var d=_oGet()||{}; try{ if(typeof stock!=='undefined') d.stock=stock; if(typeof wallet!=='undefined') d.wallet=wallet; if(typeof credits!=='undefined') d.credits=credits; if(typeof debits!=='undefined') d.debits=debits; if(typeof history!=='undefined') d.history=history; if(typeof notes!=='undefined') d.notes=notes; if(typeof badDebts!=='undefined') d.badDebts=badDebts; if(typeof window.purchaseLog!=='undefined') d.purchaseLog=window.purchaseLog; if(typeof window.cart!=='undefined') d.cart=window.cart; }catch(e){} return d; };
-    _nGet.__v50=true; window.getAllData=_nGet;
+    _nGet.__v51=true; window.getAllData=_nGet;
   }
   var _oApply = window.applyCloudData;
-  if(typeof _oApply==='function' && !_oApply.__v50){
+  if(typeof _oApply==='function' && !_oApply.__v51){
     var _nApply=function(d){ var r=_oApply(d); try{ if(d && d.purchaseLog){ window.purchaseLog=d.purchaseLog; localStorage.setItem('purchaseLog', JSON.stringify(d.purchaseLog)); } }catch(e){} return r; };
-    _nApply.__v50=true; window.applyCloudData=_nApply;
+    _nApply.__v51=true; window.applyCloudData=_nApply;
   }
   var _oSave = window.save;
-  if(typeof _oSave==='function' && !_oSave.__v50){
+  if(typeof _oSave==='function' && !_oSave.__v51){
     var _nSave=function(){ var r=null; try{ r=_oSave.apply(this, arguments); }catch(e){} try{ var data=window.getAllData?window.getAllData():{}; if(!data.stock||data.stock.length===0) return r; var ref=getCloud(); if(ref) ref.set(data); }catch(e){} return r; };
-    _nSave.__v50=true; window.save=_nSave;
+    _nSave.__v51=true; window.save=_nSave;
   }
   var lastCloudKey='', cloudTimer=null;
   try{
     var ref2=getCloud();
-    if(ref2 && ref2.on && !window._v50CloudOn){
-      window._v50CloudOn=true;
+    if(ref2 && ref2.on && !window._v51CloudOn){
+      window._v51CloudOn=true;
       ref2.on('value', function(snap){
         var d=snap.val(); if(!d || !d.stock) return;
         var key=JSON.stringify(d.stock)+'|'+JSON.stringify(d.wallet||{});
@@ -2237,7 +2235,8 @@ function showAppAfterActivation(){
         clearTimeout(cloudTimer);
         cloudTimer=setTimeout(function(){
           try{ if(typeof applyCloudData==='function') applyCloudData(d); else{ stock=d.stock; window.stock=d.stock; history=d.history||[]; wallet=d.wallet||wallet; credits=d.credits||[]; debits=d.debits||[]; window.purchaseLog=d.purchaseLog||[]; }
-            if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+            // FIXED BRO: NO renderLedger() here bro! That was rebuilding Coco every cloud sync bro!
+            if(typeof render==='function') render(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
         }, 800);
       });
     }
@@ -2246,7 +2245,7 @@ function showAppAfterActivation(){
   // Migration Once bro
   setTimeout(function(){
     try{
-      if(window._v50Migrated) return; window._v50Migrated=true;
+      if(window._v51Migrated) return; window._v51Migrated=true;
       var ref=getCloud(); if(!ref) return;
       ref.once('value').then(function(snap){
         var d=snap.val(); if(d && d.stock && d.stock.length>0) return;
@@ -2262,12 +2261,12 @@ function showAppAfterActivation(){
     }catch(e){}
   }, 3000);
 
-  // ===== FINAL-ROOT-FIX - REBUILD STOCK ONCE BRO, MERGE NOT WIPE BRO =====
+  // ===== FINAL-ROOT-FIX - REBUILD STOCK ONCE BRO =====
   function rebuildFromHistory(){
     try{
       if(typeof stock==='undefined' || typeof history==='undefined') return;
       if(stock.length>0) return; if(!history || history.length===0) return;
-      if(window._v50Rebuilt) return; window._v50Rebuilt=true;
+      if(window._v51Rebuilt) return; window._v51Rebuilt=true;
       var map={}; var pl=window.purchaseLog||[];
       try{ var ls=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(ls.length>pl.length) pl=ls; }catch(e){}
       if(pl.length>0){ for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; } }
@@ -2287,12 +2286,12 @@ function showAppAfterActivation(){
   document.head.appendChild(_style);
   function checkStaff(){ try{ if(typeof isStaff==='function' && isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
   var _oldRender=window.render;
-  if(typeof _oldRender==='function' && !_oldRender.__v50){ var _nr=function(){ var r=_oldRender.apply(this, arguments); checkStaff(); return r; }; _nr.__v50=true; window.render=_nr; }
+  if(typeof _oldRender==='function' && !_oldRender.__v51){ var _nr=function(){ var r=_oldRender.apply(this, arguments); checkStaff(); return r; }; _nr.__v51=true; window.render=_nr; }
   var _oldOpen=window.openSection;
-  if(typeof _oldOpen==='function' && !_oldOpen.__v50){ var _no=function(){ var r=_oldOpen.apply(this, arguments); checkStaff(); return r; }; _no.__v50=true; window.openSection=_no; }
+  if(typeof _oldOpen==='function' && !_oldOpen.__v51){ var _no=function(){ var r=_oldOpen.apply(this, arguments); checkStaff(); return r; }; _no.__v51=true; window.openSection=_no; }
   setTimeout(checkStaff, 1000);
 
-  // ===== V7 + BLOCK-OVERSPEND-V2 COMBINED - ONE addPurchase BRO! =====
+  // ===== V7 + BLOCK-OVERSPEND-V2 COMBINED BRO =====
   window.addPurchase = function(){
     try{
       if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
@@ -2324,27 +2323,27 @@ function showAppAfterActivation(){
       try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
       try{ if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(sEl){ sEl.value=''; sEl.dataset.overridden=''; } if(qEl) qEl.value=''; if(eEl) eEl.value=''; if(payEl) payEl.value='cash'; if(typeof showDebitBox==='function') showDebitBox(); }catch(e){}
       alert('Added! '+q+' x '+n+' on '+pay.toUpperCase()+' from '+supp);
-    }catch(err){ alert('V50 Purchase failed: '+err.message); }
+    }catch(err){ alert('V51 Purchase failed: '+err.message); }
   };
 
   // ===== MILLS BRO =====
   var origSell = window.sellToMills; var millsDone=false;
   function addMillsBox(){
     if(millsDone) return; var info=document.getElementById('millsInfo'); if(!info) return;
-    if(document.getElementById('v50_mills_box')){ millsDone=true; return; } millsDone=true;
-    var div=document.createElement('div'); div.id='v50_mills_box'; div.style.cssText='margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
-    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v50_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v50_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>';
+    if(document.getElementById('v51_mills_box')){ millsDone=true; return; } millsDone=true;
+    var div=document.createElement('div'); div.id='v51_mills_box'; div.style.cssText='margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
+    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v51_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v51_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>';
     info.parentNode.insertBefore(div, info.nextSibling);
-    var cashEl=document.getElementById('v50_mills_cash'); var diffEl=document.getElementById('v50_mills_diff');
+    var cashEl=document.getElementById('v51_mills_cash'); var diffEl=document.getElementById('v51_mills_diff');
     cashEl.addEventListener('input', function(){ var est=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){} if(!cashEl.value) diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' bro'; else{ var act=parseFloat(cashEl.value)||0; diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(act-est).toFixed(2)+' bro'; } });
   }
   document.addEventListener('click', function(e){ var t=(e.target.innerText||'')+(e.target.textContent||''); if(t.indexOf('COCO')!==-1||t.indexOf('MILLS')!==-1) setTimeout(addMillsBox, 300); });
-  if(!window._v50SellWrapped){
-    window._v50SellWrapped=true;
+  if(!window._v51SellWrapped){
+    window._v51SellWrapped=true;
     window.sellToMills=function(){
       var est=0, kg=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){} try{ kg=(typeof cocoKg==='function')?cocoKg():0; }catch(e){}
       if(kg<=0){ alert('No Coco'); return; }
-      var cashEl=document.getElementById('v50_mills_cash'); var s=cashEl?cashEl.value.trim():''; var actual=s?(parseFloat(s)||0):0;
+      var cashEl=document.getElementById('v51_mills_cash'); var s=cashEl?cashEl.value.trim():''; var actual=s?(parseFloat(s)||0):0;
       if(!s||actual<=0) return origSell();
       if(!confirm('MILLS OVERRIDE BRO!\nEstimate: $'+est.toFixed(2)+'\nActual: $'+actual.toFixed(2)+'\nOK bro?')) return;
       wallet.cash+=actual; var g1=wallet.g1,g2=wallet.g2; wallet.g1=0; wallet.g2=0;
@@ -2354,21 +2353,52 @@ function showAppAfterActivation(){
     };
   }
 
-  // ===== COCO PRO + V29 - NO INTERVAL BRO! =====
-  var proBuilt=false, lastProKey='';
-  function buildPro(){
-    var all=document.querySelectorAll('div, span, h3'); var target=null;
-    for(var i=0;i<all.length;i++){ var t=(all[i].innerText||'').trim(); if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')!==-1 && all[i].querySelectorAll('div').length>0){ target=all[i]; break; } if(t.indexOf('COCO LEDGER')===0 && t.length<250 && t.indexOf('RETURN')===-1 && all[i].querySelectorAll('div').length===0){ target=all[i]; break; } }
-    if(!target) return; var txt=target.innerText||''; if(txt.indexOf('PRO')!==-1 && proBuilt) return;
-    var mIn=txt.match(/IN \$([\d\.\-]+)/); var mOut=txt.match(/OUT \$([\d\.\-]+)/); if(!mIn||!mOut) return;
-    var inn=parseFloat(mIn[1])||0, out=parseFloat(mOut[1])||0; var key=inn+'|'+out; if(key===lastProKey && proBuilt) return; lastProKey=key; proBuilt=true;
-    var profit=out-inn; var col=profit>=0?'#1b5e20':'#c62828'; var sign=profit>=0?'+':'';
-    target.style.cssText='background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
-    target.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div><button onclick="document.getElementById(\'secLedger\').classList.add(\'hidden\');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;">✕ EXIT</button></div><div style="display:flex;gap:8px;margin-top:10px;text-align:center;"><div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$'+inn.toFixed(2)+'</div></div><div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$'+out.toFixed(2)+'</div></div><div style="flex:1;background:'+col+';color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">'+sign+'$'+profit.toFixed(2)+'</div></div></div><div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>';
+  // ===== COCO PRO - V51 FIXED - BUILD ONCE, TEXT ONLY, NO REBUILD BRO! =====
+  var cocoBox=null, cocoInEl=null, cocoOutEl=null, cocoProfitEl=null, cocoProfitBox=null, cocoLastKey='', cocoOrigHidden=false;
+  function cocoGetNumbers(){
+    var all=document.querySelectorAll('div, span, h3, p');
+    for(var i=0;i<all.length;i++){
+      if(all[i].id==='v51_coco_pro') continue;
+      var t=all[i].innerText||'';
+      if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')===-1){
+        var mIn=t.match(/IN \$([\d\.\-]+)/); var mOut=t.match(/OUT \$([\d\.\-]+)/);
+        if(mIn && mOut) return { inn: parseFloat(mIn[1])||0, out: parseFloat(mOut[1])||0, origEl: all[i] };
+      }
+    }
+    return null;
   }
-  document.addEventListener('click', function(e){ var t=(e.target.innerText||'')+(e.target.textContent||''); if(t.indexOf('Coco')!==-1||t.indexOf('LEDGER')!==-1) setTimeout(buildPro, 400); });
-  // V29 - Patch renderLedger ONCE bro, no interval bro!
-  if(typeof window.renderLedger==='function' && !window.renderLedger.__v50){
+  function cocoBuildOnce(){
+    if(cocoBox && document.body.contains(cocoBox)) return cocoBox;
+    var ledger=document.getElementById('secLedger'); if(!ledger) return null;
+    cocoBox=document.createElement('div'); cocoBox.id='v51_coco_pro';
+    cocoBox.style.cssText='background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
+    cocoBox.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div><button id="v51_coco_exit" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;">✕ EXIT</button></div><div style="display:flex;gap:8px;margin-top:10px;text-align:center;"><div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div id="v51_coco_in" style="font-weight:900;font-size:18px;">$0.00</div></div><div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div id="v51_coco_out" style="font-weight:900;font-size:18px;">$0.00</div></div><div id="v51_coco_profit_box" style="flex:1;background:#1b5e20;color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;">COCO PROFIT</div><div id="v51_coco_profit" style="font-weight:900;font-size:18px;">+$0.00</div></div></div><div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>';
+    ledger.insertBefore(cocoBox, ledger.firstChild);
+    cocoInEl=document.getElementById('v51_coco_in'); cocoOutEl=document.getElementById('v51_coco_out'); cocoProfitEl=document.getElementById('v51_coco_profit'); cocoProfitBox=document.getElementById('v51_coco_profit_box');
+    document.getElementById('v51_coco_exit').onclick=function(){ ledger.classList.add('hidden'); window.scrollTo(0,0); };
+    return cocoBox;
+  }
+  function cocoUpdate(){
+    var n=cocoGetNumbers(); if(!n) return;
+    var key=n.inn.toFixed(2)+'|'+n.out.toFixed(2);
+    if(key===cocoLastKey && cocoBox) return; // SAME BRO, DO NOTHING BRO!
+    cocoLastKey=key;
+    cocoBuildOnce(); if(!cocoInEl) return;
+    // Hide ORIGINAL header ONCE bro, so we don't have 2 headers fighting bro!
+    if(!cocoOrigHidden && n.origEl){ try{ n.origEl.style.display='none'; }catch(e){} cocoOrigHidden=true; }
+    var profit=n.out-n.inn;
+    // TEXT ONLY bro, never innerHTML bro!
+    cocoInEl.textContent='$'+n.inn.toFixed(2);
+    cocoOutEl.textContent='$'+n.out.toFixed(2);
+    cocoProfitEl.textContent=(profit>=0?'+':'')+'$'+profit.toFixed(2);
+    cocoProfitBox.style.background=profit>=0?'#1b5e20':'#c62828';
+  }
+  document.addEventListener('click', function(e){
+    var t=(e.target.innerText||'')+(e.target.textContent||'');
+    if(t.indexOf('Coco')!==-1||t.indexOf('LEDGER')!==-1||t.indexOf('Ledger')!==-1){ setTimeout(cocoUpdate, 400); setTimeout(cocoUpdate, 900); }
+  });
+  // V29 - Patch renderLedger ONCE bro, NO buildPro call bro!
+  if(typeof window.renderLedger==='function' && !window.renderLedger.__v51){
     var _origL = window.renderLedger;
     var _newL = function(){
       var backup=[];
@@ -2380,22 +2410,21 @@ function showAppAfterActivation(){
         }
         var r=_origL.apply(this, arguments);
         backup.forEach(function(b){ b.h.type=b.type; b.h.amount=b.amount; });
-        proBuilt=false; setTimeout(buildPro, 300);
         return r;
       }catch(e){ backup.forEach(function(b){ try{ b.h.type=b.type; b.h.amount=b.amount; }catch(err){} }); return _origL.apply(this, arguments); }
     };
-    _newL.__v50=true; window.renderLedger=_newL;
+    _newL.__v51=true; window.renderLedger=_newL;
   }
   document.addEventListener('click', function(){
-    if(document.getElementById('v50_exit_btn')) return;
+    if(document.getElementById('v51_exit_btn')) return;
     var ledger=document.getElementById('secLedger'); if(!ledger) return;
-    var btn=document.createElement('button'); btn.id='v50_exit_btn'; btn.innerText='✕ CLOSE / BACK TO DASHBOARD';
+    var btn=document.createElement('button'); btn.id='v51_exit_btn'; btn.innerText='✕ CLOSE / BACK TO DASHBOARD';
     btn.style.cssText='background:#000;color:#fff;width:100%;padding:12px;border-radius:10px;font-weight:bold;margin:10px 0;';
     btn.onclick=function(){ ledger.classList.add('hidden'); window.scrollTo(0,0); };
     ledger.insertBefore(btn, ledger.firstChild);
   }, {once:true});
 
-  console.log('V50 ULTIMATE ON BRO - ALL IN ONE, ZERO INTERVAL BRO!');
+  console.log('V51 FIXED ON BRO - COCO NO FLICKER BRO!');
 })();
 </script>
 </body>
