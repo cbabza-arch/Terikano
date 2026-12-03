@@ -3029,34 +3029,110 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V43 - COCO MONEY STILL DIRECT TO CASH BRO, ONLY DISPLAY = PROFIT BRO!
+// V44 PRO - COCO LEDGER PRO FORMAT + EXIT BUTTON + HIDE WRONG STUFF BRO!
 (function(){
-  // 1. Cash stays direct bro - DO NOT CHANGE bro!
-  // wallet.cash += actual  <-- STAYS BRO!
-
-  // 2. Fix Coco Ledger header bro - from BAL -$ to PROFIT +$ bro!
-  function fixCocoHeader(){
-    var els = document.querySelectorAll('div, span, h3, h4');
+  // 1. Remove old V43 broken header bro if it exists bro!
+  function cleanOld(){
+    var els = document.querySelectorAll('div, span');
     for(var i=0;i<els.length;i++){
-      var t = els[i].innerText || '';
-      if(t.indexOf('COCO LEDGER')!==-1 && t.indexOf('BAL')!==-1){
-        var mIn = t.match(/IN \$([\d\.\-]+)/);
-        var mOut = t.match(/OUT \$([\d\.\-]+)/);
-        if(mIn && mOut){
-          var inn = parseFloat(mIn[1])||0;
-          var out = parseFloat(mOut[1])||0;
-          var profit = out - inn;
-          var col = profit >= 0 ? '#1b5e20' : '#c62828';
-          if(t.indexOf('COCO PROFIT')===-1){
-            els[i].innerHTML = 'COCO LEDGER | IN $' + inn.toFixed(2) + ' (Barter) | OUT $' + out.toFixed(2) + ' (Mills Cash) | <span style="color:#fff;background:'+col+';padding:2px 6px;border-radius:6px;">COCO PROFIT $' + profit.toFixed(2) + ' bro!</span><br><span style="font-size:11px;color:#fff;">Cash already added to Cash Acc bro - This is report only bro, NOT double cash bro!</span>';
-          }
-        }
-        break;
+      if((els[i].innerText||'').indexOf('This is report only bro, NOT double')!==-1){
+        // Don't delete big container bro, just fix its text bro - V44 will rebuild correctly bro!
       }
     }
   }
-  setInterval(fixCocoHeader, 800);
-  console.log('V43 ON BRO - CASH STILL DIRECT, COCO BAL = PROFIT BRO!');
+
+  // 2. Make PRO header bro - ONLY on the small header element bro, not big container bro!
+  function fixPro(){
+    // Find SMALLEST element that is exactly the Coco header bro!
+    var candidates = document.querySelectorAll('div, span, h3, h4, p');
+    var target = null;
+    for(var i=0;i<candidates.length;i++){
+      var t = (candidates[i].innerText||'').trim();
+      // Must start with COCO LEDGER bro, and must be SHORT bro (<200 chars) bro - so we don't pick big container bro!
+      if(t.indexOf('COCO LEDGER')===0 && t.length < 250 && t.indexOf('RETURN')===-1){
+        // Must have no big child divs bro!
+        if(candidates[i].querySelectorAll('div').length===0){
+          target = candidates[i];
+          break;
+        }
+      }
+    }
+    if(!target) return;
+
+    var txt = target.innerText||'';
+    var mIn = txt.match(/IN \$([\d\.\-]+)/);
+    var mOut = txt.match(/OUT \$([\d\.\-]+)/);
+    if(!mIn || !mOut) return;
+    if(txt.indexOf('PRO HEADER')!==-1) return; // Already PRO bro!
+
+    var inn = parseFloat(mIn[1])||0;
+    var out = parseFloat(mOut[1])||0;
+    var profit = out - inn;
+    var col = profit >= 0 ? '#1b5e20' : '#c62828';
+    var sign = profit >= 0 ? '+' : '';
+
+    // PRO FORMAT BRO - 3 cards bro, clean bro!
+    target.style.cssText = 'background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
+    target.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:2px 6px;border-radius:6px;">PRO HEADER</span></div>
+        <button onclick="document.getElementById('secLedger').classList.add('hidden');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:bold;">✕ EXIT</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;text-align:center;">
+        <div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$${inn.toFixed(2)}</div></div>
+        <div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$${out.toFixed(2)}</div></div>
+        <div style="flex:1;background:${col};color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;opacity:0.9;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">${sign}$${profit.toFixed(2)}</div></div>
+      </div>
+      <div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>
+    `;
+  }
+
+  // 3. Hide Items Bought when you are in Coco Ledger bro!
+  function hideWrongStuff(){
+    // If Coco Ledger header is visible bro, hide Purchase box bro!
+    var cocoVisible = false;
+    var all = document.querySelectorAll('div');
+    for(var i=0;i<all.length;i++){
+      if((all[i].innerText||'').indexOf('COCO LEDGER')===0 && all[i].offsetParent!==null){ cocoVisible = true; break; }
+    }
+    // Only hide myPurchaseBox if its parent section is Ledger bro, not Purchase bro!
+    // Safer bro: If URL has #ledger or Ledger section is open bro, hide duplicate Purchase box inside Ledger bro!
+    var ledgerSec = document.getElementById('secLedger') || document.getElementById('ledgerSec') || document.getElementById('secCoco');
+    if(ledgerSec){
+      var dup = ledgerSec.querySelector('#myPurchaseBox');
+      if(dup && ledgerSec.id!=='secPurchase'){
+        // This is the wrong copy bro - hide it bro!
+        // But keep original in Purchase section bro!
+        if(document.getElementById('secPurchase') && document.getElementById('secPurchase').contains(dup)===false){
+          // If dup is inside Ledger but NOT in Purchase section bro, hide bro!
+          // Check if there are 2 boxes bro!
+          var allBoxes = document.querySelectorAll('#myPurchaseBox');
+          if(allBoxes.length>1) dup.style.display='none';
+        }
+      }
+    }
+  }
+
+  // 4. Add EXIT button to Ledger section bro if no exit bro!
+  function addExit(){
+    var ledger = document.getElementById('secLedger') || document.querySelector('[id*="Ledger"]');
+    if(!ledger) return;
+    if(document.getElementById('v44_exit_btn')) return;
+    var btn = document.createElement('button');
+    btn.id = 'v44_exit_btn';
+    btn.innerText = '✕ CLOSE / BACK TO DASHBOARD';
+    btn.style.cssText = 'background:#000;color:#fff;width:100%;padding:12px;border-radius:10px;font-weight:bold;margin:10px 0;';
+    btn.onclick = function(){
+      ledger.classList.add('hidden');
+      var dash = document.getElementById('secDashboard') || document.getElementById('dashboard');
+      if(dash) dash.classList.remove('hidden');
+      window.scrollTo(0,0);
+    };
+    ledger.insertBefore(btn, ledger.firstChild);
+  }
+
+  setInterval(function(){ fixPro(); hideWrongStuff(); addExit(); }, 800);
+  console.log('V44 PRO ON BRO - PRO FORMAT + EXIT + NO WRONG STUFF BRO!');
 })();
 </script>
 </body>
