@@ -2830,5 +2830,48 @@ function showAppAfterActivation(){
   console.log('V8 ON BRO - DEBUG + PERSON BUTTONS BRO!');
 })();
 </script>
+  <script>
+// V10 - TEST IF SCRIPT RUNS BRO!
+(function(){
+  window._v8Done = false;
+  window._v9Done = false;
+  window._v10Done = true;
+
+  var testBtn = document.createElement('div');
+  testBtn.id = 'v10_testBtn';
+  testBtn.innerText = '🔴 TAP ME TO TEST BRO - IF ALERT SHOWS, SCRIPT WORKS BRO!';
+  testBtn.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:red;color:#fff;padding:14px;text-align:center;font-weight:bold;font-size:16px;';
+  testBtn.onclick = function(){ alert('✅ SCRIPT WORKS BRO!\nNow tap ADD TO STOCK bro, tell me what alert you see bro!'); };
+  document.body.appendChild(testBtn);
+
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    var txt = (t.innerText||t.value||t.textContent||'').trim().slice(0,100);
+    var tag = t.tagName;
+    if(txt.toLowerCase().includes('add to stock')){
+      alert('V10 SAW ADD TO STOCK CLICK BRO!\nTag: '+tag+'\nText: '+txt);
+    }
+  }, true);
+
+  document.addEventListener('touchstart', function(e){
+    var t = e.target;
+    var txt = (t.innerText||t.value||'').trim().slice(0,100);
+    if(txt.toLowerCase().includes('add to stock')){
+      alert('V10 SAW TOUCH ON ADD TO STOCK BRO!\nTag: '+t.tagName+'\nText: '+txt);
+    }
+  }, true);
+
+  setTimeout(function(){
+    var found = 0;
+    document.querySelectorAll('*').forEach(function(el){
+      if((el.innerText||'').trim()==='+ ADD TO STOCK' || (el.value||'')==='+ ADD TO STOCK'){
+        found++;
+      }
+    });
+    testBtn.innerText = '🔴 TAP ME TO TEST BRO - Found ADD TO STOCK: '+found;
+  }, 2000);
+  console.log('V10 ON BRO!');
+})();
+</script>
 </body>
 </html>
