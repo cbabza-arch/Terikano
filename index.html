@@ -2164,9 +2164,9 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V53-FIXED-V2 - ALL FIELDS SAVED BRO! NOTES + CREDITS + BADDEBTS + STORENAME BRO!
+// V53-FIXED-V3 - NO LOOP BRO! NOTES SAVED TWICE BRO!
 (function(){
-  if(window._v53FixedV2Done) return; window._v53FixedV2Done=true;
+  if(window._v53FixedV3Done) return; window._v53FixedV3Done=true;
 
   // ===== TOP BAND BRO =====
   function bandUpdate(){
@@ -2181,7 +2181,6 @@ function showAppAfterActivation(){
   window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate);
   setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
 
-  // ===== CLOUD GUARD BRO =====
   function getCloud(){
     try{
       if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
@@ -2190,21 +2189,21 @@ function showAppAfterActivation(){
   }
   try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().goOnline(); firebase.database().ref('shop').keepSynced(true); } }catch(e){}
 
-  // Remember ALL good data bro, so we never wipe bro!
   window._lastGoodNotes = window._lastGoodNotes || [];
   window._lastGoodCredits = window._lastGoodCredits || [];
   window._lastGoodBad = window._lastGoodBad || [];
   window._lastGoodStore = window._lastGoodStore || '';
 
-  // ===== BUILD FULL DATA BRO - THIS IS THE FIX BRO! ALL FIELDS BRO! =====
+  // ===== CAPTURE ORIGINAL getAllData ONCE BRO - NO LOOP BRO! =====
+  var _origGet = window.getAllData;
+
   function buildFullData(){
     var d = {};
     try{
-      // Get base from main getAllData bro, if it exists bro!
-      try{ if(typeof window.getAllData==='function'){ var _b = window.getAllData(); if(_b) d = _b; } }catch(e){}
+      // Use ORIGINAL bro, NOT window.getAllData bro! NO LOOP BRO!
+      if(typeof _origGet==='function'){ try{ var _b=_origGet(); if(_b) d=_b; }catch(e){} }
     }catch(e){}
     try{
-      // FORCE ALL FIELDS BRO - NO FIELD LEFT OUT BRO!
       d.stock = (typeof stock!=='undefined' ? stock : []);
       d.wallet = (typeof wallet!=='undefined' ? wallet : {cash:0,bank:0,g1:0,g2:0});
       d.credits = (typeof credits!=='undefined' ? JSON.parse(JSON.stringify(credits)) : []);
@@ -2217,41 +2216,30 @@ function showAppAfterActivation(){
       d.ownerPass = (typeof ownerPass!=='undefined' ? ownerPass : '1234');
       d.staffPass = (typeof staffPass!=='undefined' ? staffPass : '1111');
       if(window.purchaseLog!==undefined) d.purchaseLog = window.purchaseLog;
-
-      // If any field empty bro but we had good one bro, restore bro!
       if((!d.notes || d.notes.length===0) && window._lastGoodNotes.length>0) d.notes = JSON.parse(JSON.stringify(window._lastGoodNotes));
       if((!d.credits || d.credits.length===0) && window._lastGoodCredits.length>0) d.credits = JSON.parse(JSON.stringify(window._lastGoodCredits));
       if((!d.badDebts || d.badDebts.length===0) && window._lastGoodBad.length>0) d.badDebts = JSON.parse(JSON.stringify(window._lastGoodBad));
       if((!d.storeName || d.storeName==='') && window._lastGoodStore!=='') d.storeName = window._lastGoodStore;
-
-      // Remember good ones bro!
       if(d.notes && d.notes.length>0) window._lastGoodNotes = JSON.parse(JSON.stringify(d.notes));
       if(d.credits && d.credits.length>0) window._lastGoodCredits = JSON.parse(JSON.stringify(d.credits));
       if(d.badDebts && d.badDebts.length>0) window._lastGoodBad = JSON.parse(JSON.stringify(d.badDebts));
       if(d.storeName) window._lastGoodStore = d.storeName;
-
       d.updatedAt = Date.now();
     }catch(e){}
     return d;
   }
 
-  // ===== getAllData FIXED BRO - ALWAYS FULL BRO! =====
-  var _oGet = window.getAllData;
-  if(typeof _oGet==='function' && !_oGet.__v53fixedV2){
-    var _nGet = function(){ return buildFullData(); };
-    _nGet.__v53fixedV2 = true; window.getAllData = _nGet;
-  }
+  // getAllData now = buildFullData bro, but buildFullData uses _origGet bro, NO LOOP BRO!
+  window.getAllData = function(){ return buildFullData(); };
 
-  // ===== applyCloudData FIXED BRO - NEVER WIPE BRO! =====
   var _oApply = window.applyCloudData;
-  if(typeof _oApply==='function' && !_oApply.__v53fixedV2){
+  if(typeof _oApply==='function' && !_oApply.__v3){
     var _nApply = function(d){
       if(!d) return;
       if(d.notes && d.notes.length>0) window._lastGoodNotes = JSON.parse(JSON.stringify(d.notes));
       if(d.credits && d.credits.length>0) window._lastGoodCredits = JSON.parse(JSON.stringify(d.credits));
       if(d.badDebts && d.badDebts.length>0) window._lastGoodBad = JSON.parse(JSON.stringify(d.badDebts));
       if(d.storeName) window._lastGoodStore = d.storeName;
-      // If cloud missing any field bro, fill from good bro!
       if((!d.notes || d.notes.length===0) && window._lastGoodNotes.length>0) d.notes = JSON.parse(JSON.stringify(window._lastGoodNotes));
       if((!d.credits || d.credits.length===0) && window._lastGoodCredits.length>0) d.credits = JSON.parse(JSON.stringify(window._lastGoodCredits));
       if((!d.badDebts || d.badDebts.length===0) && window._lastGoodBad.length>0) d.badDebts = JSON.parse(JSON.stringify(window._lastGoodBad));
@@ -2260,14 +2248,14 @@ function showAppAfterActivation(){
       try{ if(d&&d.purchaseLog) window.purchaseLog=d.purchaseLog; if(typeof renderNotes==='function') renderNotes(); }catch(e){}
       return r;
     };
-    _nApply.__v53fixedV2 = true; window.applyCloudData = _nApply;
+    _nApply.__v3 = true; window.applyCloudData = _nApply;
   }
 
-  // ===== ONE LISTENER BRO - WITH GUARD BRO! =====
+  // ONE listener bro
   try{
     var _c = getCloud();
-    if(_c && _c.off && _c.on && !window._v53FixedV2Listener){
-      window._v53FixedV2Listener = true;
+    if(_c && _c.off && _c.on && !window._v3Listener){
+      window._v3Listener = true;
       try{ _c.off('value'); }catch(e){}
       _c.on('value', function(snap){
         var d=snap.val(); if(!d) return;
@@ -2280,41 +2268,57 @@ function showAppAfterActivation(){
     }
   }catch(e){}
 
-  // ===== SALE TOTAL BRO =====
   window.getSaleTotal = function(){ return (parseFloat((document.getElementById('s_price')||{}).value)||0) * (parseFloat((document.getElementById('s_qty')||{}).value)||0); };
 
-  // ===== PURCHASE QTY 1 GUARD BRO =====
   var _lastPqty='1', _pWasTyping=false;
   document.addEventListener('input', function(e){ if(e.target && e.target.id==='p_qty'){ _lastPqty=e.target.value; _pWasTyping=true; } }, true);
   document.addEventListener('focusin', function(e){ if(e.target && e.target.id==='p_qty'){ _pWasTyping=true; if(!e.target.value && _lastPqty) e.target.value=_lastPqty; } }, true);
   setInterval(function(){ var p=document.getElementById('p_qty'); if(!p) return; if(_pWasTyping && p.value==='' && document.activeElement===p && _lastPqty==='1'){ p.value='1'; } }, 300);
 
-  // ===== HIDE COST STAFF BRO =====
   var _st=document.createElement('style'); _st.innerHTML='body.staff-mode #secStock table th:nth-child(2),body.staff-mode #secStock table td:nth-child(2){display:none !important;}body.staff-mode #p_cost,body.staff-mode #e_cost{display:none !important;}';
   document.head.appendChild(_st);
   function checkStaff(){ try{ if(typeof isStaff==='function'&&isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
   var _oldRender=window.render;
-  if(typeof _oldRender==='function'&&!_oldRender.__v53fixedV2){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v53fixedV2=true; window.render=_nr; }
+  if(typeof _oldRender==='function'&&!_oldRender.__v3){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v3=true; window.render=_nr; }
   setTimeout(checkStaff,1000);
 
-  // ===== EXPIRY BRO =====
   window.renderAlerts=function(){let low=stock.filter(x=>x.qty<5),exp30=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=30&&d>14;}),exp14=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=14&&d>7;}),exp7=stock.filter(x=>daysToExpiry(x.exp)<=7),cl=stock.filter(x=>x.clearPrice>0);document.getElementById('lowStockAlertArea').innerHTML=low.length?`<div class="flash-low">⚠️ LOW STOCK! ${low.map(x=>x.name+' ('+x.qty+')').join(', ')}</div>`:'';document.getElementById('expiryAlertArea').innerHTML=(exp7.length?`<div class="flash-exp">🚨 EXPIRY URGENT (7d)! ${exp7.map(x=>{let d=daysToExpiry(x.exp);return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left');}).join(' | ')}</div>`:'')+(exp14.length?`<div style="background:#ff9800;color:#fff;padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">🟠 EXPIRY WARNING (14d) - Put on Clearance NOW bro! ${exp14.map(x=>x.name+' - '+daysToExpiry(x.exp)+'d left').join(' | ')}</div>`:'')+(exp30.length?`<div style="background:#fff3cd;color:#856404;padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">🟡 EXPIRY SOON (30d) - Start Clearance bro! ${exp30.map(x=>x.name+' - '+daysToExpiry(x.exp)+'d left').join(' | ')}</div>`:'');document.getElementById('clearanceAlertArea').innerHTML=cl.length?`<div class="flash-low">🏷️ CLEARANCE! ${cl.map(x=>x.name+' NOW $'+x.clearPrice.toFixed(2)).join(' | ')}</div>`:'';};
 
-  // ===== NOTEPAD + ONE SAVE BRO - ALL FIELDS BRO! =====
+  // ===== SAVE BRO - NOTES SAVED TWICE BRO! MAIN + BACKUP BRO! =====
   function saveNowBro(){
     try{
       if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
-      if(typeof cloudLoaded!=='undefined' && !cloudLoaded && (!notes || notes.length===0) && (!stock || stock.length===0)) return;
-      var data = buildFullData(); // <-- ALL FIELDS BRO!
+      var data = buildFullData(); // NO LOOP BRO!
       try{ lastCloudSave = Date.now(); }catch(e){}
       var ref=getCloud(); if(ref) ref.set(data);
-    }catch(e){}
+      // BACKUP BRO - Save notes ALONE too bro, so even if main wipes bro, notes safe bro!
+      try{
+        if(typeof firebase!=='undefined' && firebase.database){
+          firebase.database().ref('shop_notes_backup').set({notes: data.notes, updatedAt: Date.now()});
+        }
+      }catch(e){}
+      console.log('V3 SAVED BRO - Notes: '+data.notes.length+' Credits: '+data.credits.length+' Store: '+data.storeName);
+    }catch(e){ console.log('V3 save fail '+e); }
   }
   window.save = saveNowBro;
-  window.saveToCloud = async function(){ saveNowBro(); return true; }; // <-- KILLS V-FIX-KEYS WIPER BRO!
+  window.saveToCloud = async function(){ saveNowBro(); return true; };
 
-  window.addNoteAuto = function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); if(notes.length>0) window._lastGoodNotes = JSON.parse(JSON.stringify(notes)); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
-  window.addNoteManual = function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
+  window.addNoteAuto = function(t){
+    var txt=(t||'').trim(); if(!txt) return;
+    try{
+      notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()});
+      window._lastGoodNotes = JSON.parse(JSON.stringify(notes));
+      console.log('V3 NOTE ADDED BRO: '+txt+' Total: '+notes.length);
+    }catch(e){ console.log('V3 addNote fail '+e); }
+    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    saveNowBro();
+  };
+  window.addNoteManual = function(){
+    var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim();
+    if(!t){ alert('Write note'); return; }
+    window.addNoteAuto(t);
+    try{ if(el) el.value=''; }catch(e){}
+  };
 
   function autoAddDraft(){ var el=document.getElementById('noteText'); if(!el) return; var t=(el.value||'').trim(); if(!t) return; var exists=false; try{ (notes||[]).forEach(function(n){ if((n.text||'')===t) exists=true; }); }catch(e){} if(exists){ el.value=''; return; } window.addNoteAuto(t); try{ el.value=''; }catch(e){} }
   document.addEventListener('focusout', function(e){ if(e.target&&e.target.id==='noteText') setTimeout(autoAddDraft,300); }, true);
@@ -2322,7 +2326,24 @@ function showAppAfterActivation(){
   window.addEventListener('beforeunload', function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
   window.addEventListener('pagehide', function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
 
-  // ===== OWE CHANGE BRO =====
+  // ===== RESTORE NOTES FROM BACKUP BRO, IF MAIN HAS NO NOTES BRO! =====
+  setTimeout(function(){
+    try{
+      if(typeof firebase!=='undefined' && firebase.database){
+        firebase.database().ref('shop_notes_backup').once('value', function(snap){
+          var b=snap.val(); if(!b || !b.notes || !b.notes.length) return;
+          if(!notes || notes.length===0){
+            notes = JSON.parse(JSON.stringify(b.notes));
+            window._lastGoodNotes = JSON.parse(JSON.stringify(b.notes));
+            if(typeof renderNotes==='function') renderNotes();
+            console.log('V3 RESTORED NOTES FROM BACKUP BRO: '+b.notes.length);
+            saveNowBro();
+          }
+        });
+      }
+    }catch(e){}
+  }, 3000);
+
   var pendingOwe=null;
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('button'):null; if(!b) return;
@@ -2343,7 +2364,7 @@ function showAppAfterActivation(){
     }
   },true);
 
-  console.log('V53-FIXED-V2 ON BRO - ALL FIELDS SAVED BRO!');
+  console.log('V3 ON BRO - NO LOOP, NOTES SAVED TWICE BRO!');
 })();
 </script>
 </body>
