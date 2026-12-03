@@ -2927,5 +2927,131 @@ function showAppAfterActivation(){
   console.log('V16 ON BRO - STOCK + PURCHASE TOGETHER BRO!');
 })();
 </script>
+  <script>
+// V17-CLOUD ONLY BRO - NO LOCALSTORAGE BRO, ALL IN CLOUDS BRO!
+(function(){
+  function getCloudRef(){
+    try{
+      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
+      if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref('shop');
+    }catch(e){} return null;
+  }
+  function getBackupRef(){
+    try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref('shop_backup_B'); }catch(e){} return null;
+  }
+
+  // 1. BACKUP TO CLOUD BRO - NOT PHONE BRO!
+  try{
+    var allData = {};
+    allData.stock = JSON.parse(JSON.stringify(window.stock||[]));
+    allData.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog||[]));
+    allData.history = JSON.parse(JSON.stringify(window.history||[]));
+    allData.debits = JSON.parse(JSON.stringify(window.debits||[]));
+    allData.credits = JSON.parse(JSON.stringify(window.credits||[]));
+    allData.wallet = JSON.parse(JSON.stringify(window.wallet||{}));
+    allData.notes = JSON.parse(JSON.stringify(window.notes||[]));
+    allData.savedAt = new Date().toLocaleString();
+    window._backupB = allData;
+    var br = getBackupRef();
+    if(br) br.set(allData);
+    console.log('V17 BACKUP TO CLOUD DONE BRO!');
+  }catch(e){ console.log('V17 backup fail bro', e); }
+
+  // 2. SAVE DIRECT TO CLOUD BRO - BYPASS V5 BLOCK BRO!
+  function saveToCloudDirect(){
+    try{
+      window._cloudLoaded = true;
+      var d = {};
+      d.stock = window.stock||[];
+      d.wallet = window.wallet||{cash:0,bank:0};
+      d.credits = window.credits||[];
+      d.debits = window.debits||[];
+      d.history = window.history||[];
+      d.notes = window.notes||[];
+      d.badDebts = window.badDebts||[];
+      d.storeName = window.storeName||'TERIKANO STORE';
+      d.purchaseLog = window.purchaseLog||[];
+      d.updatedAt = Date.now();
+      var ref = getCloudRef();
+      if(ref) ref.set(d);
+      if(typeof render==='function') render();
+      console.log('V17 SAVED TO CLOUD BRO - Stock: '+(d.stock||[]).length+' PurchaseLog: '+(d.purchaseLog||[]).length);
+    }catch(e){ console.log('V17 save fail bro', e); }
+  }
+  window.saveToCloudDirect = saveToCloudDirect;
+
+  // 3. ONE addPurchase BRO - STOCK + PURCHASELOG IN SAME CLOUD SAVE BRO!
+  window.addPurchase = function(){
+    var n = ((document.getElementById('p_name')||{}).value||'').trim();
+    var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
+    var s = parseFloat((document.getElementById('p_sell')||{}).value)||0;
+    var q = parseInt((document.getElementById('p_qty')||{}).value)||0;
+    var e = (document.getElementById('p_exp')||{}).value||'';
+    var pay = (document.getElementById('p_pay')||{}).value||'';
+    if(!n || c<=0 || s<=0 || q<=0){ alert('Fill all - Name, Cost, Sell, Qty bro'); return; }
+    var tot = window.round5 ? window.round5(c*q) : c*q;
+    var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
+    var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
+
+    window._cloudLoaded = true;
+    if(!window.stock) window.stock = [];
+    if(!window.purchaseLog) window.purchaseLog = [];
+
+    if(pay==='debit'){
+      if(typeof debits!=='undefined') debits.push({supplier:supp, item:n, amount:tot, qty:q, cost:c, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
+    } else {
+      if(typeof wallet!=='undefined' && wallet[pay]!==undefined && wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
+      if(typeof wallet!=='undefined' && wallet[pay]!==undefined) wallet[pay] -= tot;
+    }
+
+    // STOCK BRO!
+    var f = null;
+    for(var i=0;i<window.stock.length;i++){ if((window.stock[i].name||'').toLowerCase()===n.toLowerCase()){ f=window.stock[i]; break; } }
+    if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
+    else window.stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
+
+    // ITEMS BOUGHT BRO - SAME CLOUD SAVE BRO!
+    window.purchaseLog.unshift({name:n, item:n, cost:c, sell:s, qty:q, exp:e, supplier:supp, pay:pay, total:tot, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
+
+    try{ if(typeof addHist==='function') addHist(pay==='debit'?'DEBIT':'PURCHASE','Bought '+q+' x '+n+(pay==='debit'?' on DEBIT from '+supp:' paid '+pay.toUpperCase()), pay==='debit'?tot:-tot); }catch(err){}
+
+    // SAVE ONCE BRO - BOTH TOGETHER TO CLOUD BRO!
+    saveToCloudDirect();
+    try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
+    alert('Added to CLOUD bro!\nStock + Items Bought together bro!\n'+q+' x '+n+' = $'+tot.toFixed(2));
+  };
+
+  // 4. SYNC FROM CLOUD BRO - AFTER CLOUD LOADS BRO!
+  function syncFromCloud(){
+    try{
+      if(!window.purchaseLog || !window.purchaseLog.length) return;
+      if(!window.stock) window.stock = [];
+      var changed = false;
+      window.purchaseLog.forEach(function(p){
+        var nm=(p.name||p.item||'').trim(); if(!nm) return;
+        var found=false;
+        for(var s=0;s<window.stock.length;s++){ if((window.stock[s].name||'').toLowerCase()===nm.toLowerCase()){ found=true; break; } }
+        if(!found){
+          var qq=parseInt(p.qty)||0; var cc=parseFloat(p.cost)||0;
+          var ss=p.sell?parseFloat(p.sell):Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
+          window.stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:p.exp||'', clearPrice:0});
+          changed=true;
+        }
+      });
+      if(changed) saveToCloudDirect();
+    }catch(e){}
+  }
+  try{
+    var _oA = window.applyCloudData;
+    if(typeof _oA==='function' && !_oA.__v17){
+      var _nA = function(d){ var r=_oA.apply(this, arguments); setTimeout(syncFromCloud, 800); return r; };
+      _nA.__v17=true; window.applyCloudData=_nA;
+    }
+  }catch(e){}
+  setTimeout(syncFromCloud, 3000);
+
+  console.log('V17 CLOUD ONLY ON BRO - NO LOCALSTORAGE BRO!');
+})();
+</script>
 </body>
 </html>
