@@ -2271,5 +2271,55 @@ function showAppAfterActivation(){
   console.log('V51 FINAL + BAND BACK ON BRO - FINISH + BREAK BRO!');
 })();
 </script>
+  <script>
+// AUTO OWE-CHANGE NOTE FIX BRO - SAVE NOTE AFTER CHECKOUT, NOT BEFORE BRO!
+(function(){
+  if(window._oweFixDone) return; window._oweFixDone=true;
+  var pendingOwe=null;
+
+  // 1. Capture OWE BEFORE checkout clears Cash Given bro!
+  document.addEventListener('click', function(e){
+    var b=e.target.closest?e.target.closest('button'):null; if(!b) return;
+    var t=(b.innerText||'').toLowerCase();
+    if(t.indexOf('checkout')===-1) return;
+    try{
+      var tot=0; if(typeof getCartTotal==='function') tot=getCartTotal();
+      else if(typeof getSaleTotal==='function') tot=getSaleTotal();
+      var given=parseFloat((document.getElementById('cashGiven')||{}).value)||0;
+      var noCoins=(document.getElementById('noCoinsCheck')||{}).checked;
+      var pay=(document.getElementById('s_pay')||{}).value;
+      var cname=(document.getElementById('creditName')||{}).value.trim()||'Walk-in';
+      var cartDesc=''; try{ cartDesc=cart.map(function(c){return c.qty+' x '+c.name;}).join(', '); }catch(err){}
+      var ch=given-tot;
+      if(pay==='cash' && noCoins && ch>0){
+        pendingOwe='OWE CHANGE $'+ch.toFixed(2)+' - TO: '+cname+' - Cart: '+cartDesc;
+        console.log('OWE captured bro: '+pendingOwe);
+      } else { pendingOwe=null; }
+    }catch(err){}
+  }, true);
+
+  // 2. Re-add note AFTER checkout + cloud settle bro, if missing bro!
+  document.addEventListener('click', function(e){
+    var b=e.target.closest?e.target.closest('button'):null; if(!b) return;
+    if((b.innerText||'').toLowerCase().indexOf('checkout')===-1) return;
+    setTimeout(function(){
+      if(!pendingOwe) return;
+      try{
+        var exists=false;
+        (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; });
+        if(!exists){
+          if(typeof addNoteAuto==='function') addNoteAuto(pendingOwe);
+          else { notes.unshift({text:pendingOwe,time:nowStr(),by:'OWNER'}); if(typeof save==='function') save(); }
+          if(typeof renderNotes==='function') renderNotes();
+          console.log('OWE re-added bro: '+pendingOwe);
+        }
+        pendingOwe=null;
+      }catch(err){}
+    }, 1500);
+  });
+
+  console.log('AUTO OWE NOTE FIX ON BRO!');
+})();
+</script>
 </body>
 </html>
