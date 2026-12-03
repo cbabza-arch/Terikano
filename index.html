@@ -2619,15 +2619,42 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V48 FINAL - ONE CODE ONLY BRO - QTY + CLOUD + MILLS + COCO - ZERO setInterval BRO - NO FIGHT BRO!
+// V49 FULL COLLECTION - V36+V37+V39+V40+V41+V42+V44+V45 IN ONE BRO - ZERO setInterval BRO!
 (function(){
-  if(window._v48Done) return; window._v48Done = true;
+  if(window._v49Done) return; window._v49Done = true;
   var CLOUD_REF = 'shop';
 
-  // ===== QTY - SIMPLE BRO, NO TRAP, NO FIGHT BRO! =====
-  // You said: Background = QTY bro, Tap = Auto 1 + Select bro, Type = Replaces bro!
+  // ===== V37 - DELETE GREEN FLOATING BADGE BRO + BLUE BAND OFFLINE BRO! =====
+  function killGreenBadge(){
+    var a = document.getElementById('v36Net'); if(a) a.remove();
+    var b = document.getElementById('v35Net'); if(b) b.remove();
+  }
+  function updateBlueBand(){
+    try{
+      var all = document.querySelectorAll('div, span, p');
+      for(var i=0;i<all.length;i++){
+        var t = all[i].innerText||'';
+        if(t.indexOf('Cloud:')!==-1 && t.indexOf('Synced')!==-1){
+          if(!navigator.onLine){
+            // Don't rewrite every time bro - only if not already orange bro! No flicker bro!
+            if(all[i].innerText.indexOf('OFFLINE')===-1){
+              all[i].innerText = '🟠 OFFLINE - Saved to phone, will sync when internet back';
+              all[i].style.background = '#ff9800';
+            }
+          }
+          break;
+        }
+      }
+    }catch(e){}
+  }
+  killGreenBadge();
+  window.addEventListener('online', updateBlueBand);
+  window.addEventListener('offline', updateBlueBand);
+  document.addEventListener('click', function(){ killGreenBadge(); updateBlueBand(); });
+
+  // ===== V39+V40+V41 - QTY BRO! =====
   function setupQty(el){
-    if(!el || el._v48) return; el._v48 = true;
+    if(!el || el._v49) return; el._v49 = true;
     el.placeholder = 'QTY'; el.setAttribute('inputmode','numeric');
     el.addEventListener('focus', function(){
       if(el.value===''){ try{ el.value='1'; }catch(e){} }
@@ -2637,6 +2664,7 @@ function showAppAfterActivation(){
       if(el.value===''){ try{ el.value='1'; }catch(e){} }
       setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
     }, true);
+    el.addEventListener('blur', function(){ if(el.value==='') el.placeholder='QTY'; }, true);
   }
   document.addEventListener('click', function(){
     var q=document.getElementById('s_qty'); if(q) setupQty(q);
@@ -2646,7 +2674,7 @@ function showAppAfterActivation(){
     if(e.target && (e.target.id==='s_qty'||e.target.id==='p_qty')) setupQty(e.target);
   }, true);
 
-  // ===== CLOUD - ONE LISTENER BRO, NO RENDER LOOP BRO! =====
+  // ===== V36 - CLOUD + OFFLINE + BLOCK EMPTY SAVE + MIGRATION ONCE BRO! =====
   function getCloud(){
     try{
       if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF);
@@ -2656,31 +2684,48 @@ function showAppAfterActivation(){
   }
   try{ if(typeof firebase!=='undefined' && firebase.database){ firebase.database().goOnline(); firebase.database().ref(CLOUD_REF).keepSynced(true); } }catch(e){}
 
-  // Save: wrap once bro, no interval bro!
+  var _oGet = window.getAllData;
+  if(typeof _oGet==='function' && !_oGet.__v49){
+    var _nGet = function(){
+      var d = _oGet()||{};
+      try{
+        if(typeof stock!=='undefined') d.stock=stock;
+        if(typeof wallet!=='undefined') d.wallet=wallet;
+        if(typeof credits!=='undefined') d.credits=credits;
+        if(typeof debits!=='undefined') d.debits=debits;
+        if(typeof history!=='undefined') d.history=history;
+        if(typeof notes!=='undefined') d.notes=notes;
+        if(typeof badDebts!=='undefined') d.badDebts=badDebts;
+        if(typeof window.purchaseLog!=='undefined') d.purchaseLog=window.purchaseLog;
+      }catch(e){}
+      return d;
+    };
+    _nGet.__v49=true; window.getAllData=_nGet;
+  }
+
   var _oSave = window.save;
-  if(typeof _oSave==='function' && !_oSave.__v48){
+  if(typeof _oSave==='function' && !_oSave.__v49){
     var _nSave = function(){
       var r=null; try{ r=_oSave.apply(this, arguments); }catch(e){}
       try{
         var data = window.getAllData ? window.getAllData() : {};
-        if(data.stock && data.stock.length>0){
-          var ref=getCloud(); if(ref) ref.set(data);
-        }
+        if(!data.stock || data.stock.length===0){ console.log('V49 BLOCKED EMPTY SAVE BRO'); return r; }
+        var ref=getCloud(); if(ref) ref.set(data).then(function(){ console.log('V49 CLOUD SAVED BRO'); });
       }catch(e){}
       return r;
     };
-    _nSave.__v48=true; window.save=_nSave;
+    _nSave.__v49=true; window.save=_nSave;
   }
-  // Load: only render if stock REALLY changed bro, and debounce bro, no flicker bro!
+
   var lastCloudKey='', cloudTimer=null;
   try{
     var ref2=getCloud();
-    if(ref2 && ref2.on && !window._v48CloudOn){
-      window._v48CloudOn=true;
+    if(ref2 && ref2.on && !window._v49CloudOn){
+      window._v49CloudOn=true;
       ref2.on('value', function(snap){
         var d=snap.val(); if(!d || !d.stock) return;
         var key=JSON.stringify(d.stock)+'|'+JSON.stringify(d.wallet||{});
-        if(key===lastCloudKey) return; // SAME BRO, DO NOTHING BRO!
+        if(key===lastCloudKey) return;
         lastCloudKey=key;
         clearTimeout(cloudTimer);
         cloudTimer=setTimeout(function(){
@@ -2691,57 +2736,84 @@ function showAppAfterActivation(){
             if(typeof renderLedger==='function') renderLedger();
             if(typeof updateWallet==='function') updateWallet();
           }catch(e){}
-        }, 800); // Wait 800ms bro, so slow internet doesn't spam render bro!
+        }, 800);
       });
     }
   }catch(e){}
 
-  // ===== MILLS CASH ON SPOT BRO =====
+  // Migration Once bro - only if cloud empty bro, only once bro!
+  setTimeout(function(){
+    try{
+      if(window._v49Migrated) return; window._v49Migrated=true;
+      var ref=getCloud(); if(!ref) return;
+      ref.once('value').then(function(snap){
+        var d=snap.val();
+        if(d && d.stock && d.stock.length>0){ console.log('V49 CLOUD ALREADY HAS DATA - NO MIGRATE BRO'); return; }
+        var pl=window.purchaseLog||[]; if(pl.length===0) return;
+        var map={}; var newHist=[]; var newDebits=[];
+        pl.forEach(function(x){
+          var nm=(x.name||'').trim(); if(!nm) return;
+          var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
+          if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
+          map[k].qty+=(x.qty||0);
+          if(pay==='debit'){ newDebits.push({supplier:supp,item:nm,amount:tot,qty:x.qty||0}); newHist.push({date:x.date||'',time:x.date||'',type:'DEBIT',detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+supp,amount:tot}); }
+          else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot});
+        });
+        stock=Object.keys(map).map(function(k){ return map[k]; }); window.stock=stock;
+        history=newHist; window.history=newHist; debits=newDebits; window.debits=newDebits;
+        if(typeof save==='function') save();
+        console.log('V49 MIGRATED ONCE BRO');
+      });
+    }catch(e){}
+  }, 3000);
+
+  // ===== V42 - MILLS ACTUAL CASH BRO! =====
   var origSell = window.sellToMills;
   var millsDone=false;
   function addMillsBox(){
     if(millsDone) return;
     var info=document.getElementById('millsInfo'); if(!info) return;
-    if(document.getElementById('v48_mills_box')){ millsDone=true; return; }
+    if(document.getElementById('v49_mills_box')){ millsDone=true; return; }
     millsDone=true;
-    var div=document.createElement('div'); div.id='v48_mills_box';
+    var div=document.createElement('div'); div.id='v49_mills_box';
     div.style.cssText='margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
-    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro:</label><br><input id="v48_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v48_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>';
+    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v49_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v49_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div><div style="font-size:12px;color:#666;">Pick cash -> Count -> Type here -> THEN press SELL ALL COCO bro!</div>';
     info.parentNode.insertBefore(div, info.nextSibling);
-    var cashEl=document.getElementById('v48_mills_cash');
-    var diffEl=document.getElementById('v48_mills_diff');
+    var cashEl=document.getElementById('v49_mills_cash');
+    var diffEl=document.getElementById('v49_mills_diff');
     cashEl.addEventListener('input', function(){
       var est=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){}
-      if(!cashEl.value) diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' bro';
-      else{ var act=parseFloat(cashEl.value)||0; diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(act-est).toFixed(2)+' bro'; }
+      if(!cashEl.value) diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' bro - No override, will use Estimate bro.';
+      else{ var act=parseFloat(cashEl.value)||0; var d=act-est; diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(d>=0?'+':'')+'$'+d.toFixed(2)+' bro'; }
     });
   }
   document.addEventListener('click', function(e){
     var t=(e.target.innerText||'')+(e.target.textContent||'');
     if(t.indexOf('COCO')!==-1||t.indexOf('MILLS')!==-1) setTimeout(addMillsBox, 300);
   });
-  if(!window._v48SellWrapped){
-    window._v48SellWrapped=true;
+  if(!window._v49SellWrapped){
+    window._v49SellWrapped=true;
     window.sellToMills=function(){
       var est=0, kg=0;
       try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){}
       try{ kg=(typeof cocoKg==='function')?cocoKg():0; }catch(e){}
       if(kg<=0){ alert('No Coco'); return; }
-      var cashEl=document.getElementById('v48_mills_cash');
+      var cashEl=document.getElementById('v49_mills_cash');
       var s=cashEl?cashEl.value.trim():'';
       var actual=s?(parseFloat(s)||0):0;
       if(!s||actual<=0) return origSell();
-      if(!confirm('MILLS OVERRIDE BRO!\nEstimate: $'+est.toFixed(2)+'\nActual: $'+actual.toFixed(2)+'\nOK bro?')) return;
+      if(!confirm('MILLS CASH OVERRIDE BRO!\n\nEstimate: $'+est.toFixed(2)+'\nActual Cash: $'+actual.toFixed(2)+'\nDiff: $'+(actual-est).toFixed(2)+'\n\nOK to save ACTUAL $'+actual.toFixed(2)+' to Cash bro?')) return;
       wallet.cash+=actual; var g1=wallet.g1,g2=wallet.g2; wallet.g1=0; wallet.g2=0;
-      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+')', actual);
+      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+' Diff $'+(actual-est).toFixed(2)+')', actual);
       if(typeof save==='function') save();
       if(typeof updateWallet==='function') updateWallet();
       if(typeof renderDashboard==='function') renderDashboard();
       if(cashEl) cashEl.value='';
+      alert('Sold '+kg.toFixed(4)+' kg for ACTUAL $'+actual.toFixed(2)+' bro!');
     };
   }
 
-  // ===== COCO PRO HEADER BRO - BUILD ONCE BRO! =====
+  // ===== V44+V45 - COCO PRO HEADER + EXIT BRO! =====
   var proBuilt=false, lastProKey='';
   function buildPro(){
     var all=document.querySelectorAll('div, span, h3'); var target=null;
@@ -2767,12 +2839,22 @@ function showAppAfterActivation(){
     if(t.indexOf('Coco')!==-1||t.indexOf('LEDGER')!==-1) setTimeout(buildPro, 400);
   });
   var _oRender=window.renderLedger;
-  if(typeof _oRender==='function' && !window._v48Wrapped){
-    window._v48Wrapped=true;
+  if(typeof _oRender==='function' && !window._v49Wrapped){
+    window._v49Wrapped=true;
     window.renderLedger=function(){ var r=_oRender.apply(this, arguments); proBuilt=false; setTimeout(buildPro, 300); return r; };
   }
+  // EXIT / CLOSE button at bottom of Ledger bro, once bro!
+  document.addEventListener('click', function(){
+    if(document.getElementById('v49_exit_btn')) return;
+    var ledger=document.getElementById('secLedger'); if(!ledger) return;
+    var btn=document.createElement('button'); btn.id='v49_exit_btn';
+    btn.innerText='✕ CLOSE / BACK TO DASHBOARD';
+    btn.style.cssText='background:#000;color:#fff;width:100%;padding:12px;border-radius:10px;font-weight:bold;margin:10px 0;';
+    btn.onclick=function(){ ledger.classList.add('hidden'); window.scrollTo(0,0); };
+    ledger.insertBefore(btn, ledger.firstChild);
+  }, {once:true});
 
-  console.log('V48 ON BRO - ONE CODE, ZERO INTERVAL, NO FIGHT BRO!');
+  console.log('V49 FULL COLLECTION ON BRO - ALL FIXTURES IN ONE, ZERO INTERVAL BRO!');
 })();
 </script>
 </body>
