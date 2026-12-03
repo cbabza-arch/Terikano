@@ -2496,373 +2496,6 @@ function showAppAfterActivation(){
   setInterval(patch, 1000);
 })();
 </script>
-<script>
-// V36 - CLOUD + OFFLINE + QTY 1 TRAP + NO REPEAT POPUP BRO
-(function(){
-  var CLOUD_REF = 'shop';
-  // Stop migrate popup repeating bro - only once per open bro!
-  if(window.__v36Done) return;
-  window.__v36Done = true;
-
-  // --- QTY 1 TRAP BRO - THIS WAS IN V30 BRO, WE LOST IT BRO, NOW BACK BRO! ---
-  function trapQty(el){
-    if(!el || el._v36trapped) return;
-    el._v36trapped = true;
-    try{
-      var proto = Object.getPrototypeOf(el);
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if(!desc || !desc.set) return;
-      var realSet = desc.set, realGet = desc.get;
-      Object.defineProperty(el, 'value', {
-        configurable: true,
-        get: function(){ return realGet.call(this); },
-        set: function(v){
-          // v16.12 in UPPER code tries to set '' when value is '1' bro - BLOCK IT BRO!
-          if(v==='' && realGet.call(this)==='1' && !window._userDeleted1){ return; }
-          return realSet.call(this, v);
-        }
-      });
-    }catch(e){}
-  }
-  document.addEventListener('keydown', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
-      window._userDeleted1 = (e.key==='Backspace' || e.key==='Delete');
-      if(e.key==='1') e.target.dataset.userTyped = '1';
-    }
-  }, true);
-  document.addEventListener('keyup', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){ window._userDeleted1 = false; }
-  }, true);
-  document.addEventListener('input', function(e){
-    if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){ e.target.dataset.userTyped = '1'; }
-  }, true);
-  setInterval(function(){
-    var q = document.getElementById('s_qty'); if(q){ q.dataset.userTyped='1'; trapQty(q); }
-    var pq = document.getElementById('p_qty'); if(pq){ pq.dataset.userTyped='1'; trapQty(pq); }
-    // If QTY is empty but user typed 1 bro, put 1 back bro!
-    if(q && q.value==='' && q.dataset.userTyped==='1' && document.activeElement===q){ q.value='1'; }
-  }, 500);
-
-  // --- CLOUD + OFFLINE BRO - SAME AS V35 BRO ---
-  try{
-    if(typeof firebase!=='undefined' && firebase.database){
-      firebase.database().goOnline();
-      firebase.database().ref(CLOUD_REF).keepSynced(true);
-      console.log('V36 OFFLINE CACHE ON BRO');
-    }
-  }catch(e){}
-
-  function getCloud(){
-    try{
-      if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF);
-      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
-    }catch(e){}
-    return null;
-  }
-
-  try{
-    var _oGet = window.getAllData;
-    if(typeof _oGet==='function' && !_oGet.__v36){
-      var _nGet = function(){
-        var d = _oGet() || {};
-        try{
-          if(typeof stock!=='undefined') d.stock = stock;
-          if(typeof wallet!=='undefined') d.wallet = wallet;
-          if(typeof credits!=='undefined') d.credits = credits;
-          if(typeof debits!=='undefined') d.debits = debits;
-          if(typeof history!=='undefined') d.history = history;
-          if(typeof notes!=='undefined') d.notes = notes;
-          if(typeof badDebts!=='undefined') d.badDebts = badDebts;
-          if(typeof window.purchaseLog!=='undefined') d.purchaseLog = window.purchaseLog;
-        }catch(e){}
-        return d;
-      };
-      _nGet.__v36 = true; window.getAllData = _nGet;
-    }
-  }catch(e){}
-
-  var _origSave = window.save;
-  if(typeof _origSave==='function' && !_origSave.__v36){
-    var _newSave = function(){
-      var r = null;
-      try{ r = _origSave.apply(this, arguments); }catch(e){}
-      try{
-        var data = window.getAllData ? window.getAllData() : {};
-        if(!data.stock || data.stock.length===0){ console.log('V36 BLOCKED EMPTY SAVE BRO'); return r; }
-        var ref = getCloud();
-        if(ref) ref.set(data).then(function(){ console.log('V36 CLOUD SAVED BRO'); });
-      }catch(e){}
-      return r;
-    };
-    _newSave.__v36 = true; window.save = _newSave;
-  }
-
-  try{
-    var ref2 = getCloud();
-    if(ref2 && ref2.on){
-      ref2.on('value', function(snap){
-        var d = snap.val(); if(!d || !d.stock) return;
-        if(JSON.stringify(d.stock) !== JSON.stringify(stock)){
-          if(typeof applyCloudData==='function') applyCloudData(d);
-          else { stock = d.stock; window.stock = d.stock; history = d.history||[]; window.history = history; wallet = d.wallet||wallet; credits = d.credits||[]; debits = d.debits||[]; window.purchaseLog = d.purchaseLog||[]; }
-          try{ if(typeof render==='function') render(); }catch(e){}
-          try{ if(typeof renderLedger==='function') renderLedger(); }catch(e){}
-          try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-        }
-      });
-    }
-  }catch(e){}
-
-  setTimeout(function(){
-    if(document.getElementById('v36Net')) return;
-    var s = document.createElement('div');
-    s.id = 'v36Net';
-    s.style = 'position:fixed;top:5px;right:5px;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:bold;z-index:99999;color:#fff;';
-    function upd(){ s.innerText = navigator.onLine ? '🟢 ONLINE - CLOUD SYNC' : '🟠 OFFLINE - WILL SYNC'; s.style.background = navigator.onLine ? '#00c853' : '#ff9800'; }
-    upd(); window.addEventListener('online', upd); window.addEventListener('offline', upd);
-    document.body.appendChild(s);
-  }, 1000);
-
-  // --- MIGRATION - ONLY IF CLOUD REALLY EMPTY BRO, AND ONLY ONCE BRO, NO POPUP IF ALREADY DONE BRO ---
-  setTimeout(function(){
-    try{
-      var ref = getCloud(); if(!ref) return;
-      ref.once('value').then(function(snap){
-        var d = snap.val();
-        // Cloud already has your 4 items bro - from your screenshot bro - DON'T migrate again bro!
-        if(d && d.stock && d.stock.length>0) { console.log('V36 CLOUD ALREADY HAS DATA BRO - NO MIGRATE BRO'); return; }
-        var pl = window.purchaseLog || [];
-        if(pl.length===0) return;
-        var map = {}; var newHist = []; var newDebits = [];
-        pl.forEach(function(x){
-          var nm=(x.name||'').trim(); if(!nm) return;
-          var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
-          if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
-          map[k].qty+=(x.qty||0);
-          if(pay==='debit'){ newDebits.push({supplier:supp,item:nm,amount:tot,qty:x.qty||0}); newHist.push({date:x.date||'',time:x.date||'',type:'DEBIT',detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+supp,amount:tot}); }
-          else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot});
-        });
-        stock = Object.keys(map).map(function(k){ return map[k]; }); window.stock = stock;
-        history = newHist; window.history = newHist; debits = newDebits; window.debits = newDebits;
-        if(typeof save==='function') save();
-        console.log('V36 MIGRATED ONCE BRO');
-      });
-    }catch(e){}
-  }, 3000);
-})();
-</script>
-  <script>
-// V37 - DELETE GREEN FLOATING BADGE BRO - BLUE BAND IS ENOUGH BRO!
-(function(){
-  // 1. Delete it now bro!
-  var b = document.getElementById('v36Net');
-  if(b) b.remove();
-  var b2 = document.getElementById('v35Net');
-  if(b2) b2.remove();
-
-  // 2. Stop V36 from re-adding it bro - watch and kill it bro!
-  setInterval(function(){
-    var x = document.getElementById('v36Net');
-    if(x) x.remove();
-    var y = document.getElementById('v35Net');
-    if(y) y.remove();
-  }, 500);
-
-  // 3. Make BLUE band show OFFLINE too bro, so we don't lose offline warning bro!
-  function updateBlueBand(){
-    try{
-      // Find blue band bro - the one with "Cloud: Synced" bro
-      var all = document.querySelectorAll('div, span, p');
-      for(var i=0;i<all.length;i++){
-        var t = all[i].innerText || '';
-        if(t.indexOf('Cloud:')!==-1 && t.indexOf('Synced')!==-1){
-          if(!navigator.onLine){
-            all[i].innerText = '🟠 OFFLINE - Saved to phone, will sync when internet back';
-            all[i].style.background = '#ff9800';
-          }
-          break;
-        }
-      }
-    }catch(e){}
-  }
-  window.addEventListener('online', updateBlueBand);
-  window.addEventListener('offline', updateBlueBand);
-  setInterval(updateBlueBand, 3000);
-  console.log('V37 GREEN FLOATING DELETED BRO - BLUE BAND ONLY BRO');
-})();
-</script>
-  <script>
-// V39 - A BRO - QTY STARTS EMPTY BRO, YOU JUST TYPE BRO!
-(function(){
-  function makeEmpty(el){
-    if(!el) return;
-    // Clear default '1' bro - start empty bro!
-    try{
-      // Use native setter bro, so V38 trap allows it bro (we are "touching" bro)
-      var proto = Object.getPrototypeOf(el);
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if(desc && desc.set) desc.set.call(el, '');
-      else el.value = '';
-    }catch(e){ el.value = ''; }
-    el.placeholder = 'QTY'; // shows QTY bro, not 1 bro!
-    el.dataset.userTyped = '';
-  }
-
-  function setup(el){
-    if(!el || el._v39) return;
-    el._v39 = true;
-    // When you tap field bro, if it has '1' from old code bro, clear it bro so you just type bro!
-    el.addEventListener('focus', function(){
-      if(el.value === '1'){
-        try{
-          var proto = Object.getPrototypeOf(el);
-          var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-          if(desc && desc.set) desc.set.call(el, '');
-          else el.value = '';
-        }catch(e){ el.value = ''; }
-      }
-    }, true);
-  }
-
-  // Run now bro + every second bro (because original code keeps putting '1' back bro!)
-  setInterval(function(){
-    var q = document.getElementById('s_qty');
-    var pq = document.getElementById('p_qty');
-    if(q){
-      setup(q);
-      // If field is NOT focused bro and value is '1' from auto-default bro, make it empty bro!
-      // Only on first load bro - after you type, we don't touch bro!
-      if(document.activeElement !== q && !q.dataset.v39Cleaned && q.value === '1' && !q.dataset.userTyped){
-        makeEmpty(q);
-        q.dataset.v39Cleaned = '1';
-      }
-    }
-    if(pq){
-      setup(pq);
-      if(document.activeElement !== pq && !pq.dataset.v39Cleaned && pq.value === '1' && !pq.dataset.userTyped){
-        makeEmpty(pq);
-        pq.dataset.v39Cleaned = '1';
-      }
-    }
-  }, 800);
-
-  console.log('V39 A MODE BRO - QTY EMPTY, YOU TYPE BRO!');
-})();
-</script>
-  <script>
-// V40 - BLOCK AUTO '1' BRO! YOU SAY EMPTY = EMPTY BRO!
-(function(){
-  var lastYouTouched = 0;
-  var youWantEmpty = false; // YOU cleared it bro = you want empty bro!
-
-  function youTouched(){
-    lastYouTouched = Date.now();
-  }
-
-  // Track YOU bro!
-  ['keydown','keyup','input','click','touchstart','focus'].forEach(function(ev){
-    document.addEventListener(ev, function(e){
-      if(e.target && (e.target.id==='s_qty' || e.target.id==='p_qty')){
-        youTouched();
-        // If YOU made it empty bro, remember bro - you want empty bro!
-        if(e.target.value === '') youWantEmpty = true;
-        // If YOU typed a number bro, you don't want empty anymore bro!
-        if(e.target.value !== '' && e.target.value !== '1') youWantEmpty = false;
-        // If YOU typed '1' yourself bro, allow bro!
-        if(e.target.value === '1') youWantEmpty = false;
-        e.target.dataset.youWantEmpty = youWantEmpty ? '1' : '';
-      }
-    }, true);
-  });
-
-  function trapFinal(el){
-    if(!el) return;
-    try{
-      var proto = Object.getPrototypeOf(el);
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if(!desc || !desc.set) return;
-      var realSet = desc.set, realGet = desc.get;
-      Object.defineProperty(el, 'value', {
-        configurable: true,
-        get: function(){ return realGet.call(this); },
-        set: function(v){
-          var now = Date.now();
-          var youJustTouched = (now - lastYouTouched) < 1500;
-          var isFocused = (document.activeElement === this);
-          var cur = realGet.call(this);
-
-          // CASE 1: AUTO tries to set '1' bro, you NOT touching, you want EMPTY bro -> BLOCK BRO!
-          if(v==='1' && !youJustTouched && !isFocused && (youWantEmpty || this.dataset.youWantEmpty==='1' || this.dataset.v40Empty==='1')){
-            return; // BLOCKED AUTO '1' BRO!
-          }
-          // CASE 2: AUTO tries to set '' when you typed '1' bro -> BLOCK BRO! (old bug bro)
-          if(v==='' && cur==='1' && !youJustTouched && !isFocused){
-            return;
-          }
-          // CASE 3: YOU set it bro -> ALWAYS ALLOW BRO!
-          // If YOU set to '' bro, remember you want empty bro!
-          if(v==='' && (youJustTouched || isFocused)){
-            youWantEmpty = true;
-            this.dataset.youWantEmpty = '1';
-            this.dataset.v40Empty = '1';
-          }
-          // If YOU set to number bro, clear empty flag bro!
-          if(v!=='' && v!=='1' && (youJustTouched || isFocused)){
-            youWantEmpty = false;
-            this.dataset.youWantEmpty = '';
-            this.dataset.v40Empty = '';
-          }
-          return realSet.call(this, v);
-        }
-      });
-    }catch(e){}
-  }
-
-  // Force empty at start bro - YOU want empty bro!
-  function forceEmpty(el){
-    if(!el) return;
-    trapFinal(el);
-    youWantEmpty = true;
-    el.dataset.youWantEmpty = '1';
-    el.dataset.v40Empty = '1';
-    el.placeholder = 'QTY';
-    // Set to '' using real setter via focus trick bro - tell trap it's YOU bro!
-    lastYouTouched = Date.now();
-    try{ el.value = ''; }catch(e){}
-  }
-
-  setInterval(function(){
-    var q = document.getElementById('s_qty');
-    var pq = document.getElementById('p_qty');
-    if(q){
-      trapFinal(q);
-      // First time only bro - force empty bro!
-      if(!q.dataset.v40Init){
-        q.dataset.v40Init = '1';
-        forceEmpty(q);
-      }
-      // If auto somehow put '1' back bro and you want empty bro, clear again bro!
-      if(q.value==='1' && q.dataset.v40Empty==='1' && document.activeElement!==q){
-        lastYouTouched = Date.now();
-        try{ q.value=''; }catch(e){}
-      }
-    }
-    if(pq){
-      trapFinal(pq);
-      if(!pq.dataset.v40Init){
-        pq.dataset.v40Init = '1';
-        forceEmpty(pq);
-      }
-      if(pq.value==='1' && pq.dataset.v40Empty==='1' && document.activeElement!==pq){
-        lastYouTouched = Date.now();
-        try{ pq.value=''; }catch(e){}
-      }
-    }
-  }, 500);
-
-  console.log('V40 ON BRO - AUTO 1 BLOCKED, YOU DECIDE BRO!');
-})();
-</script>
   <script>
 // V47 FINAL COMBINED - V41 + V42 + V45 IN ONE BRO - ZERO setInterval BRO - NO FLICKER BRO!
 (function(){
@@ -2983,6 +2616,163 @@ function showAppAfterActivation(){
   }
 
   console.log('V47 ON BRO - COMBINED, ZERO INTERVAL, NO FLICKER BRO!');
+})();
+</script>
+  <script>
+// V48 FINAL - ONE CODE ONLY BRO - QTY + CLOUD + MILLS + COCO - ZERO setInterval BRO - NO FIGHT BRO!
+(function(){
+  if(window._v48Done) return; window._v48Done = true;
+  var CLOUD_REF = 'shop';
+
+  // ===== QTY - SIMPLE BRO, NO TRAP, NO FIGHT BRO! =====
+  // You said: Background = QTY bro, Tap = Auto 1 + Select bro, Type = Replaces bro!
+  function setupQty(el){
+    if(!el || el._v48) return; el._v48 = true;
+    el.placeholder = 'QTY'; el.setAttribute('inputmode','numeric');
+    el.addEventListener('focus', function(){
+      if(el.value===''){ try{ el.value='1'; }catch(e){} }
+      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
+    }, true);
+    el.addEventListener('click', function(){
+      if(el.value===''){ try{ el.value='1'; }catch(e){} }
+      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
+    }, true);
+  }
+  document.addEventListener('click', function(){
+    var q=document.getElementById('s_qty'); if(q) setupQty(q);
+    var pq=document.getElementById('p_qty'); if(pq) setupQty(pq);
+  });
+  document.addEventListener('focus', function(e){
+    if(e.target && (e.target.id==='s_qty'||e.target.id==='p_qty')) setupQty(e.target);
+  }, true);
+
+  // ===== CLOUD - ONE LISTENER BRO, NO RENDER LOOP BRO! =====
+  function getCloud(){
+    try{
+      if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF);
+      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
+    }catch(e){}
+    return null;
+  }
+  try{ if(typeof firebase!=='undefined' && firebase.database){ firebase.database().goOnline(); firebase.database().ref(CLOUD_REF).keepSynced(true); } }catch(e){}
+
+  // Save: wrap once bro, no interval bro!
+  var _oSave = window.save;
+  if(typeof _oSave==='function' && !_oSave.__v48){
+    var _nSave = function(){
+      var r=null; try{ r=_oSave.apply(this, arguments); }catch(e){}
+      try{
+        var data = window.getAllData ? window.getAllData() : {};
+        if(data.stock && data.stock.length>0){
+          var ref=getCloud(); if(ref) ref.set(data);
+        }
+      }catch(e){}
+      return r;
+    };
+    _nSave.__v48=true; window.save=_nSave;
+  }
+  // Load: only render if stock REALLY changed bro, and debounce bro, no flicker bro!
+  var lastCloudKey='', cloudTimer=null;
+  try{
+    var ref2=getCloud();
+    if(ref2 && ref2.on && !window._v48CloudOn){
+      window._v48CloudOn=true;
+      ref2.on('value', function(snap){
+        var d=snap.val(); if(!d || !d.stock) return;
+        var key=JSON.stringify(d.stock)+'|'+JSON.stringify(d.wallet||{});
+        if(key===lastCloudKey) return; // SAME BRO, DO NOTHING BRO!
+        lastCloudKey=key;
+        clearTimeout(cloudTimer);
+        cloudTimer=setTimeout(function(){
+          try{
+            if(typeof applyCloudData==='function') applyCloudData(d);
+            else{ stock=d.stock; window.stock=d.stock; history=d.history||[]; wallet=d.wallet||wallet; credits=d.credits||[]; debits=d.debits||[]; window.purchaseLog=d.purchaseLog||[]; }
+            if(typeof render==='function') render();
+            if(typeof renderLedger==='function') renderLedger();
+            if(typeof updateWallet==='function') updateWallet();
+          }catch(e){}
+        }, 800); // Wait 800ms bro, so slow internet doesn't spam render bro!
+      });
+    }
+  }catch(e){}
+
+  // ===== MILLS CASH ON SPOT BRO =====
+  var origSell = window.sellToMills;
+  var millsDone=false;
+  function addMillsBox(){
+    if(millsDone) return;
+    var info=document.getElementById('millsInfo'); if(!info) return;
+    if(document.getElementById('v48_mills_box')){ millsDone=true; return; }
+    millsDone=true;
+    var div=document.createElement('div'); div.id='v48_mills_box';
+    div.style.cssText='margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
+    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro:</label><br><input id="v48_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v48_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>';
+    info.parentNode.insertBefore(div, info.nextSibling);
+    var cashEl=document.getElementById('v48_mills_cash');
+    var diffEl=document.getElementById('v48_mills_diff');
+    cashEl.addEventListener('input', function(){
+      var est=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){}
+      if(!cashEl.value) diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' bro';
+      else{ var act=parseFloat(cashEl.value)||0; diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(act-est).toFixed(2)+' bro'; }
+    });
+  }
+  document.addEventListener('click', function(e){
+    var t=(e.target.innerText||'')+(e.target.textContent||'');
+    if(t.indexOf('COCO')!==-1||t.indexOf('MILLS')!==-1) setTimeout(addMillsBox, 300);
+  });
+  if(!window._v48SellWrapped){
+    window._v48SellWrapped=true;
+    window.sellToMills=function(){
+      var est=0, kg=0;
+      try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){}
+      try{ kg=(typeof cocoKg==='function')?cocoKg():0; }catch(e){}
+      if(kg<=0){ alert('No Coco'); return; }
+      var cashEl=document.getElementById('v48_mills_cash');
+      var s=cashEl?cashEl.value.trim():'';
+      var actual=s?(parseFloat(s)||0):0;
+      if(!s||actual<=0) return origSell();
+      if(!confirm('MILLS OVERRIDE BRO!\nEstimate: $'+est.toFixed(2)+'\nActual: $'+actual.toFixed(2)+'\nOK bro?')) return;
+      wallet.cash+=actual; var g1=wallet.g1,g2=wallet.g2; wallet.g1=0; wallet.g2=0;
+      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+')', actual);
+      if(typeof save==='function') save();
+      if(typeof updateWallet==='function') updateWallet();
+      if(typeof renderDashboard==='function') renderDashboard();
+      if(cashEl) cashEl.value='';
+    };
+  }
+
+  // ===== COCO PRO HEADER BRO - BUILD ONCE BRO! =====
+  var proBuilt=false, lastProKey='';
+  function buildPro(){
+    var all=document.querySelectorAll('div, span, h3'); var target=null;
+    for(var i=0;i<all.length;i++){
+      var t=(all[i].innerText||'').trim();
+      if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')!==-1 && all[i].querySelectorAll('div').length>0){ target=all[i]; break; }
+      if(t.indexOf('COCO LEDGER')===0 && t.length<250 && t.indexOf('RETURN')===-1 && all[i].querySelectorAll('div').length===0){ target=all[i]; break; }
+    }
+    if(!target) return;
+    var txt=target.innerText||'';
+    if(txt.indexOf('PRO')!==-1 && proBuilt) return;
+    var mIn=txt.match(/IN \$([\d\.\-]+)/); var mOut=txt.match(/OUT \$([\d\.\-]+)/);
+    if(!mIn||!mOut) return;
+    var inn=parseFloat(mIn[1])||0, out=parseFloat(mOut[1])||0;
+    var key=inn+'|'+out; if(key===lastProKey && proBuilt) return;
+    lastProKey=key; proBuilt=true;
+    var profit=out-inn; var col=profit>=0?'#1b5e20':'#c62828'; var sign=profit>=0?'+':'';
+    target.style.cssText='background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
+    target.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div><button onclick="document.getElementById(\'secLedger\').classList.add(\'hidden\');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;">✕ EXIT</button></div><div style="display:flex;gap:8px;margin-top:10px;text-align:center;"><div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$'+inn.toFixed(2)+'</div></div><div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$'+out.toFixed(2)+'</div></div><div style="flex:1;background:'+col+';color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">'+sign+'$'+profit.toFixed(2)+'</div></div></div><div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>';
+  }
+  document.addEventListener('click', function(e){
+    var t=(e.target.innerText||'')+(e.target.textContent||'');
+    if(t.indexOf('Coco')!==-1||t.indexOf('LEDGER')!==-1) setTimeout(buildPro, 400);
+  });
+  var _oRender=window.renderLedger;
+  if(typeof _oRender==='function' && !window._v48Wrapped){
+    window._v48Wrapped=true;
+    window.renderLedger=function(){ var r=_oRender.apply(this, arguments); proBuilt=false; setTimeout(buildPro, 300); return r; };
+  }
+
+  console.log('V48 ON BRO - ONE CODE, ZERO INTERVAL, NO FIGHT BRO!');
 })();
 </script>
 </body>
