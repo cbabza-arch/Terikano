@@ -2920,5 +2920,51 @@ function showAppAfterActivation(){
   console.log('V22 SINGLE SAVE LOADED BRO - purchaseLog now saved + loaded bro!');
 })();
 </script>
+  <script>
+// V25 - 1 CLICK DEBIT = OPEN LEDGER BRO, NO POPUP, NO 2ND CLICK BRO!
+(function(){
+  if(window._v25Done) return; window._v25Done=true;
+
+  // 1. KILL POPUP BRO - Auto-answer ALL bro!
+  var _origPrompt = window.prompt;
+  window.prompt = function(msg, def){
+    try{
+      msg = String(msg||'');
+      if(msg.indexOf('Customer name for DEBIT') !== -1 || msg.indexOf('Customer name') !== -1){
+        console.log('V25 AUTO-OK BRO - No popup, answer ALL bro!');
+        return 'ALL';
+      }
+    }catch(e){}
+    return _origPrompt.apply(window, arguments);
+  };
+
+  // 2. AUTO 2ND CLICK BRO - This is the fix bro!
+  // After 1st click bro, we auto-click again bro so ledger opens bro!
+  document.addEventListener('click', function(e){
+    try{
+      var t = e.target;
+      if(!t) return;
+      var txt = ((t.innerText||'') + ' ' + (t.textContent||'')).toUpperCase();
+      var id = (t.id||'') + ' ' + (t.className||'');
+      // Is this a DEBIT click bro? Check text bro!
+      var isDebitClick = txt.indexOf('DEBIT') !== -1 || id.toUpperCase().indexOf('DEBIT') !== -1;
+      // Don't loop bro - only if ledger NOT already open bro!
+      if(isDebitClick && !window._v25AutoClicking){
+        window._v25AutoClicking = true;
+        console.log('V25 1ST CLICK BRO - Auto doing 2nd click in 150ms bro!');
+        setTimeout(function(){
+          try{
+            // Click same element again bro - This is what YOU were doing manually bro!
+            t.click();
+          }catch(err){}
+          setTimeout(function(){ window._v25AutoClicking = false; }, 500);
+        }, 150);
+      }
+    }catch(err){}
+  }, true);
+
+  console.log('V25 LOADED BRO - 1 Click DEBIT = Open Ledger bro!');
+})();
+</script>
 </body>
 </html>
