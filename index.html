@@ -2325,7 +2325,7 @@ function showAppAfterActivation(){
 </script>
 
 <script>
-// V5 - ONLY ONE BRO! NEVER WIPE NOTES BRO!
+// V5-CLEANED BRO - ONLY ONE, NEVER WIPE NOTES BRO! NO LOCALSTORAGE BRO, ALL CLOUDS BRO!
 (function(){
   if(window._v5Done) return; window._v5Done=true;
   window._cloudLoaded = false;
@@ -2373,15 +2373,14 @@ function showAppAfterActivation(){
     var _nApply=function(d){
       if(!d) return;
       window._cloudLoaded=true;
-      if((!d.notes||!d.notes.length) && window._lastGoodNotes.length){
-        d.notes=JSON.parse(JSON.stringify(window._lastGoodNotes));
-        setTimeout(function(){ saveNowBro(); },500);
-        return;
-      }
       if(d.notes&&d.notes.length) window._lastGoodNotes=JSON.parse(JSON.stringify(d.notes));
       if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
       if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
       if(d.storeName) window._lastGoodStore=d.storeName;
+      // FIXED BRO - DON'T RETURN EARLY BRO, STILL APPLY STOCK BRO!
+      if((!d.notes||!d.notes.length) && window._lastGoodNotes.length){
+        d.notes=JSON.parse(JSON.stringify(window._lastGoodNotes));
+      }
       var r=_oApply(d);
       try{ if(d&&d.purchaseLog) window.purchaseLog=d.purchaseLog; if(typeof renderNotes==='function') renderNotes(); }catch(e){}
       return r;
@@ -2453,7 +2452,7 @@ function showAppAfterActivation(){
   window.saveToCloud=async function(){ saveNowBro(); return true; };
   window.addNoteAuto=function(t){
     var txt=(t||'').trim(); if(!txt) return;
-    try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); window._lastGoodNotes=JSON.parse(JSON.stringify(notes)); console.log('V5 NOTE ADDED BRO: '+txt+' Total: '+notes.length); }catch(e){}
+    try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); window._lastGoodNotes=JSON.parse(JSON.stringify(notes)); }catch(e){}
     try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
     saveNowBro();
   };
@@ -2472,7 +2471,6 @@ function showAppAfterActivation(){
           if(!notes||!notes.length){
             notes=JSON.parse(JSON.stringify(b.notes));
             if(typeof renderNotes==='function') renderNotes();
-            console.log('V5 RESTORED FROM BACKUP BRO: '+b.notes.length);
             window._cloudLoaded=true;
             saveNowBro();
           }
@@ -2506,18 +2504,17 @@ function showAppAfterActivation(){
       setTimeout(function(){ if(!pendingOwe) return; try{ var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; }); if(!exists){ window.addNoteAuto(pendingOwe); } if(typeof renderNotes==='function') renderNotes(); }catch(err){} pendingOwe=null; },1500);
     }
   },true);
-  console.log('V5 ON BRO - ONLY ONE, NEVER WIPE BRO!');
+  console.log('V5-CLEANED ON BRO!');
 })();
 </script>
 
 <script>
-// V7 - PERSON + BUY ON DEBIT FIX BRO! ONLY ONE BRO!
+// V7-CLEANED BRO - PERSON LOCK + DEBIT PROTECTION ONLY BRO! NO ADD TO STOCK TRAP BRO!
 (function(){
   if(window._v7Done) return; window._v7Done=true;
   window._lockedPerson = null;
   window._lastGoodDebits = window._lastGoodDebits || [];
   try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(debits)); }catch(e){}
-
   function getPersonSection(){
     var divs = document.querySelectorAll('div');
     for(var i=0;i<divs.length;i++){
@@ -2541,14 +2538,12 @@ function showAppAfterActivation(){
     }
     return null;
   }
-
   document.addEventListener('change', function(e){
     var t = e.target;
     if(!t || t.tagName!=='SELECT') return;
     var ps = getPersonSelect();
     if(t===ps){
       window._lockedPerson = t.value || (t.options[t.selectedIndex]?t.options[t.selectedIndex].text:'');
-      console.log('V7 PERSON LOCKED BRO: '+window._lockedPerson);
       setTimeout(function(){
         try{ if(typeof renderPersonLedger==='function') renderPersonLedger(); else if(typeof render==='function') render(); }catch(err){}
         setTimeout(function(){
@@ -2562,7 +2557,6 @@ function showAppAfterActivation(){
       }, 150);
     }
   }, true);
-
   setInterval(function(){
     try{
       var ps = getPersonSelect();
@@ -2579,408 +2573,64 @@ function showAppAfterActivation(){
       }
     }catch(e){}
   }, 500);
-
   var _oApply2 = window.applyCloudData;
   if(typeof _oApply2==='function' && !_oApply2.__v7){
     var _nApply2 = function(d){
       if(!d) return;
       try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(debits)); }catch(e){}
+      // FIXED BRO - DON'T RETURN EARLY BRO, STILL APPLY STOCK BRO!
       if(d.debits && window._lastGoodDebits.length > d.debits.length){
-        console.log('V7 BLOCKED DEBIT WIPE BRO! Local: '+window._lastGoodDebits.length+' Cloud: '+d.debits.length);
         d.debits = JSON.parse(JSON.stringify(window._lastGoodDebits));
-        setTimeout(function(){ try{ if(typeof save==='function') save(); }catch(e){} }, 500);
-        return;
       }
       if(d.debits && d.debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(d.debits));
       return _oApply2(d);
     };
     _nApply2.__v7 = true; window.applyCloudData = _nApply2;
   }
-
-  document.addEventListener('click', function(e){
-    var b = e.target.closest?e.target.closest('button'):null;
-    if(!b) return;
-    var txt = (b.innerText||'').toLowerCase();
-    if(txt.indexOf('add to stock')===-1) return;
-    var supName = '';
-    var itemName = '';
-    var cost = 0, qty = 0, total = 0;
-    var payVal = '';
-    try{
-      var purchaseDiv = null;
-      document.querySelectorAll('div').forEach(function(d){ if((d.innerText||'').includes('TOTAL TO PAY') && !purchaseDiv) purchaseDiv = d; });
-      if(purchaseDiv){
-        var ins = purchaseDiv.querySelectorAll('input');
-        if(ins.length>=5){
-          supName = (ins[0].value||'').trim();
-          itemName = (ins[1].value||'').trim();
-          if(!itemName){
-            var sel = purchaseDiv.querySelector('select');
-            if(sel) itemName = sel.options[sel.selectedIndex]?sel.options[sel.selectedIndex].text:'';
-          }
-          cost = parseFloat(ins[2].value)||0;
-          qty = parseFloat(ins[4].value)||0;
-        }
-        var sels = purchaseDiv.querySelectorAll('select');
-        for(var i=0;i<sels.length;i++){
-          var v = (sels[i].value||'').toLowerCase();
-          if(v.includes('debit') || v.includes('credit') || v.includes('cash') || v.includes('bank')) payVal = v;
-        }
-      }
-      if(!supName) supName = (document.getElementById('p_supplier')||{}).value || (document.getElementById('supplierName')||{}).value || '';
-      if(!itemName) itemName = (document.getElementById('p_name')||{}).value || '';
-      if(!cost) cost = parseFloat((document.getElementById('p_cost')||{}).value)||0;
-      if(!qty) qty = parseFloat((document.getElementById('p_qty')||{}).value)||0;
-      total = cost * qty;
-    }catch(err){}
-    var debitsBefore = 0;
-    try{ debitsBefore = (typeof debits!=='undefined' ? debits.length : 0); }catch(err){}
-    console.log('V7 PURCHASE BRO - Supplier: '+supName+' Item: '+itemName+' Qty: '+qty+' Cost: '+cost+' Total: '+total+' Pay: '+payVal+' DebitsBefore: '+debitsBefore);
-    if(payVal.indexOf('debit')===-1) return;
-    window._cloudLoaded = true;
-    setTimeout(function(){
-      try{
-        var after = (typeof debits!=='undefined' ? debits.length : 0);
-        console.log('V7 DEBIT CHECK - Before: '+debitsBefore+' After: '+after);
-        if(after <= debitsBefore && supName && itemName && qty>0){
-          var newDebit = {
-            supplier: supName, name: supName, item: itemName,
-            amount: total, total: total, qty: qty, cost: cost,
-            detail: 'Bought '+qty+' x '+itemName+' on DEBIT from '+supName,
-            time: (typeof nowStr==='function' ? nowStr() : new Date().toLocaleString()),
-            date: new Date().toLocaleDateString(), paid: 0, status: 'OWE'
-          };
-          if(typeof debits!=='undefined'){
-            debits.unshift(newDebit);
-            window._lastGoodDebits = JSON.parse(JSON.stringify(debits));
-          }
-          try{
-            var found = false;
-            if(typeof stock!=='undefined'){
-              stock.forEach(function(s){ if((s.name||'').toLowerCase()===itemName.toLowerCase()){ found=true; } });
-              if(!found){ stock.push({name:itemName, qty:qty, cost:cost, price:cost, sell:cost, exp:''}); }
-            }
-          }catch(err){}
-          try{ if(typeof history!=='undefined') history.unshift({type:'DEBIT', detail:'Bought '+qty+' x '+itemName+' on DEBIT from '+supName, amount:total, time:newDebit.time}); }catch(err){}
-          try{ if(typeof render==='function') render(); }catch(err){}
-          try{ if(typeof save==='function') save(); }catch(err){}
-          alert('✅ DEBIT SAVED BRO!\nYou owe '+supName+' $'+total.toFixed(2)+'\n'+qty+' x '+itemName);
-        } else {
-          console.log('V7 DEBIT OK BRO - App saved it bro!');
-        }
-      }catch(err){ console.log('V7 debit check fail '+err); }
-    }, 2000);
-  }, true);
-  console.log('V7 ON BRO - PERSON + BUY ON DEBIT FIX BRO!');
+  console.log('V7-CLEANED ON BRO - PERSON ONLY, NO FIGHT BRO!');
 })();
 </script>
-  <script>
-// V13-CLEAN - REMOVE ALL DEBUG BRO!
+
+<script>
+// V13-CLEAN BRO - REMOVE ALL DEBUG BRO!
 (function(){
-  // Remove all my test bars bro!
   ['v8_personBar','v10_testBtn','v11_testBtn','v12_forceBtn'].forEach(function(id){
     var el = document.getElementById(id); if(el) el.remove();
   });
   document.querySelectorAll('#v8_personBar').forEach(function(el){ el.remove(); });
-  // Stop old scripts bro!
   window._v8Done = true;
   window._v9Done = true;
   window._v10Done = true;
   window._v11Done = true;
   window._v12Done = true;
-  console.log('V13 CLEAN DONE BRO - NO MORE EXPERIMENTS BRO!');
+  console.log('V13 CLEAN DONE BRO!');
 })();
 </script>
-  <script>
-// V14-FINAL BRO - FIX 5c + REBUILD STOCK BRO - ONE INSERT BRO!
+
+<script>
+// V17-FINAL BRO - ONE addPurchase BRO! CLOUD ONLY BRO! NO LOCALSTORAGE BRO! NO TIMER BRO! NO FIGHT BRO!
 (function(){
-  // 1. FIX 5c BRO - USES p_supplier BRO!
-  window.addPurchase = function(){
-    var n = (document.getElementById('p_name')||{}).value.trim();
-    var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
-    var s = parseFloat((document.getElementById('p_sell')||{}).value)||0;
-    var q = parseInt((document.getElementById('p_qty')||{}).value)||0;
-    var e = (document.getElementById('p_exp')||{}).value||'';
-    var pay = (document.getElementById('p_pay')||{}).value;
-    if(!n || c<=0 || s<=0 || q<=0){ alert('Fill all'); return; }
-    var rawTot = c*q;
-    var tot = window.round5 ? window.round5(rawTot) : rawTot;
-    var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
-    var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
-    if(pay==='debit'){
-      debits.push({supplier:supp, item:n, amount:tot, qty:q});
-      addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp, tot);
-    } else {
-      if(wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
-      wallet[pay] -= tot;
-      addHist('PURCHASE','Bought '+q+' x '+n+' paid '+pay.toUpperCase(), -tot);
-    }
-    var f = stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); });
-    if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
-    else stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
-    save(); render(); updateWallet();
-    alert('Added! Total to pay: $'+tot.toFixed(2));
-  };
-
-  // 2. REBUILD STOCK BRO - FROM ITEMS BOUGHT BRO, NO RE-ENTER BRO!
-  setTimeout(function(){
-    try{
-      var log = window.purchaseLog || [];
-      var added = [];
-      log.forEach(function(p){
-        var nm=(p.name||p.item||'').trim(); if(!nm) return;
-        var k=nm.toLowerCase();
-        var exists = (window.stock||[]).some(function(s){ return (s.name||'').toLowerCase()===k; });
-        if(!exists){
-          var qq=parseInt(p.qty)||0; var cc=parseFloat(p.cost)||0;
-          var sell = p.sell ? parseFloat(p.sell) : Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
-          window.stock.push({name:nm, cost:cc, sell:sell, qty:qq, exp:p.exp||'', clearPrice:0});
-          added.push(nm+' '+qq);
-        }
-      });
-      if(added.length){
-        if(typeof save==='function') save();
-        if(typeof render==='function') render();
-        alert('REBUILT BRO!\nAdded to Stock:\n'+added.join('\n'));
-      }
-    }catch(e){}
-  }, 1500);
-  console.log('V14 FINAL ON BRO!');
-})();
-  </script>
-  <script>
-// V15-B BRO - GRAB ALL DATA FIRST, THEN STOCK FROM PURCHASE BRO - NO DELETE BRO!
-(function(){
-  // 1. GRAB ALL DATA BRO - BACKUP FIRST BRO!
-  try{
-    var allData = {};
-    try{ allData.stock = JSON.parse(JSON.stringify(window.stock||[])); }catch(e){ allData.stock = window.stock||[]; }
-    try{ allData.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog||[])); }catch(e){ allData.purchaseLog = window.purchaseLog||[]; }
-    try{ allData.history = JSON.parse(JSON.stringify(window.history||[])); }catch(e){ allData.history = window.history||[]; }
-    try{ allData.debits = JSON.parse(JSON.stringify(window.debits||[])); }catch(e){ allData.debits = window.debits||[]; }
-    try{ allData.credits = JSON.parse(JSON.stringify(window.credits||[])); }catch(e){ allData.credits = window.credits||[]; }
-    try{ allData.wallet = JSON.parse(JSON.stringify(window.wallet||{})); }catch(e){ allData.wallet = window.wallet||{}; }
-    try{ allData.notes = JSON.parse(JSON.stringify(window.notes||[])); }catch(e){ allData.notes = window.notes||[]; }
-    try{ allData.badDebts = JSON.parse(JSON.stringify(window.badDebts||[])); }catch(e){ allData.badDebts = window.badDebts||[]; }
-    allData.savedAt = new Date().toLocaleString();
-    localStorage.setItem('Terikano_BACKUP_B', JSON.stringify(allData));
-    window._backupB = allData;
-    console.log('B BACKUP DONE BRO - All data grabbed bro!', allData);
-  }catch(e){ console.log('B backup fail bro', e); }
-
-  // 2. STOCK FROM PURCHASE BRO - ONLY ADD MISSING, NEVER DELETE BRO!
-  function syncStockFromPurchase(){
-    try{
-      var log = window.purchaseLog || [];
-      if(!log.length) return;
-      if(!window.stock) window.stock = [];
-      var changed = false;
-      var addedNames = [];
-      for(var i=0;i<log.length;i++){
-        var p = log[i];
-        var nm = (p.name||p.item||'').trim(); if(!nm) continue;
-        var k = nm.toLowerCase();
-        var exists = false;
-        for(var s=0;s<window.stock.length;s++){
-          if((window.stock[s].name||'').toLowerCase()===k){ exists = true; break; }
-        }
-        if(!exists){
-          var qq = parseInt(p.qty)||0;
-          var cc = parseFloat(p.cost)||0;
-          var ss = p.sell ? parseFloat(p.sell) : 0;
-          if(!ss || ss<=0){
-            // Keep old sell if we can find in history bro, else cost + 15% bro
-            ss = Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
-          }
-          window.stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:p.exp||'', clearPrice:0});
-          addedNames.push(nm+' '+qq);
-          changed = true;
-        }
-      }
-      if(changed){
-        try{ if(typeof save==='function') save(); }catch(e){}
-        try{ if(typeof render==='function') render(); }catch(e){}
-        console.log('B SYNCED BRO - Added missing to Stock:', addedNames);
-      }
-    }catch(e){ console.log('B sync fail bro', e); }
-  }
-
-  // 3. RUN IT BRO - Now + every time Cloud tries to wipe bro!
-  setTimeout(syncStockFromPurchase, 1500);
-  setTimeout(syncStockFromPurchase, 3500);
-  setTimeout(syncStockFromPurchase, 6000);
-  setInterval(syncStockFromPurchase, 5000);
-
-  // 4. ALSO FIX addPurchase BRO - SAME FUNCTION FOR PURCHASE + STOCK BRO!
-  // So new purchases can NEVER split again bro!
-  var _oldAdd = window.addPurchase;
-  window.addPurchase = function(){
-    // Grab backup again before add bro!
-    try{
-      var b = JSON.parse(localStorage.getItem('Terikano_BACKUP_B')||'{}');
-      b.stockBeforeAdd = JSON.parse(JSON.stringify(window.stock||[]));
-      b.purchaseLogBeforeAdd = JSON.parse(JSON.stringify(window.purchaseLog||[]));
-      localStorage.setItem('Terikano_BACKUP_B', JSON.stringify(b));
-    }catch(e){}
-    var r = null;
-    try{ if(typeof _oldAdd==='function') r = _oldAdd(); }catch(e){ console.log('B add fail bro', e); }
-    // After add bro, if purchase logged but stock missing bro, fix it bro!
-    setTimeout(syncStockFromPurchase, 800);
-    return r;
-  };
-
-  console.log('V15-B ON BRO - NO DELETE, ONLY GRAB + ADD MISSING BRO!');
-})();
-  </script>
-  <script>
-// V16 BRO - FIX V14 + V5 BLOCK BRO - STOCK + PURCHASE TOGETHER BRO!
-(function(){
-  // 1. GRAB ALL AGAIN BRO - SAFE BRO!
-  try{
-    var b = JSON.parse(localStorage.getItem('Terikano_BACKUP_B')||'{}');
-    b.stockBeforeV16 = JSON.parse(JSON.stringify(window.stock||[]));
-    b.purchaseLogBeforeV16 = JSON.parse(JSON.stringify(window.purchaseLog||[]));
-    localStorage.setItem('Terikano_BACKUP_B', JSON.stringify(b));
-  }catch(e){}
-
-  // 2. THE ONE addPurchase BRO - STOCK + PURCHASELOG TOGETHER BRO!
-  window.addPurchase = function(){
-    var nEl = document.getElementById('p_name');
-    var n = (nEl && nEl.value ? nEl.value.trim() : '');
-    var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
-    var s = parseFloat((document.getElementById('p_sell')||{}).value)||0;
-    var q = parseInt((document.getElementById('p_qty')||{}).value)||0;
-    var e = (document.getElementById('p_exp')||{}).value||'';
-    var pay = (document.getElementById('p_pay')||{}).value||'';
-    if(!n || c<=0 || s<=0 || q<=0){ alert('Fill all - Name, Cost, Sell, Qty bro'); return; }
-    var rawTot = c*q;
-    var tot = window.round5 ? window.round5(rawTot) : rawTot;
-    var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
-    var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
-
-    // UNBLOCK V5 SAVE BRO!
-    window._cloudLoaded = true;
-
-    // Wallet / Debit bro
-    if(pay==='debit'){
-      if(typeof debits!=='undefined') debits.push({supplier:supp, item:n, amount:tot, qty:q, cost:c, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
-    } else {
-      if(typeof wallet!=='undefined' && wallet[pay]!==undefined && wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
-      if(typeof wallet!=='undefined' && wallet[pay]!==undefined) wallet[pay] -= tot;
-    }
-
-    // STOCK BRO!
-    if(!window.stock) window.stock = [];
-    var f = null;
-    for(var i=0;i<window.stock.length;i++){ if((window.stock[i].name||'').toLowerCase()===n.toLowerCase()){ f=window.stock[i]; break; } }
-    if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
-    else window.stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
-
-    // ITEMS BOUGHT BRO - SAME TIME BRO! THIS WAS MISSING IN V14 BRO!
-    if(!window.purchaseLog) window.purchaseLog = [];
-    window.purchaseLog.unshift({name:n, item:n, cost:c, sell:s, qty:q, exp:e, supplier:supp, pay:pay, total:tot, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
-
-    // HISTORY BRO!
-    try{ if(typeof addHist==='function') addHist(pay==='debit'?'DEBIT':'PURCHASE','Bought '+q+' x '+n+(pay==='debit'?' on DEBIT from '+supp:' paid '+pay.toUpperCase()), pay==='debit'?tot:-tot); }catch(err){}
-
-    try{ if(typeof save==='function') save(); }catch(err){}
-    try{ if(typeof render==='function') render(); }catch(err){}
-    try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
-    alert('Added bro! Stock + Items Bought together bro!\n'+q+' x '+n+' = $'+tot.toFixed(2));
-  };
-
-  // 3. SYNC AFTER CLOUD BRO - NOT JUST TIMER BRO!
-  function syncAfterCloud(){
-    try{
-      if(!window.purchaseLog || !window.purchaseLog.length) return;
-      if(!window.stock) window.stock = [];
-      var changed = false;
-      window.purchaseLog.forEach(function(p){
-        var nm=(p.name||p.item||'').trim(); if(!nm) return;
-        var found=false;
-        for(var s=0;s<window.stock.length;s++){ if((window.stock[s].name||'').toLowerCase()===nm.toLowerCase()){ found=true; break; } }
-        if(!found){
-          var qq=parseInt(p.qty)||0; var cc=parseFloat(p.cost)||0;
-          var ss=p.sell?parseFloat(p.sell):Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
-          window.stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:p.exp||'', clearPrice:0});
-          changed=true;
-        }
-      });
-      if(changed){
-        window._cloudLoaded = true;
-        try{ if(typeof save==='function') save(); }catch(e){}
-        try{ if(typeof render==='function') render(); }catch(e){}
-      }
-    }catch(e){}
-  }
-  // Hook Cloud bro - when Cloud finishes loading bro, THEN sync bro!
-  try{
-    var _oA = window.applyCloudData;
-    if(typeof _oA==='function' && !_oA.__v16){
-      var _nA = function(d){ var r=_oA.apply(this, arguments); setTimeout(syncAfterCloud, 800); return r; };
-      _nA.__v16=true; window.applyCloudData=_nA;
-    }
-  }catch(e){}
-  setTimeout(syncAfterCloud, 2000);
-  setTimeout(syncAfterCloud, 5000);
-
-  console.log('V16 ON BRO - STOCK + PURCHASE TOGETHER BRO!');
-})();
-</script>
-  <script>
-// V17-CLOUD ONLY BRO - NO LOCALSTORAGE BRO, ALL IN CLOUDS BRO!
-(function(){
-  function getCloudRef(){
-    try{
-      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
-      if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref('shop');
-    }catch(e){} return null;
-  }
-  function getBackupRef(){
-    try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref('shop_backup_B'); }catch(e){} return null;
-  }
-
-  // 1. BACKUP TO CLOUD BRO - NOT PHONE BRO!
-  try{
-    var allData = {};
-    allData.stock = JSON.parse(JSON.stringify(window.stock||[]));
-    allData.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog||[]));
-    allData.history = JSON.parse(JSON.stringify(window.history||[]));
-    allData.debits = JSON.parse(JSON.stringify(window.debits||[]));
-    allData.credits = JSON.parse(JSON.stringify(window.credits||[]));
-    allData.wallet = JSON.parse(JSON.stringify(window.wallet||{}));
-    allData.notes = JSON.parse(JSON.stringify(window.notes||[]));
-    allData.savedAt = new Date().toLocaleString();
-    window._backupB = allData;
-    var br = getBackupRef();
-    if(br) br.set(allData);
-    console.log('V17 BACKUP TO CLOUD DONE BRO!');
-  }catch(e){ console.log('V17 backup fail bro', e); }
-
-  // 2. SAVE DIRECT TO CLOUD BRO - BYPASS V5 BLOCK BRO!
-  function saveToCloudDirect(){
+  if(window._v17FinalDone) return; window._v17FinalDone=true;
+  function saveCloudFixed(){
     try{
       window._cloudLoaded = true;
-      var d = {};
-      d.stock = window.stock||[];
-      d.wallet = window.wallet||{cash:0,bank:0};
-      d.credits = window.credits||[];
-      d.debits = window.debits||[];
-      d.history = window.history||[];
-      d.notes = window.notes||[];
-      d.badDebts = window.badDebts||[];
-      d.storeName = window.storeName||'TERIKANO STORE';
-      d.purchaseLog = window.purchaseLog||[];
+      var d = null;
+      if(typeof window.getAllData==='function') d = window.getAllData();
+      else d = {stock:window.stock||[], wallet:window.wallet||{}, credits:window.credits||[], debits:window.debits||[], history:window.history||[], notes:window.notes||[], badDebts:window.badDebts||[], storeName:window.storeName||'TERIKANO STORE', purchaseLog:window.purchaseLog||[], updatedAt:Date.now()};
+      if((!d.notes || !d.notes.length) && window._lastGoodNotes && window._lastGoodNotes.length){
+        d.notes = JSON.parse(JSON.stringify(window._lastGoodNotes));
+      }
       d.updatedAt = Date.now();
-      var ref = getCloudRef();
-      if(ref) ref.set(d);
-      if(typeof render==='function') render();
-      console.log('V17 SAVED TO CLOUD BRO - Stock: '+(d.stock||[]).length+' PurchaseLog: '+(d.purchaseLog||[]).length);
-    }catch(e){ console.log('V17 save fail bro', e); }
+      try{ lastCloudSave = Date.now(); }catch(e){}
+      try{
+        if(typeof cloudRef!=='undefined' && cloudRef) cloudRef.set(d);
+        else if(typeof firebase!=='undefined' && firebase.database) firebase.database().ref('shop').set(d);
+      }catch(e){}
+      try{ if(typeof render==='function') render(); }catch(e){}
+      console.log('V17-FINAL SAVED TO CLOUD BRO - Stock: '+(d.stock||[]).length+' Purchase: '+(d.purchaseLog||[]).length);
+    }catch(e){ console.log('V17-FINAL fail bro', e); }
   }
-  window.saveToCloudDirect = saveToCloudDirect;
-
-  // 3. ONE addPurchase BRO - STOCK + PURCHASELOG IN SAME CLOUD SAVE BRO!
+  window.saveCloudFixed = saveCloudFixed;
   window.addPurchase = function(){
     var n = ((document.getElementById('p_name')||{}).value||'').trim();
     var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
@@ -2992,65 +2642,25 @@ function showAppAfterActivation(){
     var tot = window.round5 ? window.round5(c*q) : c*q;
     var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
     var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
-
-    window._cloudLoaded = true;
     if(!window.stock) window.stock = [];
     if(!window.purchaseLog) window.purchaseLog = [];
-
     if(pay==='debit'){
       if(typeof debits!=='undefined') debits.push({supplier:supp, item:n, amount:tot, qty:q, cost:c, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
     } else {
       if(typeof wallet!=='undefined' && wallet[pay]!==undefined && wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
       if(typeof wallet!=='undefined' && wallet[pay]!==undefined) wallet[pay] -= tot;
     }
-
-    // STOCK BRO!
     var f = null;
     for(var i=0;i<window.stock.length;i++){ if((window.stock[i].name||'').toLowerCase()===n.toLowerCase()){ f=window.stock[i]; break; } }
     if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
     else window.stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
-
-    // ITEMS BOUGHT BRO - SAME CLOUD SAVE BRO!
     window.purchaseLog.unshift({name:n, item:n, cost:c, sell:s, qty:q, exp:e, supplier:supp, pay:pay, total:tot, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
-
     try{ if(typeof addHist==='function') addHist(pay==='debit'?'DEBIT':'PURCHASE','Bought '+q+' x '+n+(pay==='debit'?' on DEBIT from '+supp:' paid '+pay.toUpperCase()), pay==='debit'?tot:-tot); }catch(err){}
-
-    // SAVE ONCE BRO - BOTH TOGETHER TO CLOUD BRO!
-    saveToCloudDirect();
+    saveCloudFixed();
     try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
-    alert('Added to CLOUD bro!\nStock + Items Bought together bro!\n'+q+' x '+n+' = $'+tot.toFixed(2));
+    alert('Added to CLOUD bro!\nStock + Items Bought + Ledger together bro!\n'+q+' x '+n+' = $'+tot.toFixed(2));
   };
-
-  // 4. SYNC FROM CLOUD BRO - AFTER CLOUD LOADS BRO!
-  function syncFromCloud(){
-    try{
-      if(!window.purchaseLog || !window.purchaseLog.length) return;
-      if(!window.stock) window.stock = [];
-      var changed = false;
-      window.purchaseLog.forEach(function(p){
-        var nm=(p.name||p.item||'').trim(); if(!nm) return;
-        var found=false;
-        for(var s=0;s<window.stock.length;s++){ if((window.stock[s].name||'').toLowerCase()===nm.toLowerCase()){ found=true; break; } }
-        if(!found){
-          var qq=parseInt(p.qty)||0; var cc=parseFloat(p.cost)||0;
-          var ss=p.sell?parseFloat(p.sell):Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
-          window.stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:p.exp||'', clearPrice:0});
-          changed=true;
-        }
-      });
-      if(changed) saveToCloudDirect();
-    }catch(e){}
-  }
-  try{
-    var _oA = window.applyCloudData;
-    if(typeof _oA==='function' && !_oA.__v17){
-      var _nA = function(d){ var r=_oA.apply(this, arguments); setTimeout(syncFromCloud, 800); return r; };
-      _nA.__v17=true; window.applyCloudData=_nA;
-    }
-  }catch(e){}
-  setTimeout(syncFromCloud, 3000);
-
-  console.log('V17 CLOUD ONLY ON BRO - NO LOCALSTORAGE BRO!');
+  console.log('V17-FINAL ON BRO - ONE addPurchase, NO FIGHT BRO!');
 })();
 </script>
 </body>
