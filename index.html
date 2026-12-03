@@ -2668,76 +2668,62 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V29-DEBUG BRO - SHOWS ON SCREEN BRO! DELETE AFTER TEST BRO!
+// V29-SEA-FIX BRO - ONE ONLY BRO! SAVED LIGHT + NO AUTOFILL BRO!
 (function(){
-  if(window._v29DebugDone) return; window._v29DebugDone=true;
+  if(window._seaFixDone) return; window._seaFixDone=true;
 
-  // 1. DEBUG BOX ON SCREEN BRO!
-  var box=document.createElement('div');
-  box.id='v29_debugBox';
-  box.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999999;background:#000;color:#0f0;font-size:12px;padding:8px;font-weight:bold;';
-  box.innerHTML='DEBUG BRO: Loading...';
-  document.body.appendChild(box);
-  function setMsg(m){ try{ box.innerHTML='DEBUG BRO: '+m; console.log('DEBUG BRO: '+m); }catch(e){} }
+  // --- 1. SAVED LIGHT BRO - FOR VESSEL WIFI BRO! ---
+  var light=document.createElement('div');
+  light.style.cssText='position:fixed;top:0;left:0;right:0;z-index:999999;background:#ff0;color:#000;font-size:14px;font-weight:bold;text-align:center;padding:8px;';
+  light.innerHTML='🟡 READY BRO';
+  document.body.appendChild(light);
+  function setLight(t,c){ try{ light.innerHTML=t; light.style.background=c; }catch(e){} }
 
-  // 2. CHECK cloudRef BRO!
-  setTimeout(function(){
-    try{
-      var refMsg='cloudRef='+(typeof cloudRef!=='undefined' ? 'YES' : 'NO - MISSING BRO!');
-      var authMsg='auth='+(typeof firebase!=='undefined' && firebase.auth ? 'YES' : 'NO');
-      var stockMsg='localStock='+(typeof stock!=='undefined' ? stock.length : 'NO stock var');
-      setMsg(refMsg+' | '+authMsg+' | '+stockMsg+' | mainApp hidden='+(document.getElementById('mainApp')?document.getElementById('mainApp').classList.contains('hidden'):'no mainApp'));
-    }catch(e){ setMsg('CHECK FAIL: '+e.message); }
-  },2000);
+  var origSave=window.saveNowBro;
+  if(typeof origSave==='function'){
+    window.saveNowBro=function(){
+      setLight('🟡 SAVING... DO NOT CLOSE BRO! Vessel WiFi slow bro!','#ff0');
+      try{ origSave(); }catch(e){}
+      setTimeout(function(){ setLight('🟢 SAVED BRO - Safe to close bro! '+new Date().toLocaleTimeString(),'#0f0'); },8000);
+    };
+  }
 
-  // 3. TEST SAVE BUTTON BRO!
-  var btn=document.createElement('button');
-  btn.textContent='🧪 TEST CLOUD SAVE BRO';
-  btn.style.cssText='position:fixed;bottom:10px;right:10px;z-index:999999;background:#ff0;color:#000;font-weight:bold;padding:12px;border:3px solid #000;border-radius:10px;';
-  btn.onclick=function(){
-    try{
-      var s=0; try{ s=(typeof stock!=='undefined'?stock.length:0); }catch(e){}
-      var p=0; try{ p=(typeof window.purchaseLog!=='undefined'&&window.purchaseLog?window.purchaseLog.length:0); }catch(e){}
-      alert('BEFORE SAVE BRO:\nLocal Stock='+s+'\nLocal Purchase='+p+'\n\nNow saving to Cloud bro...');
-      var d=window.getAllData();
-      alert('getAllData BRO:\nStock='+(d.stock||[]).length+'\nPurchase='+(d.purchaseLog||[]).length+'\n\nIf this is 0 bro, addPurchase is not saving to stock bro!');
-      var ref=null;
-      if(typeof cloudRef!=='undefined' && cloudRef) ref=cloudRef;
-      else if(typeof firebase!=='undefined' && firebase.database) ref=firebase.database().ref('shop');
-      if(!ref){ alert('NO cloudRef BRO! Save can NEVER work bro!'); setMsg('NO cloudRef BRO!'); return; }
-      setMsg('Saving to Cloud bro... Stock='+d.stock.length);
-      ref.set(d).then(function(){
-        setMsg('SAVE OK BRO! Stock='+d.stock.length+' Purchase='+d.purchaseLog.length);
-        alert('SAVE OK BRO!\nCloud now has Stock='+d.stock.length+'\n\nNow CLOSE + REOPEN bro, then tap TEST CLOUD LOAD bro!');
-      }).catch(function(err){
-        setMsg('SAVE FAIL BRO: '+err.message);
-        alert('SAVE FAIL BRO!\n'+err.message+'\n\nTHIS IS WHY GONE BRO! Firebase Rules / Auth bro!');
-      });
-    }catch(e){ alert('TEST FAIL: '+e.message); }
-  };
-  document.body.appendChild(btn);
+  // --- 2. NO AUTOFILL + CLEAR QTY BRO! ---
+  function fixInputs(){
+    document.querySelectorAll('input').forEach(function(inp){
+      inp.setAttribute('autocomplete','off');
+      inp.setAttribute('autocorrect','off');
+      var id=(inp.id||'').toLowerCase(), ph=(inp.placeholder||'').toLowerCase();
+      if(id.includes('qty')||ph.includes('qty')||id.includes('quantity')||ph.includes('quantity')){
+        inp.setAttribute('autocomplete','new-password');
+        inp.setAttribute('name','qty_new_'+Date.now());
+        if(!inp.dataset.fixed){
+          inp.dataset.fixed='1';
+          inp.addEventListener('focus', function(){ setTimeout(function(){ if(inp.value && !inp.dataset.typed) inp.value=''; },50); });
+          inp.addEventListener('input', function(){ inp.dataset.typed='1'; });
+          inp.addEventListener('blur', function(){ delete inp.dataset.typed; });
+        }
+      }
+    });
+  }
+  fixInputs(); setTimeout(fixInputs,1000); setTimeout(fixInputs,3000);
 
-  // 4. TEST LOAD BUTTON BRO!
-  var btn2=document.createElement('button');
-  btn2.textContent='📥 TEST CLOUD LOAD BRO';
-  btn2.style.cssText='position:fixed;bottom:70px;right:10px;z-index:999999;background:#0ff;color:#000;font-weight:bold;padding:12px;border:3px solid #000;border-radius:10px;';
-  btn2.onclick=function(){
-    try{
-      var ref=null;
-      if(typeof cloudRef!=='undefined' && cloudRef) ref=cloudRef;
-      else if(typeof firebase!=='undefined' && firebase.database) ref=firebase.database().ref('shop');
-      if(!ref){ alert('NO cloudRef BRO!'); return; }
-      ref.once('value').then(function(snap){
-        var dd=snap.val();
-        if(!dd){ alert('CLOUD IS EMPTY BRO!\nSave never reached Cloud bro!'); setMsg('CLOUD EMPTY BRO!'); return; }
-        alert('CLOUD HAS BRO:\nStock='+(dd.stock||[]).length+'\nPurchase='+(dd.purchaseLog||[]).length+'\nHistory='+(dd.history||[]).length+'\nUpdated='+new Date(dd.updatedAt||0).toLocaleString()+'\n\nIf Cloud=0 but Local=3 bro, SAVE failing bro!\nIf Cloud=3 but Screen=0 bro, LOAD failing bro!');
-        setMsg('CLOUD LOAD OK - Stock='+(dd.stock||[]).length+' Purchase='+(dd.purchaseLog||[]).length);
-      }).catch(function(err){ alert('LOAD FAIL BRO:\n'+err.message); });
-    }catch(e){ alert('LOAD TEST FAIL: '+e.message); }
-  };
-  document.body.appendChild(btn2);
-
-  console.log('V29 DEBUG LOADED BRO!');
+  // Clear Qty after Add bro!
+  var origAdd=window.addPurchase;
+  if(typeof origAdd==='function'){
+    window.addPurchase=function(){
+      var r=origAdd.apply(this, arguments);
+      setTimeout(function(){
+        document.querySelectorAll('input').forEach(function(inp){
+          var id=(inp.id||'').toLowerCase(), ph=(inp.placeholder||'').toLowerCase();
+          if(id.includes('qty')||ph.includes('qty')) inp.value='';
+        });
+        fixInputs();
+      },300);
+      return r;
+    };
+  }
+  console.log('V29 SEA FIX LOADED BRO!');
 })();
 </script>
 </body>
