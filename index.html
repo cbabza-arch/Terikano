@@ -2691,5 +2691,62 @@ function showAppAfterActivation(){
   console.log('V13 CLEAN DONE BRO - NO MORE EXPERIMENTS BRO!');
 })();
 </script>
+  <script>
+// V14-FINAL BRO - FIX 5c + REBUILD STOCK BRO - ONE INSERT BRO!
+(function(){
+  // 1. FIX 5c BRO - USES p_supplier BRO!
+  window.addPurchase = function(){
+    var n = (document.getElementById('p_name')||{}).value.trim();
+    var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
+    var s = parseFloat((document.getElementById('p_sell')||{}).value)||0;
+    var q = parseInt((document.getElementById('p_qty')||{}).value)||0;
+    var e = (document.getElementById('p_exp')||{}).value||'';
+    var pay = (document.getElementById('p_pay')||{}).value;
+    if(!n || c<=0 || s<=0 || q<=0){ alert('Fill all'); return; }
+    var rawTot = c*q;
+    var tot = window.round5 ? window.round5(rawTot) : rawTot;
+    var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
+    var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
+    if(pay==='debit'){
+      debits.push({supplier:supp, item:n, amount:tot, qty:q});
+      addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp, tot);
+    } else {
+      if(wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
+      wallet[pay] -= tot;
+      addHist('PURCHASE','Bought '+q+' x '+n+' paid '+pay.toUpperCase(), -tot);
+    }
+    var f = stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); });
+    if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
+    else stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
+    save(); render(); updateWallet();
+    alert('Added! Total to pay: $'+tot.toFixed(2));
+  };
+
+  // 2. REBUILD STOCK BRO - FROM ITEMS BOUGHT BRO, NO RE-ENTER BRO!
+  setTimeout(function(){
+    try{
+      var log = window.purchaseLog || [];
+      var added = [];
+      log.forEach(function(p){
+        var nm=(p.name||p.item||'').trim(); if(!nm) return;
+        var k=nm.toLowerCase();
+        var exists = (window.stock||[]).some(function(s){ return (s.name||'').toLowerCase()===k; });
+        if(!exists){
+          var qq=parseInt(p.qty)||0; var cc=parseFloat(p.cost)||0;
+          var sell = p.sell ? parseFloat(p.sell) : Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
+          window.stock.push({name:nm, cost:cc, sell:sell, qty:qq, exp:p.exp||'', clearPrice:0});
+          added.push(nm+' '+qq);
+        }
+      });
+      if(added.length){
+        if(typeof save==='function') save();
+        if(typeof render==='function') render();
+        alert('REBUILT BRO!\nAdded to Stock:\n'+added.join('\n'));
+      }
+    }catch(e){}
+  }, 1500);
+  console.log('V14 FINAL ON BRO!');
+})();
+  </script>
 </body>
 </html>
