@@ -2949,5 +2949,84 @@ function showAppAfterActivation(){
   console.log('V41 ON BRO - BACKGROUND QTY, JUMP IN AUTO 1 SELECTED BRO!');
 })();
 </script>
+  <script>
+// V42 FINAL - MILLS CASH ON SPOT OVERRIDE BRO - FOR TERY CODE BRO!
+(function(){
+  var origSell = window.sellToMills;
+
+  // 1. Add Cash box inside COCO section bro - right under millsInfo bro!
+  function addBox(){
+    var info = document.getElementById('millsInfo');
+    if(!info) return;
+    if(document.getElementById('v42_mills_box')) return;
+    var div = document.createElement('div');
+    div.id = 'v42_mills_box';
+    div.style.cssText = 'margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
+    div.innerHTML = `
+      <label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br>
+      <input id="v42_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = use Estimate bro. Type cash you picked bro, e.g. 465"
+        style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" />
+      <div id="v42_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>
+      <div style="font-size:12px;color:#666;">Pick cash bro -> Count bro -> Type here bro -> THEN press SELL ALL COCO bro!</div>
+    `;
+    info.parentNode.insertBefore(div, info.nextSibling);
+
+    var cashEl = document.getElementById('v42_mills_cash');
+    var diffEl = document.getElementById('v42_mills_diff');
+    function upd(){
+      var est = 0;
+      try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
+      if(!cashEl.value){
+        diffEl.innerHTML = 'Estimate: $' + est.toFixed(2) + ' bro - No override bro, will use Estimate bro.';
+        diffEl.style.color = '#333';
+      } else {
+        var act = parseFloat(cashEl.value)||0;
+        var d = act - est;
+        var col = d>=0 ? '#1b5e20' : '#c62828';
+        diffEl.innerHTML = 'Estimate: $' + est.toFixed(2) + ' | Actual Cash: $' + act.toFixed(2) + ' | Diff: <span style="color:'+col+'">' + (d>=0?'+':'') + '$' + d.toFixed(2) + ' bro</span>';
+      }
+    }
+    cashEl.addEventListener('input', upd);
+    setInterval(upd, 1000);
+  }
+  setInterval(addBox, 800);
+
+  // 2. OVERRIDE sellToMills bro - use ACTUAL if you typed bro!
+  window.sellToMills = function(){
+    var est = 0, kg = 0;
+    try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
+    try{ kg = (typeof cocoKg==='function') ? cocoKg() : 0; }catch(e){}
+    if(kg <= 0){ alert('No Coco'); return; }
+
+    var cashEl = document.getElementById('v42_mills_cash');
+    var actualStr = cashEl ? cashEl.value.trim() : '';
+    var actual = actualStr ? (parseFloat(actualStr)||0) : 0;
+
+    // If you left empty bro, use old auto bro - no change bro!
+    if(!actualStr || actual <= 0){
+      return origSell();
+    }
+
+    // YOU TYPED ACTUAL BRO - use ACTUAL bro!
+    if(!confirm('MILLS CASH OVERRIDE BRO!\n\nEstimate: $' + est.toFixed(2) + '\nActual Cash you picked: $' + actual.toFixed(2) + '\nDiff: $' + (actual-est).toFixed(2) + '\n\nPress OK to save ACTUAL $' + actual.toFixed(2) + ' to Cash bro!')){
+      return;
+    }
+
+    // Same as original bro, but with ACTUAL bro, not Estimate bro!
+    wallet.cash += actual;
+    var g1 = wallet.g1, g2 = wallet.g2;
+    wallet.g1 = 0; wallet.g2 = 0;
+    // Keep estimate in history bro for proof bro!
+    addHist('MILLS', 'Sold ' + (g1+g2) + ' coco = ' + kg.toFixed(4) + 'kg → CASH (Est $' + est.toFixed(2) + ' → Actual $' + actual.toFixed(2) + ' Diff $' + (actual-est).toFixed(2) + ')', actual);
+    if(typeof save==='function') save();
+    if(typeof updateWallet==='function') updateWallet();
+    if(typeof renderDashboard==='function') renderDashboard();
+    if(cashEl) cashEl.value = ''; // Clear for next time bro!
+    alert('Sold ' + kg.toFixed(4) + ' kg for ACTUAL $' + actual.toFixed(2) + ' bro!\nEstimate was $' + est.toFixed(2) + ' bro, you overrode to actual bro!');
+  };
+
+  console.log('V42 FINAL ON BRO - MILLS ACTUAL CASH OVERRIDE BRO!');
+})();
+</script>
 </body>
 </html>
