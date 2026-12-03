@@ -2403,5 +2403,86 @@ function showAppAfterActivation(){
   console.log('V54 FINAL ON - LAST BRO, NOTES SAFE BRO!');
 })();
 </script>
+  <script>
+// V55 FINAL - MUST BE LAST BRO! FIXES V-FIX-KEYS WIPER BRO!
+(function(){
+  if(window._v55Done) return; window._v55Done=true;
+
+  // 1. KILL the wiper saveToCloud bro - now includes notes bro!
+  window.saveToCloud = async function(){
+    try{
+      var d = typeof getAllData==='function' ? getAllData() : {};
+      // FORCE notes bro, even if getAllData forgets bro!
+      d.notes = (typeof notes!=='undefined' ? JSON.parse(JSON.stringify(notes)) : []);
+      d.credits = (typeof credits!=='undefined' ? credits : []);
+      d.badDebts = (typeof badDebts!=='undefined' ? badDebts : []);
+      d.stock = (typeof stock!=='undefined' ? stock : []);
+      d.wallet = (typeof wallet!=='undefined' ? wallet : {});
+      d.debits = (typeof debits!=='undefined' ? debits : []);
+      d.history = (typeof history!=='undefined' ? history : []);
+      d.updatedAt = Date.now();
+      // DON'T save if cloud not loaded yet bro, and notes empty bro = wipe bro!
+      if(typeof cloudLoaded!=='undefined' && !cloudLoaded && (!d.notes || d.notes.length===0)){
+        console.log('V55 BLOCKED EARLY WIPE BRO');
+        return false;
+      }
+      var db=null;
+      try{ if(typeof firebase!=='undefined'&&firebase.database) db=firebase.database(); }catch(e){}
+      if(!db) return false;
+      await db.ref('shop').set(d);
+      try{ lastCloudSave = Date.now(); }catch(e){}
+      console.log('V55 SAVED WITH NOTES BRO: '+d.notes.length);
+      return true;
+    }catch(e){ console.log('V55 save fail '+e); return false; }
+  };
+
+  // 2. KILL SUPER SAVE wipe bro - ONE save bro, guarded bro!
+  window.save = function(){
+    try{
+      if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
+      if(typeof cloudLoaded!=='undefined' && !cloudLoaded){
+        // If cloud not loaded bro, DON'T save empty bro!
+        if(!notes || notes.length===0) return;
+      }
+      // If notes empty bro but we KNOW cloud had notes bro, DON'T save bro!
+      if(window._lastCloudNotes && window._lastCloudNotes.length>0 && (!notes || notes.length===0)){
+        console.log('V55 BLOCKED - would wipe '+window._lastCloudNotes.length+' notes bro!');
+        return;
+      }
+      return window.saveToCloud();
+    }catch(e){}
+  };
+
+  // 3. Remember cloud notes bro, so we never wipe them bro!
+  var _oApply = window.applyCloudData;
+  if(typeof _oApply==='function' && !_oApply.__v55){
+    var _nApply=function(d){
+      if(d && d.notes && d.notes.length) window._lastCloudNotes = JSON.parse(JSON.stringify(d.notes));
+      // If cloud has NO notes bro but we have notes bro, KEEP ours bro!
+      if(d && (!d.notes || d.notes.length===0) && notes && notes.length>0){
+        d.notes = JSON.parse(JSON.stringify(notes));
+      }
+      return _oApply(d);
+    };
+    _nApply.__v55=true; window.applyCloudData=_nApply;
+  }
+
+  // 4. Fix addNote bro - use guarded save bro!
+  window.addNoteAuto = function(t){
+    var txt=(t||'').trim(); if(!txt) return;
+    notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()});
+    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    window.save();
+  };
+  window.addNoteManual = function(){
+    var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim();
+    if(!t){ alert('Write note'); return; }
+    window.addNoteAuto(t);
+    try{ if(el) el.value=''; }catch(e){}
+  };
+
+  console.log('V55 FINAL ON BRO - WIPER KILLED!');
+})();
+</script>
 </body>
 </html>
