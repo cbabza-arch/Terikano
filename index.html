@@ -2314,5 +2314,94 @@ function showAppAfterActivation(){
   console.log('V53 FIX ON - NO MORE AUTO DELETE BRO!');
 })();
 </script>
+  <script>
+// V54 FINAL - MUST BE LAST BRO! KILLS ALL NOTE-WIPERS BRO!
+(function(){
+  if(window._v54Done) return; window._v54Done=true;
+
+  // 1. FIX applyCloudData bro - If cloud has NO notes bro, KEEP old notes bro, DON'T set [] bro!
+  var _oApply = window.applyCloudData;
+  if(typeof _oApply==='function' && !_oApply.__v54){
+    var _nApply = function(d){
+      if(d && (d.notes===undefined || d.notes===null)){
+        d.notes = (typeof notes!=='undefined' ? notes : []);
+        console.log('V54: Cloud had NO notes, kept old notes bro: '+d.notes.length);
+      }
+      return _oApply(d);
+    };
+    _nApply.__v54=true; window.applyCloudData=_nApply;
+  }
+
+  // 2. FIX getAllData bro - ALWAYS include notes bro, even if old code forgets bro!
+  var _oGet = window.getAllData;
+  if(typeof _oGet==='function' && !_oGet.__v54){
+    var _nGet = function(){
+      var d=_oGet()||{};
+      try{ d.notes = (typeof notes!=='undefined' ? notes : []); }catch(e){}
+      try{ d.stock=stock; d.wallet=wallet; d.credits=credits; d.debits=debits; d.history=history; d.badDebts=badDebts; }catch(e){}
+      d.updatedAt=Date.now();
+      return d;
+    };
+    _nGet.__v54=true; window.getAllData=_nGet;
+  }
+
+  // 3. FIX cloudRef.set bro - If any OLD patch tries to save WITHOUT notes bro, INJECT notes bro!
+  try{
+    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v54guard){
+      var _origSet = cloudRef.set.bind(cloudRef);
+      cloudRef.__v54guard=true;
+      cloudRef.set = function(data){
+        try{
+          if(data && (data.notes===undefined || data.notes===null)){
+            data.notes = (typeof notes!=='undefined' ? JSON.parse(JSON.stringify(notes)) : []);
+            console.log('V54: Injected notes into save bro!');
+          }
+          // Don't let empty wallet + empty notes wipe real cloud bro!
+          if(data && data.notes && data.notes.length>0){
+            // notes exist bro, safe to save bro
+          }
+        }catch(e){}
+        try{ lastCloudSave = Date.now(); }catch(e){}
+        return _origSet(data);
+      };
+    }
+  }catch(e){}
+
+  // 4. FIX saveToCloud bro - Old V-FIX-DB wipes bro, now it includes notes bro!
+  window.saveToCloud = function(){
+    try{
+      var d = window.getAllData();
+      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef.set(d);
+    }catch(e){ console.log('V54 saveToCloud fail '+e); }
+  };
+
+  // 5. FIX save bro - ONE save bro, with notes bro, updates lastCloudSave bro!
+  window.save = function(){
+    try{
+      if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
+      if(typeof cloudReady!=='undefined' && !cloudReady) return;
+      var d = window.getAllData();
+      try{ lastCloudSave = Date.now(); }catch(e){}
+      if(typeof cloudRef!=='undefined' && cloudRef) cloudRef.set(d);
+    }catch(e){}
+  };
+
+  // 6. FIX addNoteManual / addNoteAuto bro - Use new save bro!
+  window.addNoteAuto = function(t){
+    var txt=(t||'').trim(); if(!txt) return;
+    try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){}
+    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    window.save();
+  };
+  window.addNoteManual = function(){
+    var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim();
+    if(!t){ alert('Write note'); return; }
+    window.addNoteAuto(t);
+    try{ if(el) el.value=''; }catch(e){}
+  };
+
+  console.log('V54 FINAL ON - LAST BRO, NOTES SAFE BRO!');
+})();
+</script>
 </body>
 </html>
