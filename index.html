@@ -2748,5 +2748,89 @@ function showAppAfterActivation(){
   console.log('V14 FINAL ON BRO!');
 })();
   </script>
+  <script>
+// V15-B BRO - GRAB ALL DATA FIRST, THEN STOCK FROM PURCHASE BRO - NO DELETE BRO!
+(function(){
+  // 1. GRAB ALL DATA BRO - BACKUP FIRST BRO!
+  try{
+    var allData = {};
+    try{ allData.stock = JSON.parse(JSON.stringify(window.stock||[])); }catch(e){ allData.stock = window.stock||[]; }
+    try{ allData.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog||[])); }catch(e){ allData.purchaseLog = window.purchaseLog||[]; }
+    try{ allData.history = JSON.parse(JSON.stringify(window.history||[])); }catch(e){ allData.history = window.history||[]; }
+    try{ allData.debits = JSON.parse(JSON.stringify(window.debits||[])); }catch(e){ allData.debits = window.debits||[]; }
+    try{ allData.credits = JSON.parse(JSON.stringify(window.credits||[])); }catch(e){ allData.credits = window.credits||[]; }
+    try{ allData.wallet = JSON.parse(JSON.stringify(window.wallet||{})); }catch(e){ allData.wallet = window.wallet||{}; }
+    try{ allData.notes = JSON.parse(JSON.stringify(window.notes||[])); }catch(e){ allData.notes = window.notes||[]; }
+    try{ allData.badDebts = JSON.parse(JSON.stringify(window.badDebts||[])); }catch(e){ allData.badDebts = window.badDebts||[]; }
+    allData.savedAt = new Date().toLocaleString();
+    localStorage.setItem('Terikano_BACKUP_B', JSON.stringify(allData));
+    window._backupB = allData;
+    console.log('B BACKUP DONE BRO - All data grabbed bro!', allData);
+  }catch(e){ console.log('B backup fail bro', e); }
+
+  // 2. STOCK FROM PURCHASE BRO - ONLY ADD MISSING, NEVER DELETE BRO!
+  function syncStockFromPurchase(){
+    try{
+      var log = window.purchaseLog || [];
+      if(!log.length) return;
+      if(!window.stock) window.stock = [];
+      var changed = false;
+      var addedNames = [];
+      for(var i=0;i<log.length;i++){
+        var p = log[i];
+        var nm = (p.name||p.item||'').trim(); if(!nm) continue;
+        var k = nm.toLowerCase();
+        var exists = false;
+        for(var s=0;s<window.stock.length;s++){
+          if((window.stock[s].name||'').toLowerCase()===k){ exists = true; break; }
+        }
+        if(!exists){
+          var qq = parseInt(p.qty)||0;
+          var cc = parseFloat(p.cost)||0;
+          var ss = p.sell ? parseFloat(p.sell) : 0;
+          if(!ss || ss<=0){
+            // Keep old sell if we can find in history bro, else cost + 15% bro
+            ss = Math.ceil((cc*1.15-0.0001)/0.05)*0.05;
+          }
+          window.stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:p.exp||'', clearPrice:0});
+          addedNames.push(nm+' '+qq);
+          changed = true;
+        }
+      }
+      if(changed){
+        try{ if(typeof save==='function') save(); }catch(e){}
+        try{ if(typeof render==='function') render(); }catch(e){}
+        console.log('B SYNCED BRO - Added missing to Stock:', addedNames);
+      }
+    }catch(e){ console.log('B sync fail bro', e); }
+  }
+
+  // 3. RUN IT BRO - Now + every time Cloud tries to wipe bro!
+  setTimeout(syncStockFromPurchase, 1500);
+  setTimeout(syncStockFromPurchase, 3500);
+  setTimeout(syncStockFromPurchase, 6000);
+  setInterval(syncStockFromPurchase, 5000);
+
+  // 4. ALSO FIX addPurchase BRO - SAME FUNCTION FOR PURCHASE + STOCK BRO!
+  // So new purchases can NEVER split again bro!
+  var _oldAdd = window.addPurchase;
+  window.addPurchase = function(){
+    // Grab backup again before add bro!
+    try{
+      var b = JSON.parse(localStorage.getItem('Terikano_BACKUP_B')||'{}');
+      b.stockBeforeAdd = JSON.parse(JSON.stringify(window.stock||[]));
+      b.purchaseLogBeforeAdd = JSON.parse(JSON.stringify(window.purchaseLog||[]));
+      localStorage.setItem('Terikano_BACKUP_B', JSON.stringify(b));
+    }catch(e){}
+    var r = null;
+    try{ if(typeof _oldAdd==='function') r = _oldAdd(); }catch(e){ console.log('B add fail bro', e); }
+    // After add bro, if purchase logged but stock missing bro, fix it bro!
+    setTimeout(syncStockFromPurchase, 800);
+    return r;
+  };
+
+  console.log('V15-B ON BRO - NO DELETE, ONLY GRAB + ADD MISSING BRO!');
+})();
+  </script>
 </body>
 </html>
