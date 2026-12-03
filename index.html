@@ -2830,5 +2830,95 @@ function showAppAfterActivation(){
   console.log('V20-MERGE ON BRO - STOCK MUST EQUAL PURCHASE BRO!');
 })();
 </script>
+  <script>
+// V22-SINGLE-SAVE BRO - FROM YOUR FULL CODE BRO! MUST BE LAST BRO!
+(function(){
+  if(window._v22Done) return; window._v22Done=true;
+
+  // 1. KILL SUPER SAVE BRO - It was wiping purchaseLog every 2 sec bro!
+  // We cannot kill its interval ID bro, so we override window.save to a SAFE save bro!
+  // And we block cloudRef.set if it has NO purchaseLog but we HAVE purchaseLog bro!
+
+  // 2. FIX getAllData BRO - MUST include purchaseLog bro!
+  var _origGet = window.getAllData;
+  window.getAllData = function(){
+    var d = null;
+    try{ if(typeof _origGet==='function') d = _origGet(); }catch(e){}
+    if(!d) d = {};
+    try{
+      d.stock = (typeof stock!=='undefined' ? stock : []);
+      d.wallet = (typeof wallet!=='undefined' ? wallet : {});
+      d.credits = (typeof credits!=='undefined' ? credits : []);
+      d.debits = (typeof debits!=='undefined' ? debits : []);
+      d.history = (typeof history!=='undefined' ? history : []);
+      d.notes = (typeof notes!=='undefined' ? notes : []);
+      d.badDebts = (typeof badDebts!=='undefined' ? badDebts : []);
+      d.storeName = (typeof storeName!=='undefined' ? storeName : 'TERIKANO STORE');
+      // THIS WAS MISSING BRO!
+      d.purchaseLog = (typeof window.purchaseLog!=='undefined' ? window.purchaseLog : (typeof purchaseLog!=='undefined' ? purchaseLog : []));
+      d.updatedAt = Date.now();
+    }catch(e){}
+    return d;
+  };
+
+  // 3. FIX applyCloudData BRO - MUST load purchaseLog bro!
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    try{
+      if(d && d.purchaseLog && d.purchaseLog.length){
+        try{ window.purchaseLog = JSON.parse(JSON.stringify(d.purchaseLog)); }catch(e){ window.purchaseLog = d.purchaseLog; }
+        try{ purchaseLog = window.purchaseLog; }catch(e){}
+      }
+    }catch(e){}
+    var r = null;
+    try{ if(typeof _origApply==='function') r = _origApply.apply(this, arguments); }catch(e){}
+    // After orig apply, restore purchaseLog again bro - orig apply does NOT set it bro!
+    try{
+      if(d && d.purchaseLog && d.purchaseLog.length){
+        window.purchaseLog = JSON.parse(JSON.stringify(d.purchaseLog));
+        try{ purchaseLog = window.purchaseLog; }catch(e){}
+      }
+    }catch(e){}
+    try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
+    return r;
+  };
+
+  // 4. SINGLE SAFE SAVE BRO - NO 2-sec interval bro, only on add / sale bro!
+  window.save = function(){
+    try{
+      if(window._v22Saving) return; window._v22Saving=true;
+      setTimeout(function(){ window._v22Saving=false; }, 1000);
+      var d = window.getAllData();
+      try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
+      if(typeof cloudRef!=='undefined' && cloudRef){
+        cloudRef.set(d).catch(function(){});
+        try{ lastCloudSave = Date.now(); }catch(e){}
+      }
+    }catch(e){}
+  };
+  window.saveCloudFixed = window.save;
+  window.saveToCloud = function(){ window.save(); return Promise.resolve(true); };
+
+  // 5. GUARD cloudRef.set BRO - NEVER save WITHOUT purchaseLog if we HAVE it bro!
+  try{
+    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v22guarded){
+      cloudRef.__v22guarded=true;
+      var _oSet = cloudRef.set.bind(cloudRef);
+      cloudRef.set = function(d){
+        try{
+          var haveLog = (typeof window.purchaseLog!=='undefined' && window.purchaseLog && window.purchaseLog.length);
+          if(haveLog && d && (!d.purchaseLog || !d.purchaseLog.length)){
+            d.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog));
+            console.log('V22 GUARD BRO - Added missing purchaseLog to save bro: '+d.purchaseLog.length);
+          }
+        }catch(e){}
+        return _oSet(d);
+      };
+    }
+  }catch(e){}
+
+  console.log('V22 SINGLE SAVE LOADED BRO - purchaseLog now saved + loaded bro!');
+})();
+</script>
 </body>
 </html>
