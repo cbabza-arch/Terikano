@@ -2165,696 +2165,237 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// FINAL DOOR GUARD - BLOCKS EVERY SAVE, EVEN SUPER SAVE - FIXED: Now saves backup first
+// V50 ULTIMATE - ALL VERSIONS IN ONE BRO - ZERO setInterval BRO - NO DUPLICATES BRO!
 (function(){
-  function guardCloud(){
-    try{
-      if(typeof cloudRef === 'undefined' || !cloudRef || cloudRef._guarded) return;
-      var _origSet = cloudRef.set.bind(cloudRef);
-      cloudRef._guarded = true;
-      cloudRef.set = function(d){
-        var isEmpty = !d || !d.stock || d.stock.length === 0;
-        if(isEmpty){
-          try{
-            var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-            if(bak && bak.stock && bak.stock.length > 0){
-              console.log('DOOR GUARD: BLOCKED empty wipe! Phone has '+bak.stock.length);
-              if(typeof applyCloudData === 'function') applyCloudData(bak);
-              return Promise.resolve();
-            }
-          }catch(e){}
-        } else {
-          try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
-        }
-        return _origSet(d);
-      };
-      console.log('DOOR GUARD ON');
-    }catch(e){}
-  }
-  setInterval(guardCloud, 500);
-  guardCloud();
-})();
-</script>
-<script>
-// V-HIDE-COST-STAFF-V2-FIXED
-(function(){
-  var style = document.createElement('style');
-  style.innerHTML = `
-    body.staff-mode #secStock table th:nth-child(2),
-    body.staff-mode #secStock table td:nth-child(2){ display:none !important; }
-    body.staff-mode #p_cost,
-    body.staff-mode #e_cost{ display:none !important; }
-    body.staff-mode .accHead[data-sec="secPurchase"]{ display:none !important; }
-  `;
-  document.head.appendChild(style);
-  function checkStaff(){
-    try{
-      if(typeof isStaff==='function' && isStaff()) document.body.classList.add('staff-mode');
-      else document.body.classList.remove('staff-mode');
-    }catch(e){}
-  }
-  var _oldRender = window.render;
-  if(typeof _oldRender==='function' && !_oldRender.__hideFixed){
-    var _nr = function(){ var r = _oldRender.apply(this, arguments); checkStaff(); return r; };
-    _nr.__hideFixed = true; window.render = _nr;
-  }
-  var _oldOpen = window.openSection;
-  if(typeof _oldOpen==='function' && !_oldOpen.__hideFixed){
-    var _no = function(){ var r = _oldOpen.apply(this, arguments); checkStaff(); return r; };
-    _no.__hideFixed = true; window.openSection = _no;
-  }
-  setTimeout(checkStaff, 1000);
-  console.log('V-HIDE-COST-FIXED ON');
-})();
-</script>
-<script>
-// V-BLOCK-OVERSPEND-V2 - FIXED: Allows CREDIT / DEBIT / PAY LATER - Old one blocked Credit!
-(function(){
-  function hook(){
-    var _real = window.addPurchase;
-    if(typeof _real!=='function' || _real.__overFixed2){ if(typeof _real!=='function') setTimeout(hook, 500); return; }
-    var _nw = function(){
-      try{
-        if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
-        var costEl = document.getElementById('p_cost');
-        var qtyEl = document.getElementById('p_qty');
-        var payEl = document.getElementById('p_pay');
-        var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
-        var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
-        var pay = payEl ? (payEl.value+'').toLowerCase() : 'cash';
-        var total = cost * qty;
-        if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1 || pay.indexOf('account')!==-1 || pay.indexOf('owe')!==-1){
-          return _real.apply(this, arguments);
-        }
-        var have = (typeof wallet!=='undefined' && wallet) ? (pay==='bank' ? (wallet.bank||0) : (wallet.cash||0)) : 0;
-        var label = pay==='bank' ? 'BANK' : 'CASH';
-        if(total > have + 0.001){
-          alert('❌ NOT ENOUGH '+label+' BRO!\n\nWant: $'+total.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nShort: $'+(total-have).toFixed(2)+'\n\nUse CREDIT / DEBIT or lower Qty.');
-          return false;
-        }
-      }catch(e){}
-      return _real.apply(this, arguments);
-    };
-    _nw.__overFixed2 = true; window.addPurchase = _nw;
-    console.log('V-BLOCK-OVERSPEND-V2 ON - Credit allowed');
-  }
-  hook();
-})();
-</script>
-<script>
-// FINAL-ROOT-FIX - Rebuilds Stock from HISTORY + Saves purchaseLog to Cloud - FIXED: 1x ONLY, backup MERGE not wipe bro
-(function(){
-  try{
-    var _origGet = window.getAllData;
-    if(typeof _origGet==='function' && !_origGet.__fixed){
-      var _nw = function(){ var d = _origGet(); try{ d.purchaseLog = window.purchaseLog||[]; d.cart = window.cart||[]; }catch(e){} return d; };
-      _nw.__fixed = true; window.getAllData = _nw;
-    }
-  }catch(e){}
-  try{
-    var _origApply = window.applyCloudData;
-    if(typeof _origApply==='function' && !_origApply.__fixed){
-      var _na = function(d){ var r = _origApply(d); try{ if(d && d.purchaseLog) { window.purchaseLog = d.purchaseLog; localStorage.setItem('purchaseLog', JSON.stringify(d.purchaseLog)); } }catch(e){} return r; };
-      _na.__fixed = true; window.applyCloudData = _na;
-    }
-  }catch(e){}
-  function rebuildFromHistory(){
-    try{
-      if(typeof stock==='undefined' || typeof history==='undefined') return;
-      if(stock.length>0) return;
-      if(!history || history.length===0) return;
-      var map = {};
-      var pl = window.purchaseLog||[];
-      try{ var ls = JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(ls.length>pl.length) pl = ls; }catch(e){}
-      if(pl.length>0){
-        for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; }
-      } else {
-        for(var h=0;h<history.length;h++){ var hh=history[h]; if(hh.type!=='PURCHASE' && hh.type!=='DEBIT') continue; var m=(hh.detail||'').match(/Bought\s+(\d+)\s+x\s+(.+?)\s+from/i); if(!m) continue; var qty=parseInt(m[1])||0; var name=m[2].trim(); var tot=Math.abs(hh.amount||0); var cost=qty>0? tot/qty : 0; var kk=name.toLowerCase(); if(!map[kk]) map[kk]={name:name,cost:cost,sell:Math.round(cost*1.3*20)/20,qty:0,exp:'',clearPrice:0}; map[kk].qty+=qty; }
-      }
-      var newStock = Object.keys(map).map(function(k){ return map[k]; });
-      if(newStock.length===0) return;
-      stock = newStock; window.stock = newStock;
-      // FIXED BRO: MERGE backup, NOT wipe bro! Keep credits, purchaseLog, notes bro!
-      try{ var _oldBak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}'); _oldBak.stock=newStock; _oldBak.wallet=wallet; _oldBak.debits=debits; _oldBak.history=history; if(window.purchaseLog) _oldBak.purchaseLog=window.purchaseLog; if(typeof credits!=='undefined') _oldBak.credits=credits; localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(_oldBak)); }catch(e){}
-      console.log('REBUILT STOCK from History/PurchaseLog:', newStock.length);
-      if(typeof render==='function') render();
-      if(typeof renderDashboard==='function') renderDashboard();
-      if(typeof save==='function') setTimeout(function(){ try{ save(); }catch(e){} }, 800);
-      alert('✅ REBUILT BRO!\n\nStock was empty, I rebuilt '+newStock.length+' items from your Purchases in Cloud!\n\n'+newStock.map(function(s){ return s.name+' x'+s.qty; }).join('\n')+'\n\nDashboard + Stock should show now!');
-    }catch(e){ console.log('rebuild err', e); }
-  }
-  setTimeout(rebuildFromHistory, 3500);
-  setTimeout(rebuildFromHistory, 6000);
-  document.addEventListener('click', function(e){ var t=e.target.textContent||''; if(t.indexOf('Stock')!==-1 || t.indexOf('Dashboard')!==-1) setTimeout(rebuildFromHistory, 500); });
-  console.log('FINAL-ROOT-FIX ON - 1x ONLY BRO');
-})();
-</script>
-<script>
-// FINAL DOOR GUARD - BLOCKS EVERY SAVE, EVEN SUPER SAVE - FIXED: Now saves backup first
-(function(){
-  function guardCloud(){
-    try{
-      if(typeof cloudRef === 'undefined' || !cloudRef || cloudRef._guarded) return;
-      var _origSet = cloudRef.set.bind(cloudRef);
-      cloudRef._guarded = true;
-      cloudRef.set = function(d){
-        var isEmpty = !d || !d.stock || d.stock.length === 0;
-        if(isEmpty){
-          try{
-            var bak = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-            if(bak && bak.stock && bak.stock.length > 0){
-              console.log('DOOR GUARD: BLOCKED empty wipe! Phone has '+bak.stock.length);
-              if(typeof applyCloudData === 'function') applyCloudData(bak);
-              return Promise.resolve();
-            }
-          }catch(e){}
-        } else {
-          try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
-        }
-        return _origSet(d);
-      };
-      console.log('DOOR GUARD ON');
-    }catch(e){}
-  }
-  setInterval(guardCloud, 500);
-  guardCloud();
-})();
-</script>
-<script>
-// V-HIDE-COST-STAFF-V2-FIXED
-(function(){
-  var style = document.createElement('style');
-  style.innerHTML = `
-    body.staff-mode #secStock table th:nth-child(2),
-    body.staff-mode #secStock table td:nth-child(2){ display:none !important; }
-    body.staff-mode #p_cost,
-    body.staff-mode #e_cost{ display:none !important; }
-    body.staff-mode .accHead[data-sec="secPurchase"]{ display:none !important; }
-  `;
-  document.head.appendChild(style);
-  function checkStaff(){
-    try{
-      if(typeof isStaff==='function' && isStaff()) document.body.classList.add('staff-mode');
-      else document.body.classList.remove('staff-mode');
-    }catch(e){}
-  }
-  var _oldRender = window.render;
-  if(typeof _oldRender==='function' && !_oldRender.__hideFixed){
-    var _nr = function(){ var r = _oldRender.apply(this, arguments); checkStaff(); return r; };
-    _nr.__hideFixed = true; window.render = _nr;
-  }
-  var _oldOpen = window.openSection;
-  if(typeof _oldOpen==='function' && !_oldOpen.__hideFixed){
-    var _no = function(){ var r = _oldOpen.apply(this, arguments); checkStaff(); return r; };
-    _no.__hideFixed = true; window.openSection = _no;
-  }
-  setTimeout(checkStaff, 1000);
-  console.log('V-HIDE-COST-FIXED ON');
-})();
-</script>
-<script>
-// V-BLOCK-OVERSPEND-V2 - FIXED: Allows CREDIT / DEBIT / PAY LATER - Old one blocked Credit!
-(function(){
-  function hook(){
-    var _real = window.addPurchase;
-    if(typeof _real!=='function' || _real.__overFixed2){ if(typeof _real!=='function') setTimeout(hook, 500); return; }
-    var _nw = function(){
-      try{
-        if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
-        var costEl = document.getElementById('p_cost');
-        var qtyEl = document.getElementById('p_qty');
-        var payEl = document.getElementById('p_pay');
-        var cost = costEl ? (parseFloat(costEl.value)||0) : 0;
-        var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
-        var pay = payEl ? (payEl.value+'').toLowerCase() : 'cash';
-        var total = cost * qty;
-        if(pay.indexOf('credit')!==-1 || pay.indexOf('debit')!==-1 || pay.indexOf('later')!==-1 || pay.indexOf('account')!==-1 || pay.indexOf('owe')!==-1){
-          return _real.apply(this, arguments);
-        }
-        var have = (typeof wallet!=='undefined' && wallet) ? (pay==='bank' ? (wallet.bank||0) : (wallet.cash||0)) : 0;
-        var label = pay==='bank' ? 'BANK' : 'CASH';
-        if(total > have + 0.001){
-          alert('❌ NOT ENOUGH '+label+' BRO!\n\nWant: $'+total.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nShort: $'+(total-have).toFixed(2)+'\n\nUse CREDIT / DEBIT or lower Qty.');
-          return false;
-        }
-      }catch(e){}
-      return _real.apply(this, arguments);
-    };
-    _nw.__overFixed2 = true; window.addPurchase = _nw;
-    console.log('V-BLOCK-OVERSPEND-V2 ON - Credit allowed');
-  }
-  hook();
-})();
-</script>
-<script>
-// V7 - FIX DEBIT Purchase - Use REAL p_supplier, not supplierName
-(function(){
-  window.addPurchase = function(){
-    try{
-      var nEl=document.getElementById('p_name');
-      var cEl=document.getElementById('p_cost');
-      var sEl=document.getElementById('p_sell');
-      var qEl=document.getElementById('p_qty');
-      var eEl=document.getElementById('p_exp');
-      var payEl=document.getElementById('p_pay');
-      var supEl=document.getElementById('p_supplier');
-      var n=nEl?nEl.value.trim():'';
-      var c=parseFloat(cEl?cEl.value:0)||0;
-      var s=parseFloat(sEl?sEl.value:0)||0;
-      var q=parseInt(qEl?qEl.value:0)||0;
-      var e=eEl?eEl.value:'';
-      var pay=payEl?payEl.value:'cash';
-      var supp=supEl?supEl.value.trim():'';
-      if(!supp) supp='Wholesaler';
-      if(!n||c<=0||s<=0||q<=0){ alert('Fill all'); return; }
-      var raw=c*q;
-      var tot=window.round5?window.round5(raw):raw;
-      if(pay==='debit'){
-        if(typeof debits==='undefined') debits=[];
-        debits.push({supplier:supp, item:n, amount:tot, qty:q});
-        if(typeof addHist==='function') addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp, tot);
-      } else {
-        if(!wallet || wallet[pay]===undefined){ alert('No wallet '+pay); return; }
-        if(wallet[pay]<tot){ alert('Not enough '+pay); return; }
-        wallet[pay]-=tot;
-        if(typeof addHist==='function') addHist('PURCHASE','Bought '+q+' x '+n+' from '+supp+' paid '+pay.toUpperCase(), -tot);
-      }
-      var f=null;
-      try{ f=stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); }); }catch(e){}
-      if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
-      else { stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0}); }
-      try{
-        if(!window.purchaseLog) window.purchaseLog=[];
-        window.purchaseLog.unshift({id:Date.now(), name:n, cost:c, qty:q, total:tot, pay:pay, supplier:supp, date:new Date().toLocaleString()});
-        localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog));
-      }catch(e){}
-      try{ if(typeof save==='function') save(); }catch(e){}
-      try{ if(typeof render==='function') render(); }catch(e){}
-      try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
-      try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
-      try{ if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(sEl){ sEl.value=''; sEl.dataset.overridden=''; } if(qEl) qEl.value='1'; if(eEl) eEl.value=''; if(payEl) payEl.value='cash'; if(typeof showDebitBox==='function') showDebitBox(); }catch(e){}
-      alert('Added! '+q+' x '+n+' on '+pay.toUpperCase()+' from '+supp);
-    }catch(err){ alert('V7 Purchase failed: '+err.message); console.log('V7 fail', err); }
-  };
-  console.log('V7 DEBIT FIX LOADED - Uses p_supplier');
-})();
-</script>
-<script>
-// V29 - FIX V28 BUG BRO - FLIP AMOUNT TOO, NOT JUST TYPE BRO - NO FLASH BRO
-(function(){
-  function patch(){
-    if(typeof window.renderLedger!=='function' || window.renderLedger.__v29) return;
-    var _orig = window.renderLedger;
-    var _new = function(){
-      var backup = [];
-      try{
-        if(typeof ledFilter!=='undefined' && (ledFilter==='profit' || ledFilter==='debit')){
-          if(typeof history!=='undefined' && history){
-            history.forEach(function(h){
-              var isPR = h && h.type==='RETURN' && (h.detail||'').indexOf('Returned')!==-1 && ((h.detail||'').indexOf('Less Debit')!==-1 || (h.detail||'').indexOf('Refund to')!==-1);
-              if(isPR){
-                backup.push({h:h, type:h.type, amount:h.amount});
-                h.type = (ledFilter==='profit') ? 'SALE' : 'DEBIT PAID';
-                h.amount = Math.abs(h.amount);
-              }
-            });
-          }
-        }
-        var r = _orig.apply(this, arguments);
-        backup.forEach(function(b){ b.h.type = b.type; b.h.amount = b.amount; });
-        return r;
-      }catch(e){
-        backup.forEach(function(b){ try{ b.h.type = b.type; b.h.amount = b.amount; }catch(err){} });
-        return _orig.apply(this, arguments);
-      }
-    };
-    _new.__v29 = true;
-    window.renderLedger = _new;
-    console.log('V29 PATCHED - AMOUNT FIXED BRO');
-  }
-  patch();
-  setInterval(patch, 1000);
-})();
-</script>
-  <script>
-// V47 FINAL COMBINED - V41 + V42 + V45 IN ONE BRO - ZERO setInterval BRO - NO FLICKER BRO!
-(function(){
-  // ===== V41 - QTY BRO - NO INTERVAL BRO! =====
-  function setupQty(el){
-    if(!el || el._v47) return;
-    el._v47 = true;
-    el.placeholder = 'QTY';
-    el.setAttribute('inputmode','numeric');
-    el.addEventListener('focus', function(){
-      if(el.value===''){ try{ el.value='1'; }catch(e){} }
-      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
-    }, true);
-    el.addEventListener('click', function(){
-      if(el.value===''){ try{ el.value='1'; }catch(e){} }
-      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
-    }, true);
-    el.addEventListener('blur', function(){ if(el.value==='') el.placeholder='QTY'; }, true);
-  }
-  // Run on tap bro, not interval bro!
-  document.addEventListener('click', function(){
-    var q = document.getElementById('s_qty');
-    var pq = document.getElementById('p_qty');
-    if(q) setupQty(q);
-    if(pq) setupQty(pq);
-  });
-
-  // ===== V42 - MILLS CASH ON SPOT BRO - NO INTERVAL BRO! =====
-  var origSell = window.sellToMills;
-  var millsBoxDone = false;
-  function addMillsBox(){
-    if(millsBoxDone) return;
-    var info = document.getElementById('millsInfo');
-    if(!info) return;
-    if(document.getElementById('v47_mills_box')){ millsBoxDone=true; return; }
-    millsBoxDone = true;
-    var div = document.createElement('div');
-    div.id = 'v47_mills_box';
-    div.style.cssText = 'margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
-    div.innerHTML = '<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v47_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v47_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div><div style="font-size:12px;color:#666;">Pick cash -> Count -> Type here -> THEN press SELL ALL COCO bro!</div>';
-    info.parentNode.insertBefore(div, info.nextSibling);
-    var cashEl = document.getElementById('v47_mills_cash');
-    var diffEl = document.getElementById('v47_mills_diff');
-    cashEl.addEventListener('input', function(){
-      var est = 0; try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
-      if(!cashEl.value){ diffEl.innerHTML = 'Estimate: $'+est.toFixed(2)+' bro - No override, will use Estimate bro.'; }
-      else{
-        var act = parseFloat(cashEl.value)||0;
-        var d = act - est;
-        diffEl.innerHTML = 'Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(d>=0?'+':'')+'$'+d.toFixed(2)+' bro';
-      }
-    });
-  }
-  // Only when you open COCO section bro!
-  document.addEventListener('click', function(e){
-    var t = (e.target.innerText||'') + (e.target.textContent||'');
-    if(t.indexOf('COCO')!==-1 || t.indexOf('MILLS')!==-1){ setTimeout(addMillsBox, 300); }
-  });
-
-  if(!window._v47SellWrapped){
-    window._v47SellWrapped = true;
-    window.sellToMills = function(){
-      var est=0, kg=0;
-      try{ est = (typeof millsVal==='function') ? millsVal() : 0; }catch(e){}
-      try{ kg = (typeof cocoKg==='function') ? cocoKg() : 0; }catch(e){}
-      if(kg<=0){ alert('No Coco'); return; }
-      var cashEl = document.getElementById('v47_mills_cash');
-      var s = cashEl ? cashEl.value.trim() : '';
-      var actual = s ? (parseFloat(s)||0) : 0;
-      if(!s || actual<=0){ return origSell(); }
-      if(!confirm('MILLS CASH OVERRIDE BRO!\n\nEstimate: $'+est.toFixed(2)+'\nActual Cash: $'+actual.toFixed(2)+'\nDiff: $'+(actual-est).toFixed(2)+'\n\nOK to save ACTUAL $'+actual.toFixed(2)+' to Cash bro?')) return;
-      wallet.cash += actual;
-      var g1=wallet.g1, g2=wallet.g2; wallet.g1=0; wallet.g2=0;
-      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+' Diff $'+(actual-est).toFixed(2)+')', actual);
-      if(typeof save==='function') save();
-      if(typeof updateWallet==='function') updateWallet();
-      if(typeof renderDashboard==='function') renderDashboard();
-      if(cashEl) cashEl.value='';
-      alert('Sold '+kg.toFixed(4)+' kg for ACTUAL $'+actual.toFixed(2)+' bro!');
-    };
-  }
-
-  // ===== V45 - COCO PRO HEADER BRO - NO INTERVAL BRO! =====
-  var lastKey = '', proBuilt = false;
-  function buildPro(){
-    var all = document.querySelectorAll('div, span, h3');
-    var target = null;
-    for(var i=0;i<all.length;i++){
-      var t = (all[i].innerText||'').trim();
-      if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')!==-1 && all[i].querySelectorAll('div').length>0){ target=all[i]; break; }
-      if(t.indexOf('COCO LEDGER')===0 && t.length<250 && t.indexOf('RETURN')===-1 && all[i].querySelectorAll('div').length===0){ target=all[i]; break; }
-    }
-    if(!target) return;
-    var txt = target.innerText||'';
-    if(txt.indexOf('PRO')!==-1 && proBuilt) return; // Already built bro, DO NOT REBUILD bro! NO FLICKER bro!
-    var mIn = txt.match(/IN \$([\d\.\-]+)/);
-    var mOut = txt.match(/OUT \$([\d\.\-]+)/);
-    if(!mIn || !mOut) return;
-    var inn = parseFloat(mIn[1])||0, out = parseFloat(mOut[1])||0;
-    var key = inn+'|'+out;
-    if(key===lastKey && proBuilt) return;
-    lastKey = key; proBuilt = true;
-    var profit = out - inn;
-    var col = profit>=0 ? '#1b5e20' : '#c62828';
-    var sign = profit>=0 ? '+' : '';
-    target.style.cssText = 'background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
-    target.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div><button onclick="document.getElementById(\'secLedger\').classList.add(\'hidden\');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;">✕ EXIT</button></div><div style="display:flex;gap:8px;margin-top:10px;text-align:center;"><div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$'+inn.toFixed(2)+'</div></div><div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$'+out.toFixed(2)+'</div></div><div style="flex:1;background:'+col+';color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">'+sign+'$'+profit.toFixed(2)+'</div></div></div><div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>';
-  }
-  document.addEventListener('click', function(e){
-    var t = (e.target.innerText||'') + (e.target.textContent||'');
-    if(t.indexOf('Coco')!==-1 || t.indexOf('LEDGER')!==-1){ setTimeout(buildPro, 400); }
-  });
-  // Reset proBuilt when new sale happens bro, so next time it rebuilds once bro!
-  var _origRender = window.renderLedger;
-  if(typeof _origRender==='function' && !window._v47Wrapped){
-    window._v47Wrapped = true;
-    window.renderLedger = function(){ var r = _origRender.apply(this, arguments); proBuilt = false; setTimeout(buildPro, 300); return r; };
-  }
-
-  console.log('V47 ON BRO - COMBINED, ZERO INTERVAL, NO FLICKER BRO!');
-})();
-</script>
-  <script>
-// V49 FULL COLLECTION - V36+V37+V39+V40+V41+V42+V44+V45 IN ONE BRO - ZERO setInterval BRO!
-(function(){
-  if(window._v49Done) return; window._v49Done = true;
+  if(window._v50Done) return; window._v50Done = true;
   var CLOUD_REF = 'shop';
 
-  // ===== V37 - DELETE GREEN FLOATING BADGE BRO + BLUE BAND OFFLINE BRO! =====
-  function killGreenBadge(){
-    var a = document.getElementById('v36Net'); if(a) a.remove();
-    var b = document.getElementById('v35Net'); if(b) b.remove();
-  }
-  function updateBlueBand(){
-    try{
-      var all = document.querySelectorAll('div, span, p');
-      for(var i=0;i<all.length;i++){
-        var t = all[i].innerText||'';
-        if(t.indexOf('Cloud:')!==-1 && t.indexOf('Synced')!==-1){
-          if(!navigator.onLine){
-            // Don't rewrite every time bro - only if not already orange bro! No flicker bro!
-            if(all[i].innerText.indexOf('OFFLINE')===-1){
-              all[i].innerText = '🟠 OFFLINE - Saved to phone, will sync when internet back';
-              all[i].style.background = '#ff9800';
-            }
-          }
-          break;
-        }
-      }
+  // ===== V37 - KILL GREEN BADGE + BLUE BAND OFFLINE BRO =====
+  function killGreen(){ var a=document.getElementById('v36Net'); if(a) a.remove(); var b=document.getElementById('v35Net'); if(b) b.remove(); }
+  function blueBand(){
+    try{ var all=document.querySelectorAll('div, span, p');
+      for(var i=0;i<all.length;i++){ var t=all[i].innerText||''; if(t.indexOf('Cloud:')!==-1 && t.indexOf('Synced')!==-1){ if(!navigator.onLine && t.indexOf('OFFLINE')===-1){ all[i].innerText='🟠 OFFLINE - Saved to phone, will sync when internet back'; all[i].style.background='#ff9800'; } break; } }
     }catch(e){}
   }
-  killGreenBadge();
-  window.addEventListener('online', updateBlueBand);
-  window.addEventListener('offline', updateBlueBand);
-  document.addEventListener('click', function(){ killGreenBadge(); updateBlueBand(); });
+  killGreen(); window.addEventListener('online', blueBand); window.addEventListener('offline', blueBand);
+  document.addEventListener('click', function(){ killGreen(); blueBand(); });
 
-  // ===== V39+V40+V41 - QTY BRO! =====
+  // ===== QTY - V39+V40+V41 BRO =====
   function setupQty(el){
-    if(!el || el._v49) return; el._v49 = true;
-    el.placeholder = 'QTY'; el.setAttribute('inputmode','numeric');
-    el.addEventListener('focus', function(){
-      if(el.value===''){ try{ el.value='1'; }catch(e){} }
-      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
-    }, true);
-    el.addEventListener('click', function(){
-      if(el.value===''){ try{ el.value='1'; }catch(e){} }
-      setTimeout(function(){ try{ el.select(); }catch(e){} }, 50);
-    }, true);
+    if(!el || el._v50) return; el._v50=true;
+    el.placeholder='QTY'; el.setAttribute('inputmode','numeric');
+    el.addEventListener('focus', function(){ if(el.value===''){ try{ el.value='1'; }catch(e){} } setTimeout(function(){ try{ el.select(); }catch(e){} }, 50); }, true);
+    el.addEventListener('click', function(){ if(el.value===''){ try{ el.value='1'; }catch(e){} } setTimeout(function(){ try{ el.select(); }catch(e){} }, 50); }, true);
     el.addEventListener('blur', function(){ if(el.value==='') el.placeholder='QTY'; }, true);
   }
-  document.addEventListener('click', function(){
-    var q=document.getElementById('s_qty'); if(q) setupQty(q);
-    var pq=document.getElementById('p_qty'); if(pq) setupQty(pq);
-  });
-  document.addEventListener('focus', function(e){
-    if(e.target && (e.target.id==='s_qty'||e.target.id==='p_qty')) setupQty(e.target);
-  }, true);
+  document.addEventListener('click', function(){ var q=document.getElementById('s_qty'); if(q) setupQty(q); var pq=document.getElementById('p_qty'); if(pq) setupQty(pq); });
+  document.addEventListener('focus', function(e){ if(e.target && (e.target.id==='s_qty'||e.target.id==='p_qty')) setupQty(e.target); }, true);
 
-  // ===== V36 - CLOUD + OFFLINE + BLOCK EMPTY SAVE + MIGRATION ONCE BRO! =====
-  function getCloud(){
-    try{
-      if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF);
-      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
-    }catch(e){}
-    return null;
-  }
+  // ===== CLOUD - V36 + DOOR GUARD NO INTERVAL BRO =====
+  function getCloud(){ try{ if(typeof firebase!=='undefined' && firebase.database) return firebase.database().ref(CLOUD_REF); if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef; }catch(e){} return null; }
   try{ if(typeof firebase!=='undefined' && firebase.database){ firebase.database().goOnline(); firebase.database().ref(CLOUD_REF).keepSynced(true); } }catch(e){}
+  // Door Guard: wrap cloudRef.set ONCE bro, not interval bro! Blocks empty wipe bro!
+  try{
+    var cref = getCloud();
+    if(cref && !cref._v50Guard){
+      cref._v50Guard = true;
+      var _origSet = cref.set.bind(cref);
+      cref.set = function(d){
+        var isEmpty = !d || !d.stock || d.stock.length===0;
+        if(isEmpty){
+          try{ var bak=JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}'); if(bak && bak.stock && bak.stock.length>0){ if(typeof applyCloudData==='function') applyCloudData(bak); return Promise.resolve(); } }catch(e){}
+        } else { try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){} }
+        return _origSet(d);
+      };
+    }
+  }catch(e){}
 
   var _oGet = window.getAllData;
-  if(typeof _oGet==='function' && !_oGet.__v49){
-    var _nGet = function(){
-      var d = _oGet()||{};
-      try{
-        if(typeof stock!=='undefined') d.stock=stock;
-        if(typeof wallet!=='undefined') d.wallet=wallet;
-        if(typeof credits!=='undefined') d.credits=credits;
-        if(typeof debits!=='undefined') d.debits=debits;
-        if(typeof history!=='undefined') d.history=history;
-        if(typeof notes!=='undefined') d.notes=notes;
-        if(typeof badDebts!=='undefined') d.badDebts=badDebts;
-        if(typeof window.purchaseLog!=='undefined') d.purchaseLog=window.purchaseLog;
-      }catch(e){}
-      return d;
-    };
-    _nGet.__v49=true; window.getAllData=_nGet;
+  if(typeof _oGet==='function' && !_oGet.__v50){
+    var _nGet=function(){ var d=_oGet()||{}; try{ if(typeof stock!=='undefined') d.stock=stock; if(typeof wallet!=='undefined') d.wallet=wallet; if(typeof credits!=='undefined') d.credits=credits; if(typeof debits!=='undefined') d.debits=debits; if(typeof history!=='undefined') d.history=history; if(typeof notes!=='undefined') d.notes=notes; if(typeof badDebts!=='undefined') d.badDebts=badDebts; if(typeof window.purchaseLog!=='undefined') d.purchaseLog=window.purchaseLog; if(typeof window.cart!=='undefined') d.cart=window.cart; }catch(e){} return d; };
+    _nGet.__v50=true; window.getAllData=_nGet;
   }
-
+  var _oApply = window.applyCloudData;
+  if(typeof _oApply==='function' && !_oApply.__v50){
+    var _nApply=function(d){ var r=_oApply(d); try{ if(d && d.purchaseLog){ window.purchaseLog=d.purchaseLog; localStorage.setItem('purchaseLog', JSON.stringify(d.purchaseLog)); } }catch(e){} return r; };
+    _nApply.__v50=true; window.applyCloudData=_nApply;
+  }
   var _oSave = window.save;
-  if(typeof _oSave==='function' && !_oSave.__v49){
-    var _nSave = function(){
-      var r=null; try{ r=_oSave.apply(this, arguments); }catch(e){}
-      try{
-        var data = window.getAllData ? window.getAllData() : {};
-        if(!data.stock || data.stock.length===0){ console.log('V49 BLOCKED EMPTY SAVE BRO'); return r; }
-        var ref=getCloud(); if(ref) ref.set(data).then(function(){ console.log('V49 CLOUD SAVED BRO'); });
-      }catch(e){}
-      return r;
-    };
-    _nSave.__v49=true; window.save=_nSave;
+  if(typeof _oSave==='function' && !_oSave.__v50){
+    var _nSave=function(){ var r=null; try{ r=_oSave.apply(this, arguments); }catch(e){} try{ var data=window.getAllData?window.getAllData():{}; if(!data.stock||data.stock.length===0) return r; var ref=getCloud(); if(ref) ref.set(data); }catch(e){} return r; };
+    _nSave.__v50=true; window.save=_nSave;
   }
-
   var lastCloudKey='', cloudTimer=null;
   try{
     var ref2=getCloud();
-    if(ref2 && ref2.on && !window._v49CloudOn){
-      window._v49CloudOn=true;
+    if(ref2 && ref2.on && !window._v50CloudOn){
+      window._v50CloudOn=true;
       ref2.on('value', function(snap){
         var d=snap.val(); if(!d || !d.stock) return;
         var key=JSON.stringify(d.stock)+'|'+JSON.stringify(d.wallet||{});
-        if(key===lastCloudKey) return;
-        lastCloudKey=key;
+        if(key===lastCloudKey) return; lastCloudKey=key;
         clearTimeout(cloudTimer);
         cloudTimer=setTimeout(function(){
-          try{
-            if(typeof applyCloudData==='function') applyCloudData(d);
-            else{ stock=d.stock; window.stock=d.stock; history=d.history||[]; wallet=d.wallet||wallet; credits=d.credits||[]; debits=d.debits||[]; window.purchaseLog=d.purchaseLog||[]; }
-            if(typeof render==='function') render();
-            if(typeof renderLedger==='function') renderLedger();
-            if(typeof updateWallet==='function') updateWallet();
-          }catch(e){}
+          try{ if(typeof applyCloudData==='function') applyCloudData(d); else{ stock=d.stock; window.stock=d.stock; history=d.history||[]; wallet=d.wallet||wallet; credits=d.credits||[]; debits=d.debits||[]; window.purchaseLog=d.purchaseLog||[]; }
+            if(typeof render==='function') render(); if(typeof renderLedger==='function') renderLedger(); if(typeof updateWallet==='function') updateWallet(); }catch(e){}
         }, 800);
       });
     }
   }catch(e){}
 
-  // Migration Once bro - only if cloud empty bro, only once bro!
+  // Migration Once bro
   setTimeout(function(){
     try{
-      if(window._v49Migrated) return; window._v49Migrated=true;
+      if(window._v50Migrated) return; window._v50Migrated=true;
       var ref=getCloud(); if(!ref) return;
       ref.once('value').then(function(snap){
-        var d=snap.val();
-        if(d && d.stock && d.stock.length>0){ console.log('V49 CLOUD ALREADY HAS DATA - NO MIGRATE BRO'); return; }
+        var d=snap.val(); if(d && d.stock && d.stock.length>0) return;
         var pl=window.purchaseLog||[]; if(pl.length===0) return;
         var map={}; var newHist=[]; var newDebits=[];
-        pl.forEach(function(x){
-          var nm=(x.name||'').trim(); if(!nm) return;
-          var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
-          if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0};
-          map[k].qty+=(x.qty||0);
+        pl.forEach(function(x){ var nm=(x.name||'').trim(); if(!nm) return; var k=nm.toLowerCase(); var tot=x.total||((x.cost||0)*(x.qty||0)); var pay=(x.pay||'cash').toLowerCase(); var supp=x.supplier||'Wholesaler';
+          if(!map[k]) map[k]={name:nm,cost:x.cost||0,sell:x.sell||Math.round((x.cost||0)*1.3*20)/20,qty:0,exp:x.exp||'',clearPrice:0}; map[k].qty+=(x.qty||0);
           if(pay==='debit'){ newDebits.push({supplier:supp,item:nm,amount:tot,qty:x.qty||0}); newHist.push({date:x.date||'',time:x.date||'',type:'DEBIT',detail:'Bought '+(x.qty||0)+' x '+nm+' on DEBIT from '+supp,amount:tot}); }
-          else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot});
-        });
-        stock=Object.keys(map).map(function(k){ return map[k]; }); window.stock=stock;
-        history=newHist; window.history=newHist; debits=newDebits; window.debits=newDebits;
+          else newHist.push({date:x.date||'',time:x.date||'',type:'PURCHASE',detail:'Bought '+(x.qty||0)+' x '+nm+' from '+supp+' paid '+pay.toUpperCase(),amount:-tot}); });
+        stock=Object.keys(map).map(function(k){ return map[k]; }); window.stock=stock; history=newHist; window.history=newHist; debits=newDebits; window.debits=newDebits;
         if(typeof save==='function') save();
-        console.log('V49 MIGRATED ONCE BRO');
       });
     }catch(e){}
   }, 3000);
 
-  // ===== V42 - MILLS ACTUAL CASH BRO! =====
-  var origSell = window.sellToMills;
-  var millsDone=false;
-  function addMillsBox(){
-    if(millsDone) return;
-    var info=document.getElementById('millsInfo'); if(!info) return;
-    if(document.getElementById('v49_mills_box')){ millsDone=true; return; }
-    millsDone=true;
-    var div=document.createElement('div'); div.id='v49_mills_box';
-    div.style.cssText='margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
-    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v49_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v49_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div><div style="font-size:12px;color:#666;">Pick cash -> Count -> Type here -> THEN press SELL ALL COCO bro!</div>';
-    info.parentNode.insertBefore(div, info.nextSibling);
-    var cashEl=document.getElementById('v49_mills_cash');
-    var diffEl=document.getElementById('v49_mills_diff');
-    cashEl.addEventListener('input', function(){
-      var est=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){}
-      if(!cashEl.value) diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' bro - No override, will use Estimate bro.';
-      else{ var act=parseFloat(cashEl.value)||0; var d=act-est; diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(d>=0?'+':'')+'$'+d.toFixed(2)+' bro'; }
-    });
+  // ===== FINAL-ROOT-FIX - REBUILD STOCK ONCE BRO, MERGE NOT WIPE BRO =====
+  function rebuildFromHistory(){
+    try{
+      if(typeof stock==='undefined' || typeof history==='undefined') return;
+      if(stock.length>0) return; if(!history || history.length===0) return;
+      if(window._v50Rebuilt) return; window._v50Rebuilt=true;
+      var map={}; var pl=window.purchaseLog||[];
+      try{ var ls=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(ls.length>pl.length) pl=ls; }catch(e){}
+      if(pl.length>0){ for(var i=0;i<pl.length;i++){ var p=pl[i]; var nm=(p.name||p.item||'').trim(); if(!nm) continue; var k=nm.toLowerCase(); if(!map[k]) map[k]={name:nm,cost:p.cost||0,sell:p.sell||0,qty:0,exp:p.exp||'',clearPrice:0}; map[k].qty+=(p.qty||0); if(p.cost) map[k].cost=p.cost; if(p.sell) map[k].sell=p.sell; if(!map[k].sell && map[k].cost) map[k].sell=Math.round(map[k].cost*1.3*20)/20; } }
+      else { for(var h=0;h<history.length;h++){ var hh=history[h]; if(hh.type!=='PURCHASE' && hh.type!=='DEBIT') continue; var m=(hh.detail||'').match(/Bought\s+(\d+)\s+x\s+(.+?)\s+from/i); if(!m) continue; var qty=parseInt(m[1])||0; var name=m[2].trim(); var tot=Math.abs(hh.amount||0); var cost=qty>0?tot/qty:0; var kk=name.toLowerCase(); if(!map[kk]) map[kk]={name:name,cost:cost,sell:Math.round(cost*1.3*20)/20,qty:0,exp:'',clearPrice:0}; map[kk].qty+=qty; } }
+      var newStock=Object.keys(map).map(function(k){ return map[k]; }); if(newStock.length===0) return;
+      stock=newStock; window.stock=newStock;
+      try{ var _oldBak=JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}'); _oldBak.stock=newStock; _oldBak.wallet=wallet; _oldBak.debits=debits; _oldBak.history=history; if(window.purchaseLog) _oldBak.purchaseLog=window.purchaseLog; if(typeof credits!=='undefined') _oldBak.credits=credits; localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(_oldBak)); }catch(e){}
+      if(typeof render==='function') render(); if(typeof renderDashboard==='function') renderDashboard();
+      if(typeof save==='function') setTimeout(function(){ try{ save(); }catch(e){} }, 800);
+    }catch(e){}
   }
-  document.addEventListener('click', function(e){
-    var t=(e.target.innerText||'')+(e.target.textContent||'');
-    if(t.indexOf('COCO')!==-1||t.indexOf('MILLS')!==-1) setTimeout(addMillsBox, 300);
-  });
-  if(!window._v49SellWrapped){
-    window._v49SellWrapped=true;
+  setTimeout(rebuildFromHistory, 3500);
+
+  // ===== HIDE-COST-STAFF BRO =====
+  var _style=document.createElement('style');
+  _style.innerHTML='body.staff-mode #secStock table th:nth-child(2),body.staff-mode #secStock table td:nth-child(2){display:none !important;}body.staff-mode #p_cost,body.staff-mode #e_cost{display:none !important;}body.staff-mode .accHead[data-sec="secPurchase"]{display:none !important;}';
+  document.head.appendChild(_style);
+  function checkStaff(){ try{ if(typeof isStaff==='function' && isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
+  var _oldRender=window.render;
+  if(typeof _oldRender==='function' && !_oldRender.__v50){ var _nr=function(){ var r=_oldRender.apply(this, arguments); checkStaff(); return r; }; _nr.__v50=true; window.render=_nr; }
+  var _oldOpen=window.openSection;
+  if(typeof _oldOpen==='function' && !_oldOpen.__v50){ var _no=function(){ var r=_oldOpen.apply(this, arguments); checkStaff(); return r; }; _no.__v50=true; window.openSection=_no; }
+  setTimeout(checkStaff, 1000);
+
+  // ===== V7 + BLOCK-OVERSPEND-V2 COMBINED - ONE addPurchase BRO! =====
+  window.addPurchase = function(){
+    try{
+      if(typeof isStaff==='function' && isStaff()){ alert('Staff cannot Purchase bro! Only Owner!'); return false; }
+      var nEl=document.getElementById('p_name'); var cEl=document.getElementById('p_cost'); var sEl=document.getElementById('p_sell'); var qEl=document.getElementById('p_qty'); var eEl=document.getElementById('p_exp'); var payEl=document.getElementById('p_pay'); var supEl=document.getElementById('p_supplier');
+      var n=nEl?nEl.value.trim():''; var c=parseFloat(cEl?cEl.value:0)||0; var s=parseFloat(sEl?sEl.value:0)||0; var q=parseInt(qEl?qEl.value:0)||0; var e=eEl?eEl.value:''; var pay=payEl?payEl.value:'cash'; var supp=supEl?supEl.value.trim():''; if(!supp) supp='Wholesaler';
+      if(!n||c<=0||s<=0||q<=0){ alert('Fill all'); return; }
+      var raw=c*q; var tot=window.round5?window.round5(raw):raw;
+      var payLow=(pay+'').toLowerCase();
+      var isCredit = payLow.indexOf('credit')!==-1||payLow.indexOf('debit')!==-1||payLow.indexOf('later')!==-1||payLow.indexOf('account')!==-1||payLow.indexOf('owe')!==-1;
+      if(!isCredit){
+        var have=(typeof wallet!=='undefined' && wallet)?(pay==='bank'?(wallet.bank||0):(wallet.cash||0)):0;
+        if(tot>have+0.001){ alert('❌ NOT ENOUGH '+(pay==='bank'?'BANK':'CASH')+' BRO!\nWant: $'+tot.toFixed(2)+'\nHave: $'+have.toFixed(2)+'\nUse CREDIT / DEBIT or lower Qty.'); return false; }
+      }
+      if(pay==='debit'){
+        if(typeof debits==='undefined') debits=[]; debits.push({supplier:supp,item:n,amount:tot,qty:q});
+        if(typeof addHist==='function') addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp, tot);
+      } else {
+        if(!wallet || wallet[pay]===undefined){ alert('No wallet '+pay); return; }
+        if(wallet[pay]<tot && !isCredit){ alert('Not enough '+pay); return; }
+        if(!isCredit) wallet[pay]-=tot;
+        if(typeof addHist==='function') addHist('PURCHASE','Bought '+q+' x '+n+' from '+supp+' paid '+pay.toUpperCase(), -tot);
+      }
+      var f=null; try{ f=stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); }); }catch(e){}
+      if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; } else { stock.push({name:n,cost:c,sell:s,qty:q,exp:e,clearPrice:0}); }
+      try{ if(!window.purchaseLog) window.purchaseLog=[]; window.purchaseLog.unshift({id:Date.now(),name:n,cost:c,qty:q,total:tot,pay:pay,supplier:supp,date:new Date().toLocaleString()}); localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog)); }catch(e){}
+      try{ if(typeof save==='function') save(); }catch(e){}
+      try{ if(typeof render==='function') render(); }catch(e){}
+      try{ if(typeof updateWallet==='function') updateWallet(); }catch(e){}
+      try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
+      try{ if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(sEl){ sEl.value=''; sEl.dataset.overridden=''; } if(qEl) qEl.value=''; if(eEl) eEl.value=''; if(payEl) payEl.value='cash'; if(typeof showDebitBox==='function') showDebitBox(); }catch(e){}
+      alert('Added! '+q+' x '+n+' on '+pay.toUpperCase()+' from '+supp);
+    }catch(err){ alert('V50 Purchase failed: '+err.message); }
+  };
+
+  // ===== MILLS BRO =====
+  var origSell = window.sellToMills; var millsDone=false;
+  function addMillsBox(){
+    if(millsDone) return; var info=document.getElementById('millsInfo'); if(!info) return;
+    if(document.getElementById('v50_mills_box')){ millsDone=true; return; } millsDone=true;
+    var div=document.createElement('div'); div.id='v50_mills_box'; div.style.cssText='margin:10px 0;padding:12px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;';
+    div.innerHTML='<label style="font-weight:bold;color:#1b5e20;">💵 ACTUAL CASH from Mills bro (Cash on Spot):</label><br><input id="v50_mills_cash" type="number" inputmode="decimal" step="0.01" placeholder="Leave empty = Estimate. Type cash you picked, e.g. 465" style="width:100%;padding:12px;font-size:18px;border:2px solid #2e7d32;border-radius:8px;margin-top:6px;" /><div id="v50_mills_diff" style="margin-top:8px;font-weight:bold;">Estimate will show here bro!</div>';
+    info.parentNode.insertBefore(div, info.nextSibling);
+    var cashEl=document.getElementById('v50_mills_cash'); var diffEl=document.getElementById('v50_mills_diff');
+    cashEl.addEventListener('input', function(){ var est=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){} if(!cashEl.value) diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' bro'; else{ var act=parseFloat(cashEl.value)||0; diffEl.innerHTML='Estimate: $'+est.toFixed(2)+' | Actual: $'+act.toFixed(2)+' | Diff: '+(act-est).toFixed(2)+' bro'; } });
+  }
+  document.addEventListener('click', function(e){ var t=(e.target.innerText||'')+(e.target.textContent||''); if(t.indexOf('COCO')!==-1||t.indexOf('MILLS')!==-1) setTimeout(addMillsBox, 300); });
+  if(!window._v50SellWrapped){
+    window._v50SellWrapped=true;
     window.sellToMills=function(){
-      var est=0, kg=0;
-      try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){}
-      try{ kg=(typeof cocoKg==='function')?cocoKg():0; }catch(e){}
+      var est=0, kg=0; try{ est=(typeof millsVal==='function')?millsVal():0; }catch(e){} try{ kg=(typeof cocoKg==='function')?cocoKg():0; }catch(e){}
       if(kg<=0){ alert('No Coco'); return; }
-      var cashEl=document.getElementById('v49_mills_cash');
-      var s=cashEl?cashEl.value.trim():'';
-      var actual=s?(parseFloat(s)||0):0;
+      var cashEl=document.getElementById('v50_mills_cash'); var s=cashEl?cashEl.value.trim():''; var actual=s?(parseFloat(s)||0):0;
       if(!s||actual<=0) return origSell();
-      if(!confirm('MILLS CASH OVERRIDE BRO!\n\nEstimate: $'+est.toFixed(2)+'\nActual Cash: $'+actual.toFixed(2)+'\nDiff: $'+(actual-est).toFixed(2)+'\n\nOK to save ACTUAL $'+actual.toFixed(2)+' to Cash bro?')) return;
+      if(!confirm('MILLS OVERRIDE BRO!\nEstimate: $'+est.toFixed(2)+'\nActual: $'+actual.toFixed(2)+'\nOK bro?')) return;
       wallet.cash+=actual; var g1=wallet.g1,g2=wallet.g2; wallet.g1=0; wallet.g2=0;
-      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+' Diff $'+(actual-est).toFixed(2)+')', actual);
-      if(typeof save==='function') save();
-      if(typeof updateWallet==='function') updateWallet();
-      if(typeof renderDashboard==='function') renderDashboard();
-      if(cashEl) cashEl.value='';
+      addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Est $'+est.toFixed(2)+' → Actual $'+actual.toFixed(2)+')', actual);
+      if(typeof save==='function') save(); if(typeof updateWallet==='function') updateWallet(); if(typeof renderDashboard==='function') renderDashboard(); if(cashEl) cashEl.value='';
       alert('Sold '+kg.toFixed(4)+' kg for ACTUAL $'+actual.toFixed(2)+' bro!');
     };
   }
 
-  // ===== V44+V45 - COCO PRO HEADER + EXIT BRO! =====
+  // ===== COCO PRO + V29 - NO INTERVAL BRO! =====
   var proBuilt=false, lastProKey='';
   function buildPro(){
     var all=document.querySelectorAll('div, span, h3'); var target=null;
-    for(var i=0;i<all.length;i++){
-      var t=(all[i].innerText||'').trim();
-      if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')!==-1 && all[i].querySelectorAll('div').length>0){ target=all[i]; break; }
-      if(t.indexOf('COCO LEDGER')===0 && t.length<250 && t.indexOf('RETURN')===-1 && all[i].querySelectorAll('div').length===0){ target=all[i]; break; }
-    }
-    if(!target) return;
-    var txt=target.innerText||'';
-    if(txt.indexOf('PRO')!==-1 && proBuilt) return;
-    var mIn=txt.match(/IN \$([\d\.\-]+)/); var mOut=txt.match(/OUT \$([\d\.\-]+)/);
-    if(!mIn||!mOut) return;
-    var inn=parseFloat(mIn[1])||0, out=parseFloat(mOut[1])||0;
-    var key=inn+'|'+out; if(key===lastProKey && proBuilt) return;
-    lastProKey=key; proBuilt=true;
+    for(var i=0;i<all.length;i++){ var t=(all[i].innerText||'').trim(); if(t.indexOf('COCO LEDGER')===0 && t.indexOf('PRO')!==-1 && all[i].querySelectorAll('div').length>0){ target=all[i]; break; } if(t.indexOf('COCO LEDGER')===0 && t.length<250 && t.indexOf('RETURN')===-1 && all[i].querySelectorAll('div').length===0){ target=all[i]; break; } }
+    if(!target) return; var txt=target.innerText||''; if(txt.indexOf('PRO')!==-1 && proBuilt) return;
+    var mIn=txt.match(/IN \$([\d\.\-]+)/); var mOut=txt.match(/OUT \$([\d\.\-]+)/); if(!mIn||!mOut) return;
+    var inn=parseFloat(mIn[1])||0, out=parseFloat(mOut[1])||0; var key=inn+'|'+out; if(key===lastProKey && proBuilt) return; lastProKey=key; proBuilt=true;
     var profit=out-inn; var col=profit>=0?'#1b5e20':'#c62828'; var sign=profit>=0?'+':'';
     target.style.cssText='background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
     target.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div><button onclick="document.getElementById(\'secLedger\').classList.add(\'hidden\');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;">✕ EXIT</button></div><div style="display:flex;gap:8px;margin-top:10px;text-align:center;"><div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$'+inn.toFixed(2)+'</div></div><div style="flex:1;background:#fff3e0;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO OUT<br>Mills Cash</div><div style="font-weight:900;font-size:18px;">$'+out.toFixed(2)+'</div></div><div style="flex:1;background:'+col+';color:#fff;border-radius:10px;padding:10px;"><div style="font-size:11px;">COCO PROFIT</div><div style="font-weight:900;font-size:18px;">'+sign+'$'+profit.toFixed(2)+'</div></div></div><div style="font-size:11px;color:#666;text-align:center;margin-top:8px;">Mills cash already in Cash Account. Profit is report only, not added twice.</div>';
   }
-  document.addEventListener('click', function(e){
-    var t=(e.target.innerText||'')+(e.target.textContent||'');
-    if(t.indexOf('Coco')!==-1||t.indexOf('LEDGER')!==-1) setTimeout(buildPro, 400);
-  });
-  var _oRender=window.renderLedger;
-  if(typeof _oRender==='function' && !window._v49Wrapped){
-    window._v49Wrapped=true;
-    window.renderLedger=function(){ var r=_oRender.apply(this, arguments); proBuilt=false; setTimeout(buildPro, 300); return r; };
+  document.addEventListener('click', function(e){ var t=(e.target.innerText||'')+(e.target.textContent||''); if(t.indexOf('Coco')!==-1||t.indexOf('LEDGER')!==-1) setTimeout(buildPro, 400); });
+  // V29 - Patch renderLedger ONCE bro, no interval bro!
+  if(typeof window.renderLedger==='function' && !window.renderLedger.__v50){
+    var _origL = window.renderLedger;
+    var _newL = function(){
+      var backup=[];
+      try{
+        if(typeof ledFilter!=='undefined' && (ledFilter==='profit' || ledFilter==='debit')){
+          if(typeof history!=='undefined' && history){
+            history.forEach(function(h){ var isPR=h && h.type==='RETURN' && (h.detail||'').indexOf('Returned')!==-1 && ((h.detail||'').indexOf('Less Debit')!==-1 || (h.detail||'').indexOf('Refund to')!==-1); if(isPR){ backup.push({h:h,type:h.type,amount:h.amount}); h.type=(ledFilter==='profit')?'SALE':'DEBIT PAID'; h.amount=Math.abs(h.amount); } });
+          }
+        }
+        var r=_origL.apply(this, arguments);
+        backup.forEach(function(b){ b.h.type=b.type; b.h.amount=b.amount; });
+        proBuilt=false; setTimeout(buildPro, 300);
+        return r;
+      }catch(e){ backup.forEach(function(b){ try{ b.h.type=b.type; b.h.amount=b.amount; }catch(err){} }); return _origL.apply(this, arguments); }
+    };
+    _newL.__v50=true; window.renderLedger=_newL;
   }
-  // EXIT / CLOSE button at bottom of Ledger bro, once bro!
   document.addEventListener('click', function(){
-    if(document.getElementById('v49_exit_btn')) return;
+    if(document.getElementById('v50_exit_btn')) return;
     var ledger=document.getElementById('secLedger'); if(!ledger) return;
-    var btn=document.createElement('button'); btn.id='v49_exit_btn';
-    btn.innerText='✕ CLOSE / BACK TO DASHBOARD';
+    var btn=document.createElement('button'); btn.id='v50_exit_btn'; btn.innerText='✕ CLOSE / BACK TO DASHBOARD';
     btn.style.cssText='background:#000;color:#fff;width:100%;padding:12px;border-radius:10px;font-weight:bold;margin:10px 0;';
     btn.onclick=function(){ ledger.classList.add('hidden'); window.scrollTo(0,0); };
     ledger.insertBefore(btn, ledger.firstChild);
   }, {once:true});
 
-  console.log('V49 FULL COLLECTION ON BRO - ALL FIXTURES IN ONE, ZERO INTERVAL BRO!');
+  console.log('V50 ULTIMATE ON BRO - ALL IN ONE, ZERO INTERVAL BRO!');
 })();
 </script>
 </body>
