@@ -2325,25 +2325,46 @@ function showAppAfterActivation(){
 </script>
 
 <script>
-// V5-CLEANED BRO - ONLY ONE, NEVER WIPE NOTES BRO! NO LOCALSTORAGE BRO, ALL CLOUDS BRO!
+// V29-FINAL BRO - ALL LOWER PART IN ONE BRO! NO STACKING BRO! CLOUD ONLY BRO!
 (function(){
-  if(window._v5Done) return; window._v5Done=true;
-  window._cloudLoaded = false;
-  window._lastGoodNotes = [];
-  window._lastGoodCredits = [];
-  window._lastGoodBad = [];
-  window._lastGoodStore = '';
+  if(window._v29Done) return; window._v29Done=true;
+  // Kill old patches bro
+  window._v5Done=true; window._v7Done=true; window._v13Done=true; window._v17FinalDone=true;
+  window._v19Done=true; window._v20Done=true; window._v22Done=true; window._v25Done=true; window._v26Done=true;
+
+  // --- V13: REMOVE DEBUG BRO ---
+  ['v8_personBar','v10_testBtn','v11_testBtn','v12_forceBtn'].forEach(function(id){ var el=document.getElementById(id); if(el) el.remove(); });
+  document.querySelectorAll('#v8_personBar').forEach(function(el){ el.remove(); });
+  window._v8Done=true; window._v9Done=true; window._v10Done=true; window._v11Done=true; window._v12Done=true;
+
+  // --- V5: LAST GOOD BRO ---
+  window._cloudLoaded=false;
+  window._lastGoodNotes=window._lastGoodNotes||[];
+  window._lastGoodCredits=window._lastGoodCredits||[];
+  window._lastGoodBad=window._lastGoodBad||[];
+  window._lastGoodStore=window._lastGoodStore||'';
+  window._lastGoodDebits=window._lastGoodDebits||[];
+  try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits=JSON.parse(JSON.stringify(debits)); }catch(e){}
+
   function getCloud(){
-    try{
-      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
+    try{ if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
       if(typeof firebase!=='undefined'&&firebase.database) return firebase.database().ref('shop');
     }catch(e){} return null;
   }
   try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().goOnline(); firebase.database().ref('shop').keepSynced(true); } }catch(e){}
+
+  // --- ONE STOCK / ONE PURCHASE BRO - FIXES RELOAD GONE BRO ---
+  function getStock(){ try{ if(typeof stock!=='undefined' && stock && stock.length) return stock; }catch(e){} try{ return window.stock||[]; }catch(e){ return []; } }
+  function setStock(s){ try{ stock=s; }catch(e){} try{ window.stock=s; }catch(e){} }
+  function getPurch(){ try{ if(window.purchaseLog && window.purchaseLog.length) return window.purchaseLog; }catch(e){} try{ return purchaseLog||[]; }catch(e){ return []; } }
+  function setPurch(p){ try{ window.purchaseLog=p; }catch(e){} try{ purchaseLog=p; }catch(e){} }
+
+  // --- ONE getAllData BRO - WITH V5 PROTECTION BRO ---
   function buildFullData(){
     var d={};
     try{
-      d.stock=(typeof stock!=='undefined'?stock:[]);
+      var s=getStock(); var p=getPurch(); setStock(s); setPurch(p);
+      d.stock=s;
       d.wallet=(typeof wallet!=='undefined'?wallet:{cash:0,bank:0,g1:0,g2:0});
       d.credits=(typeof credits!=='undefined'?JSON.parse(JSON.stringify(credits)):[]);
       d.debits=(typeof debits!=='undefined'?debits:[]);
@@ -2354,43 +2375,61 @@ function showAppAfterActivation(){
       d.openingStockVal=(typeof openingStockVal!=='undefined'?openingStockVal:0);
       d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
       d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
-      if(window.purchaseLog!==undefined) d.purchaseLog=window.purchaseLog;
+      d.purchaseLog=p;
       if((!d.notes||!d.notes.length)&&window._lastGoodNotes.length) d.notes=JSON.parse(JSON.stringify(window._lastGoodNotes));
       if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
       if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
       if((!d.storeName)&&window._lastGoodStore) d.storeName=window._lastGoodStore;
+      if((!d.debits||!d.debits.length)&&window._lastGoodDebits.length) d.debits=JSON.parse(JSON.stringify(window._lastGoodDebits));
       if(d.notes&&d.notes.length) window._lastGoodNotes=JSON.parse(JSON.stringify(d.notes));
       if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
       if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
       if(d.storeName) window._lastGoodStore=d.storeName;
+      if(d.debits&&d.debits.length) window._lastGoodDebits=JSON.parse(JSON.stringify(d.debits));
       d.updatedAt=Date.now();
     }catch(e){}
     return d;
   }
   window.getAllData=function(){ return buildFullData(); };
+
+  // --- ONE LOAD BRO ---
   var _oApply=window.applyCloudData;
-  if(typeof _oApply==='function' && !_oApply.__v5){
-    var _nApply=function(d){
-      if(!d) return;
-      window._cloudLoaded=true;
-      if(d.notes&&d.notes.length) window._lastGoodNotes=JSON.parse(JSON.stringify(d.notes));
-      if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
-      if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
-      if(d.storeName) window._lastGoodStore=d.storeName;
-      // FIXED BRO - DON'T RETURN EARLY BRO, STILL APPLY STOCK BRO!
-      if((!d.notes||!d.notes.length) && window._lastGoodNotes.length){
-        d.notes=JSON.parse(JSON.stringify(window._lastGoodNotes));
-      }
-      var r=_oApply(d);
-      try{ if(d&&d.purchaseLog) window.purchaseLog=d.purchaseLog; if(typeof renderNotes==='function') renderNotes(); }catch(e){}
-      return r;
-    };
-    _nApply.__v5=true; window.applyCloudData=_nApply;
-  }
+  window.applyCloudData=function(d){
+    if(!d) return;
+    window._cloudLoaded=true;
+    // Don't wipe local if cloud empty bro
+    var haveLocal=getStock().length>0 || getPurch().length>0;
+    var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
+    if(cloudEmpty && haveLocal) return;
+    if(d.notes&&d.notes.length) window._lastGoodNotes=JSON.parse(JSON.stringify(d.notes));
+    if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
+    if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
+    if(d.storeName) window._lastGoodStore=d.storeName;
+    if(d.debits&&d.debits.length) window._lastGoodDebits=JSON.parse(JSON.stringify(d.debits));
+    if((!d.notes||!d.notes.length) && window._lastGoodNotes.length) d.notes=JSON.parse(JSON.stringify(window._lastGoodNotes));
+    // V7 debit protection bro
+    if(d.debits && window._lastGoodDebits.length > d.debits.length) d.debits=JSON.parse(JSON.stringify(window._lastGoodDebits));
+    var r=null; try{ if(typeof _oApply==='function') r=_oApply(d); }catch(e){}
+    try{
+      if(d.stock) setStock(JSON.parse(JSON.stringify(d.stock)));
+      if(d.purchaseLog) setPurch(JSON.parse(JSON.stringify(d.purchaseLog)));
+      if(d.wallet) try{ wallet=d.wallet; }catch(e){}
+      if(d.credits) try{ credits=d.credits; }catch(e){}
+      if(d.debits) try{ debits=d.debits; }catch(e){}
+      if(d.history) try{ history=d.history; }catch(e){}
+      if(d.notes) try{ notes=d.notes; }catch(e){}
+      if(d.purchaseLog) window.purchaseLog=d.purchaseLog;
+      if(typeof renderNotes==='function') renderNotes();
+    }catch(e){}
+    setTimeout(mergeStockFromPurchase, 800);
+    return r;
+  };
+
+  // --- CLOUD LISTENER BRO - ONE ONLY BRO ---
   try{
     var _c=getCloud();
-    if(_c&&_c.off&&_c.on&&!window._v5Listener){
-      window._v5Listener=true;
+    if(_c&&_c.off&&_c.on&&!window._v29Listener){
+      window._v29Listener=true;
       try{ _c.off('value'); }catch(e){}
       _c.on('value',function(snap){
         var d=snap.val(); if(!d) return;
@@ -2402,6 +2441,112 @@ function showAppAfterActivation(){
       });
     }
   }catch(e){}
+
+  // --- V19+V20 MERGE BRO - ONE TIME BRO ---
+  function mergeStockFromPurchase(){
+    try{
+      var p=getPurch(); if(!p||!p.length) return false;
+      var cur=getStock(); var names={};
+      cur.forEach(function(s){ if(s&&s.name) names[s.name.toLowerCase().trim()]=true; });
+      var changed=false;
+      p.forEach(function(x){
+        var nm=(x.name||x.item||'').trim(); if(!nm) return; var k=nm.toLowerCase(); if(names[k]) return;
+        var cc=parseFloat(x.cost)||0; var ss=x.sell?parseFloat(x.sell):Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
+        cur.push({name:nm,cost:cc,sell:ss,qty:parseInt(x.qty)||0,exp:x.exp||'',clearPrice:0}); names[k]=true; changed=true;
+      });
+      if(changed){ setStock(cur); try{ if(typeof render==='function') render(); }catch(e){} }
+      return changed;
+    }catch(e){ return false; }
+  }
+  window.mergeStockFromPurchase=mergeStockFromPurchase;
+  window.rebuildFromCloudPurchase=mergeStockFromPurchase;
+  setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500);
+
+  // --- ONE SAVE BRO - CLOUD ONLY BRO - WITH V22 GUARD BRO ---
+  var _saving=false;
+  function saveNowBro(){
+    if(_saving) return; _saving=true; setTimeout(function(){ _saving=false; },1000);
+    try{
+      if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
+      var data=buildFullData();
+      try{ lastCloudSave=Date.now(); }catch(e){}
+      var ref=getCloud(); if(ref) ref.set(data);
+      if(data.notes&&data.notes.length){
+        try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().ref('shop_notes_backup').set({notes:data.notes,updatedAt:Date.now()}); } }catch(e){}
+      }
+      console.log('V29 SAVED BRO - Stock:'+data.stock.length+' Purchase:'+data.purchaseLog.length+' Notes:'+data.notes.length);
+    }catch(e){ console.log('V29 save fail '+e); }
+  }
+  window.save=saveNowBro;
+  window.saveCloudFixed=saveNowBro;
+  window.saveToCloud=async function(){ saveNowBro(); return true; };
+
+  // Guard cloudRef.set bro - never save without purchaseLog if we have it bro
+  try{
+    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v29guarded){
+      cloudRef.__v29guarded=true;
+      var _oSet=cloudRef.set.bind(cloudRef);
+      cloudRef.set=function(d){
+        try{
+          var haveLog=getPurch().length>0;
+          if(haveLog && d && (!d.purchaseLog||!d.purchaseLog.length)) d.purchaseLog=JSON.parse(JSON.stringify(getPurch()));
+          var synced=buildFullData();
+          if(synced.stock.length>(d&&d.stock?d.stock.length:0)) d=synced;
+        }catch(e){}
+        return _oSet(d);
+      };
+    }
+  }catch(e){}
+
+  // --- V7 PERSON LOCK BRO ---
+  window._lockedPerson=null;
+  function getPersonSection(){
+    var divs=document.querySelectorAll('div');
+    for(var i=0;i<divs.length;i++){ var t=divs[i].innerText||''; if(t.includes('PERSON LEDGER')&&t.includes('Type')&&divs[i].querySelectorAll('select').length>=2){ if(t.length<3000) return divs[i]; } }
+    return null;
+  }
+  function getPersonSelect(){
+    var sec=getPersonSection(); if(sec){ var sels=sec.querySelectorAll('select'); if(sels.length>=2) return sels[sels.length-1]; }
+    var all=document.querySelectorAll('select');
+    for(var i=0;i<all.length;i++){ var opts=Array.from(all[i].options||[]).map(function(o){ return (o.text||'').toLowerCase(); }).join(' '); if(opts.includes('tooti')||opts.includes('meere')||opts.includes('rebecca')) return all[i]; }
+    return null;
+  }
+  document.addEventListener('change',function(e){
+    var t=e.target; if(!t||t.tagName!=='SELECT') return;
+    var ps=getPersonSelect(); if(t===ps){
+      window._lockedPerson=t.value||(t.options[t.selectedIndex]?t.options[t.selectedIndex].text:'');
+      setTimeout(function(){ try{ if(typeof renderPersonLedger==='function') renderPersonLedger(); else if(typeof render==='function') render(); }catch(err){}
+        setTimeout(function(){ var ps2=getPersonSelect(); if(ps2&&window._lockedPerson){ for(var i=0;i<ps2.options.length;i++){ if(ps2.options[i].value===window._lockedPerson||ps2.options[i].text===window._lockedPerson){ ps2.selectedIndex=i; break; } } } },300);
+      },150);
+    }
+  },true);
+  setInterval(function(){
+    try{ var ps=getPersonSelect(); if(!ps||!window._lockedPerson) return;
+      var cur=ps.value||(ps.options[ps.selectedIndex]?ps.options[ps.selectedIndex].text:'');
+      if(cur!==window._lockedPerson){ for(var i=0;i<ps.options.length;i++){ if(ps.options[i].value===window._lockedPerson||ps.options[i].text===window._lockedPerson){ ps.selectedIndex=i; try{ ps.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){} break; } } }
+    }catch(e){}
+  },500);
+
+  // --- V25 POPUP + 1-CLICK DEBIT BRO ---
+  var _origPrompt=window.prompt;
+  window.prompt=function(msg,def){
+    try{ msg=String(msg||''); if(msg.indexOf('Customer name for DEBIT')!==-1||msg.indexOf('Customer name')!==-1) return 'ALL'; }catch(e){}
+    return _origPrompt.apply(window,arguments);
+  };
+  document.addEventListener('click',function(e){
+    try{
+      var t=e.target; if(!t) return;
+      var txt=((t.innerText||'')+' '+(t.textContent||'')).toUpperCase();
+      var id=(t.id||'')+' '+(t.className||'');
+      var isDebit=txt.indexOf('DEBIT')!==-1||id.toUpperCase().indexOf('DEBIT')!==-1;
+      if(isDebit && !window._v29AutoClicking){
+        window._v29AutoClicking=true;
+        setTimeout(function(){ try{ t.click(); }catch(err){} setTimeout(function(){ window._v29AutoClicking=false; },500); },150);
+      }
+    }catch(err){}
+  },true);
+
+  // --- V5: SALE / QTY / STAFF / ALERTS BRO ---
   window.getSaleTotal=function(){ return (parseFloat((document.getElementById('s_price')||{}).value)||0)*(parseFloat((document.getElementById('s_qty')||{}).value)||0); };
   var _lastPqty='1',_pWasTyping=false;
   document.addEventListener('input',function(e){ if(e.target&&e.target.id==='p_qty'){_lastPqty=e.target.value;_pWasTyping=true;} },true);
@@ -2411,7 +2556,7 @@ function showAppAfterActivation(){
   document.head.appendChild(_st);
   function checkStaff(){ try{ if(typeof isStaff==='function'&&isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
   var _oldRender=window.render;
-  if(typeof _oldRender==='function'&&!_oldRender.__v5){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v5=true; window.render=_nr; }
+  if(typeof _oldRender==='function'&&!_oldRender.__v29){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v29=true; window.render=_nr; }
   setTimeout(checkStaff,1000);
   window.renderAlerts=function(){
     function box(title,color,bg,items,fmt){
@@ -2426,30 +2571,18 @@ function showAppAfterActivation(){
       }
       html+='</div>'; return html;
     }
-    var low=stock.filter(x=>x.qty<5);
-    var exp30=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=30&&d>14;});
-    var exp14=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=14&&d>7;});
-    var exp7=stock.filter(x=>daysToExpiry(x.exp)<=7);
-    var cl=stock.filter(x=>x.clearPrice>0);
-    document.getElementById('lowStockAlertArea').innerHTML=box('⚠️ LOW STOCK','#000','#fff3cd',low,x=>x.name+' ('+x.qty+')');
-    document.getElementById('expiryAlertArea').innerHTML=box('🚨 EXPIRY URGENT (7d)','#fff','#d32f2f',exp7,x=>{let d=daysToExpiry(x.exp);return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left');})+box('🟠 EXPIRY WARNING (14d)','#fff','#ff9800',exp14,x=>x.name+' - '+daysToExpiry(x.exp)+'d left')+box('🟡 EXPIRY SOON (30d)','#856404','#fff3cd',exp30,x=>x.name+' - '+daysToExpiry(x.exp)+'d left');
-    document.getElementById('clearanceAlertArea').innerHTML=box('🏷️ CLEARANCE','#000','#e3f2fd',cl,x=>x.name+' NOW $'+x.clearPrice.toFixed(2));
+    var st=getStock();
+    var low=st.filter(function(x){ return x.qty<5; });
+    var exp30=st.filter(function(x){ var d=daysToExpiry(x.exp); return d<=30&&d>14; });
+    var exp14=st.filter(function(x){ var d=daysToExpiry(x.exp); return d<=14&&d>7; });
+    var exp7=st.filter(function(x){ return daysToExpiry(x.exp)<=7; });
+    var cl=st.filter(function(x){ return x.clearPrice>0; });
+    var lowEl=document.getElementById('lowStockAlertArea'); if(lowEl) lowEl.innerHTML=box('⚠️ LOW STOCK','#000','#fff3cd',low,function(x){ return x.name+' ('+x.qty+')'; });
+    var expEl=document.getElementById('expiryAlertArea'); if(expEl) expEl.innerHTML=box('🚨 EXPIRY URGENT (7d)','#fff','#d32f2f',exp7,function(x){ var d=daysToExpiry(x.exp); return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left'); })+box('🟠 EXPIRY WARNING (14d)','#fff','#ff9800',exp14,function(x){ return x.name+' - '+daysToExpiry(x.exp)+'d left'; })+box('🟡 EXPIRY SOON (30d)','#856404','#fff3cd',exp30,function(x){ return x.name+' - '+daysToExpiry(x.exp)+'d left'; });
+    var clEl=document.getElementById('clearanceAlertArea'); if(clEl) clEl.innerHTML=box('🏷️ CLEARANCE','#000','#e3f2fd',cl,function(x){ return x.name+' NOW $'+x.clearPrice.toFixed(2); });
   };
-  function saveNowBro(){
-    try{
-      if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
-      if(!window._cloudLoaded){ console.log('V5 SAVE BLOCKED BRO - Cloud not loaded yet!'); return; }
-      var data=buildFullData();
-      try{ lastCloudSave=Date.now(); }catch(e){}
-      var ref=getCloud(); if(ref) ref.set(data);
-      if(data.notes&&data.notes.length){
-        try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().ref('shop_notes_backup').set({notes:data.notes,updatedAt:Date.now()}); } }catch(e){}
-      }
-      console.log('V5 SAVED BRO - Notes: '+data.notes.length);
-    }catch(e){ console.log('V5 save fail '+e); }
-  }
-  window.save=saveNowBro;
-  window.saveToCloud=async function(){ saveNowBro(); return true; };
+
+  // --- V5: NOTES BRO ---
   window.addNoteAuto=function(t){
     var txt=(t||'').trim(); if(!txt) return;
     try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); window._lastGoodNotes=JSON.parse(JSON.stringify(notes)); }catch(e){}
@@ -2463,21 +2596,16 @@ function showAppAfterActivation(){
   window.addEventListener('beforeunload',function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
   window.addEventListener('pagehide',function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
   setTimeout(function(){
-    try{
-      if(typeof firebase!=='undefined'&&firebase.database){
-        firebase.database().ref('shop_notes_backup').once('value',function(snap){
-          var b=snap.val(); if(!b||!b.notes||!b.notes.length) return;
-          window._lastGoodNotes=JSON.parse(JSON.stringify(b.notes));
-          if(!notes||!notes.length){
-            notes=JSON.parse(JSON.stringify(b.notes));
-            if(typeof renderNotes==='function') renderNotes();
-            window._cloudLoaded=true;
-            saveNowBro();
-          }
-        });
-      }
-    }catch(e){}
+    try{ if(typeof firebase!=='undefined'&&firebase.database){
+      firebase.database().ref('shop_notes_backup').once('value',function(snap){
+        var b=snap.val(); if(!b||!b.notes||!b.notes.length) return;
+        window._lastGoodNotes=JSON.parse(JSON.stringify(b.notes));
+        if(!notes||!notes.length){ notes=JSON.parse(JSON.stringify(b.notes)); if(typeof renderNotes==='function') renderNotes(); window._cloudLoaded=true; saveNowBro(); }
+      });
+    } }catch(e){}
   },1500);
+
+  // --- V5: ONLINE BAND + OWE CHANGE BRO ---
   function bandUpdate(){
     var el=document.getElementById('v52_band');
     if(!el){ el=document.createElement('div'); el.id='v52_band'; el.style.cssText='text-align:center;padding:6px;font-weight:bold;font-size:13px;border-radius:8px;margin:6px 0;'; var app=document.getElementById('mainApp')||document.body; app.insertBefore(el,app.firstChild); }
@@ -2495,8 +2623,8 @@ function showAppAfterActivation(){
       var given=parseFloat((document.getElementById('cashGiven')||{}).value)||0;
       var noCoins=(document.getElementById('noCoinsCheck')||{}).checked;
       var pay=(document.getElementById('s_pay')||{}).value;
-      var cname=(document.getElementById('creditName')||{}).value.trim()||'Walk-in';
-      var cartDesc=''; try{ cartDesc=cart.map(function(c){return c.qty+' x '+c.name;}).join(', '); }catch(err){}
+      var cname=((document.getElementById('creditName')||{}).value||'').trim()||'Walk-in';
+      var cartDesc=''; try{ cartDesc=cart.map(function(c){ return c.qty+' x '+c.name; }).join(', '); }catch(err){}
       var ch=given-tot;
       if(pay==='cash'&&noCoins&&ch>0) pendingOwe='OWE CHANGE $'+ch.toFixed(2)+' - TO: '+cname+' - Cart: '+cartDesc; else pendingOwe=null;
     }catch(err){}
@@ -2504,593 +2632,39 @@ function showAppAfterActivation(){
       setTimeout(function(){ if(!pendingOwe) return; try{ var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; }); if(!exists){ window.addNoteAuto(pendingOwe); } if(typeof renderNotes==='function') renderNotes(); }catch(err){} pendingOwe=null; },1500);
     }
   },true);
-  console.log('V5-CLEANED ON BRO!');
-})();
-</script>
 
-<script>
-// V7-CLEANED BRO - PERSON LOCK + DEBIT PROTECTION ONLY BRO! NO ADD TO STOCK TRAP BRO!
-(function(){
-  if(window._v7Done) return; window._v7Done=true;
-  window._lockedPerson = null;
-  window._lastGoodDebits = window._lastGoodDebits || [];
-  try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(debits)); }catch(e){}
-  function getPersonSection(){
-    var divs = document.querySelectorAll('div');
-    for(var i=0;i<divs.length;i++){
-      var t = divs[i].innerText||'';
-      if(t.includes('PERSON LEDGER') && t.includes('Type') && divs[i].querySelectorAll('select').length>=2){
-        if(t.length < 3000) return divs[i];
-      }
-    }
-    return null;
-  }
-  function getPersonSelect(){
-    var sec = getPersonSection();
-    if(sec){
-      var sels = sec.querySelectorAll('select');
-      if(sels.length>=2) return sels[sels.length-1];
-    }
-    var all = document.querySelectorAll('select');
-    for(var i=0;i<all.length;i++){
-      var opts = Array.from(all[i].options||[]).map(o=>(o.text||'').toLowerCase()).join(' ');
-      if(opts.includes('tooti') || opts.includes('meere') || opts.includes('rebecca')) return all[i];
-    }
-    return null;
-  }
-  document.addEventListener('change', function(e){
-    var t = e.target;
-    if(!t || t.tagName!=='SELECT') return;
-    var ps = getPersonSelect();
-    if(t===ps){
-      window._lockedPerson = t.value || (t.options[t.selectedIndex]?t.options[t.selectedIndex].text:'');
-      setTimeout(function(){
-        try{ if(typeof renderPersonLedger==='function') renderPersonLedger(); else if(typeof render==='function') render(); }catch(err){}
-        setTimeout(function(){
-          var ps2 = getPersonSelect();
-          if(ps2 && window._lockedPerson){
-            for(var i=0;i<ps2.options.length;i++){
-              if(ps2.options[i].value===window._lockedPerson || ps2.options[i].text===window._lockedPerson){ ps2.selectedIndex=i; break; }
-            }
-          }
-        }, 300);
-      }, 150);
-    }
-  }, true);
-  setInterval(function(){
-    try{
-      var ps = getPersonSelect();
-      if(!ps || !window._lockedPerson) return;
-      var cur = ps.value || (ps.options[ps.selectedIndex]?ps.options[ps.selectedIndex].text:'');
-      if(cur !== window._lockedPerson){
-        for(var i=0;i<ps.options.length;i++){
-          if(ps.options[i].value===window._lockedPerson || ps.options[i].text===window._lockedPerson){
-            ps.selectedIndex=i;
-            try{ ps.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
-            break;
-          }
-        }
-      }
-    }catch(e){}
-  }, 500);
-  var _oApply2 = window.applyCloudData;
-  if(typeof _oApply2==='function' && !_oApply2.__v7){
-    var _nApply2 = function(d){
-      if(!d) return;
-      try{ if(typeof debits!=='undefined' && debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(debits)); }catch(e){}
-      // FIXED BRO - DON'T RETURN EARLY BRO, STILL APPLY STOCK BRO!
-      if(d.debits && window._lastGoodDebits.length > d.debits.length){
-        d.debits = JSON.parse(JSON.stringify(window._lastGoodDebits));
-      }
-      if(d.debits && d.debits.length) window._lastGoodDebits = JSON.parse(JSON.stringify(d.debits));
-      return _oApply2(d);
-    };
-    _nApply2.__v7 = true; window.applyCloudData = _nApply2;
-  }
-  console.log('V7-CLEANED ON BRO - PERSON ONLY, NO FIGHT BRO!');
-})();
-</script>
-
-<script>
-// V13-CLEAN BRO - REMOVE ALL DEBUG BRO!
-(function(){
-  ['v8_personBar','v10_testBtn','v11_testBtn','v12_forceBtn'].forEach(function(id){
-    var el = document.getElementById(id); if(el) el.remove();
-  });
-  document.querySelectorAll('#v8_personBar').forEach(function(el){ el.remove(); });
-  window._v8Done = true;
-  window._v9Done = true;
-  window._v10Done = true;
-  window._v11Done = true;
-  window._v12Done = true;
-  console.log('V13 CLEAN DONE BRO!');
-})();
-</script>
-
-<script>
-// V17-FINAL BRO - ONE addPurchase BRO! CLOUD ONLY BRO! NO LOCALSTORAGE BRO! NO TIMER BRO! NO FIGHT BRO!
-(function(){
-  if(window._v17FinalDone) return; window._v17FinalDone=true;
-  function saveCloudFixed(){
-    try{
-      window._cloudLoaded = true;
-      var d = null;
-      if(typeof window.getAllData==='function') d = window.getAllData();
-      else d = {stock:window.stock||[], wallet:window.wallet||{}, credits:window.credits||[], debits:window.debits||[], history:window.history||[], notes:window.notes||[], badDebts:window.badDebts||[], storeName:window.storeName||'TERIKANO STORE', purchaseLog:window.purchaseLog||[], updatedAt:Date.now()};
-      if((!d.notes || !d.notes.length) && window._lastGoodNotes && window._lastGoodNotes.length){
-        d.notes = JSON.parse(JSON.stringify(window._lastGoodNotes));
-      }
-      d.updatedAt = Date.now();
-      try{ lastCloudSave = Date.now(); }catch(e){}
-      try{
-        if(typeof cloudRef!=='undefined' && cloudRef) cloudRef.set(d);
-        else if(typeof firebase!=='undefined' && firebase.database) firebase.database().ref('shop').set(d);
-      }catch(e){}
-      try{ if(typeof render==='function') render(); }catch(e){}
-      console.log('V17-FINAL SAVED TO CLOUD BRO - Stock: '+(d.stock||[]).length+' Purchase: '+(d.purchaseLog||[]).length);
-    }catch(e){ console.log('V17-FINAL fail bro', e); }
-  }
-  window.saveCloudFixed = saveCloudFixed;
-  window.addPurchase = function(){
-    var n = ((document.getElementById('p_name')||{}).value||'').trim();
-    var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
-    var s = parseFloat((document.getElementById('p_sell')||{}).value)||0;
-    var q = parseInt((document.getElementById('p_qty')||{}).value)||0;
-    var e = (document.getElementById('p_exp')||{}).value||'';
-    var pay = (document.getElementById('p_pay')||{}).value||'';
-    if(!n || c<=0 || s<=0 || q<=0){ alert('Fill all - Name, Cost, Sell, Qty bro'); return; }
-    var tot = window.round5 ? window.round5(c*q) : c*q;
-    var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
-    var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
-    if(!window.stock) window.stock = [];
-    if(!window.purchaseLog) window.purchaseLog = [];
+  // --- V17: ONE addPurchase BRO ---
+  window.addPurchase=function(){
+    var n=((document.getElementById('p_name')||{}).value||'').trim();
+    var c=parseFloat((document.getElementById('p_cost')||{}).value)||0;
+    var s=parseFloat((document.getElementById('p_sell')||{}).value)||0;
+    var q=parseInt((document.getElementById('p_qty')||{}).value)||0;
+    var e=(document.getElementById('p_exp')||{}).value||'';
+    var pay=(document.getElementById('p_pay')||{}).value||'';
+    if(!n||c<=0||s<=0||q<=0){ alert('Fill all - Name, Cost, Sell, Qty bro'); return; }
+    var tot=window.round5?window.round5(c*q):c*q;
+    var suppEl=document.getElementById('p_supplier')||document.getElementById('supplierName');
+    var supp=(suppEl&&suppEl.value?suppEl.value.trim():'')||'Wholesaler';
+    var curStock=getStock(); var curPurch=getPurch();
     if(pay==='debit'){
-      if(typeof debits!=='undefined') debits.push({supplier:supp, item:n, amount:tot, qty:q, cost:c, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
+      if(typeof debits!=='undefined') debits.push({supplier:supp,item:n,amount:tot,qty:q,cost:c,date:new Date().toLocaleDateString(),time:new Date().toLocaleString()});
     } else {
-      if(typeof wallet!=='undefined' && wallet[pay]!==undefined && wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
-      if(typeof wallet!=='undefined' && wallet[pay]!==undefined) wallet[pay] -= tot;
+      if(typeof wallet!=='undefined'&&wallet[pay]!==undefined&&wallet[pay]<tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
+      if(typeof wallet!=='undefined'&&wallet[pay]!==undefined) wallet[pay]-=tot;
     }
-    var f = null;
-    for(var i=0;i<window.stock.length;i++){ if((window.stock[i].name||'').toLowerCase()===n.toLowerCase()){ f=window.stock[i]; break; } }
+    var f=null; for(var i=0;i<curStock.length;i++){ if((curStock[i].name||'').toLowerCase()===n.toLowerCase()){ f=curStock[i]; break; } }
     if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
-    else window.stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
-    window.purchaseLog.unshift({name:n, item:n, cost:c, sell:s, qty:q, exp:e, supplier:supp, pay:pay, total:tot, date:new Date().toLocaleDateString(), time:new Date().toLocaleString()});
-    try{ if(typeof addHist==='function') addHist(pay==='debit'?'DEBIT':'PURCHASE','Bought '+q+' x '+n+(pay==='debit'?' on DEBIT from '+supp:' paid '+pay.toUpperCase()), pay==='debit'?tot:-tot); }catch(err){}
-    saveCloudFixed();
+    else curStock.push({name:n,cost:c,sell:s,qty:q,exp:e,clearPrice:0});
+    curPurch.unshift({name:n,item:n,cost:c,sell:s,qty:q,exp:e,supplier:supp,pay:pay,total:tot,date:new Date().toLocaleDateString(),time:new Date().toLocaleString()});
+    setStock(curStock); setPurch(curPurch);
+    try{ if(typeof addHist==='function') addHist(pay==='debit'?'DEBIT':'PURCHASE','Bought '+q+' x '+n+(pay==='debit'?' on DEBIT from '+supp:' paid '+pay.toUpperCase()),pay==='debit'?tot:-tot); }catch(err){}
+    saveNowBro();
     try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
+    try{ if(typeof render==='function') render(); }catch(err){}
     alert('Added to CLOUD bro!\nStock + Items Bought + Ledger together bro!\n'+q+' x '+n+' = $'+tot.toFixed(2));
   };
-  console.log('V17-FINAL ON BRO - ONE addPurchase, NO FIGHT BRO!');
-})();
-</script>
-  <script>
-// V19-CLOUD-REBUILD-GUARD BRO - FROM YOUR HINT BRO! CLOUD ONLY BRO! NO LOCALSTORAGE BRO!
-(function(){
-  if(window._v19Done) return; window._v19Done=true;
 
-  // 1. REBUILD STOCK FROM CLOUD purchaseLog BRO - IF STOCK EMPTY BUT PURCHASE HAS ITEMS BRO!
-  function rebuildFromCloudPurchase(){
-    try{
-      var p = null;
-      try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) p = purchaseLog; }catch(e){}
-      if(!p || !p.length){
-        try{ if(window.purchaseLog && window.purchaseLog.length) p = window.purchaseLog; }catch(e){}
-      }
-      if(!p || !p.length) return false;
-      try{ if(typeof stock!=='undefined' && stock.length > 0) return true; }catch(e){}
-      // Build stock from purchaseLog bro - GROUP SAME NAME BRO!
-      var map = {};
-      p.forEach(function(x){
-        var nm=(x.name||x.item||'').trim(); if(!nm) return;
-        var k=nm.toLowerCase();
-        if(!map[k]) map[k]={name:nm, cost:x.cost||0, sell:x.sell||Math.ceil(((x.cost||0)*1.15-0.0001)/0.05)*0.05, qty:0, exp:x.exp||'', clearPrice:0};
-        map[k].qty += (parseInt(x.qty)||0);
-        if(x.sell) map[k].sell = parseFloat(x.sell);
-        if(x.cost) map[k].cost = parseFloat(x.cost);
-      });
-      var newStock = Object.keys(map).map(function(k){ return map[k]; });
-      if(!newStock.length) return false;
-      try{ stock = newStock; }catch(e){}
-      try{ window.stock = stock; }catch(e){}
-      console.log('V19 REBUILT FROM CLOUD PURCHASE BRO: '+newStock.length+' items bro!');
-      try{ if(typeof render==='function') render(); }catch(e){}
-      // SAVE REBUILT TO CLOUD BRO - USE V5 getAllData BRO, NO WIPE BRO!
-      try{
-        if(typeof window.saveCloudFixed==='function') window.saveCloudFixed();
-        else if(typeof save==='function') save();
-      }catch(e){}
-      return true;
-    }catch(e){ console.log('V19 rebuild fail bro', e); return false; }
-  }
-  window.rebuildFromCloudPurchase = rebuildFromCloudPurchase;
-
-  // Run on load bro - after Cloud loads bro!
-  setTimeout(rebuildFromCloudPurchase, 1500);
-  setTimeout(rebuildFromCloudPurchase, 3500);
-  setTimeout(function(){ rebuildFromCloudPurchase(); try{ if(typeof render==='function') render(); }catch(e){} }, 6000);
-
-  // Also run when Cloud tries to load bro - if Cloud gives empty stock bro, rebuild bro!
-  try{
-    var _oA = window.applyCloudData;
-    if(typeof _oA==='function' && !_oA.__v19){
-      var _nA = function(d){
-        var r = _oA.apply(this, arguments);
-        setTimeout(rebuildFromCloudPurchase, 800);
-        return r;
-      };
-      _nA.__v19=true; window.applyCloudData=_nA;
-    }
-  }catch(e){}
-
-  // 2. GUARD CLOUD BRO - BLOCK EMPTY WIPE BRO! FROM YOUR HINT BRO, BUT CLOUD ONLY BRO!
-  // If someone tries to save empty stock + empty purchaseLog bro, while we HAVE purchaseLog bro, BLOCK it bro!
-  var tries=0;
-  var t=setInterval(function(){
-    tries++; if(tries>60){ clearInterval(t); return; }
-    try{
-      if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v19guarded){
-        cloudRef.__v19guarded=true;
-        var _oSet = cloudRef.set.bind(cloudRef);
-        cloudRef.set=function(d){
-          try{
-            var hasPurchase = false;
-            try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) hasPurchase=true; }catch(e){}
-            try{ if(!hasPurchase && window.purchaseLog && window.purchaseLog.length) hasPurchase=true; }catch(e){}
-            var isEmpty = d && (!d.stock || d.stock.length===0) && (!d.purchaseLog || d.purchaseLog.length===0);
-            if(isEmpty && hasPurchase){
-              console.log('V19 BLOCKED EMPTY WIPE BRO! Purchase still has items bro!');
-              rebuildFromCloudPurchase();
-              try{ var b = null; if(typeof window.getAllData==='function') b = window.getAllData(); if(b && b.stock && b.stock.length>0) return _oSet(b); }catch(e){}
-              return Promise.resolve();
-            }
-          }catch(e){}
-          return _oSet(d);
-        };
-        clearInterval(t);
-      }
-    }catch(e){}
-  },500);
-
-  console.log('V19 ON BRO - REBUILD + GUARD FROM YOUR HINT BRO!');
-})();
-</script>
-  <script>
-// V20-MERGE BRO - FIX V19 BUG BRO! STOCK MUST EQUAL PURCHASE BRO!
-(function(){
-  if(window._v20Done) return; window._v20Done=true;
-  window._v19Done = true; // STOP OLD V19 BRO, V20 REPLACES IT BRO!
-
-  function mergeStockFromPurchase(){
-    try{
-      var p = null;
-      try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) p = purchaseLog; }catch(e){}
-      if(!p || !p.length){
-        try{ if(window.purchaseLog && window.purchaseLog.length) p = window.purchaseLog; }catch(e){}
-      }
-      if(!p || !p.length) return false;
-      try{ if(typeof stock==='undefined') stock = []; }catch(e){}
-      try{ window.stock = stock; }catch(e){}
-
-      // COUNT UNIQUE NAMES BRO - NOT JUST LENGTH BRO!
-      var stockNames = {};
-      stock.forEach(function(s){ if(s && s.name) stockNames[(s.name||'').toLowerCase().trim()] = true; });
-
-      var added = [];
-      var changed = false;
-      p.forEach(function(x){
-        var nm=(x.name||x.item||'').trim(); if(!nm) return;
-        var k=nm.toLowerCase();
-        if(stockNames[k]) return; // ALREADY IN STOCK BRO, SKIP BRO!
-        // MISSING BRO - ADD IT BRO!
-        var qq = parseInt(x.qty)||0;
-        var cc = parseFloat(x.cost)||0;
-        var ss = x.sell ? parseFloat(x.sell) : Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
-        stock.push({name:nm, cost:cc, sell:ss, qty:qq, exp:x.exp||'', clearPrice:0});
-        stockNames[k]=true;
-        added.push(nm+' '+qq);
-        changed=true;
-      });
-
-      if(changed){
-        try{ window.stock = stock; }catch(e){}
-        console.log('V20 MERGED BRO - Added missing to Stock: '+added.join(', '));
-        try{ if(typeof render==='function') render(); }catch(e){}
-        // SAVE MERGED TO CLOUD BRO!
-        try{
-          if(typeof window.saveCloudFixed==='function') window.saveCloudFixed();
-          else if(typeof save==='function') save();
-        }catch(e){}
-        return true;
-      } else {
-        console.log('V20 CHECK BRO - Stock already = Purchase bro, no merge needed bro!');
-        return true;
-      }
-    }catch(e){ console.log('V20 fail bro', e); return false; }
-  }
-  window.mergeStockFromPurchase = mergeStockFromPurchase;
-
-  // Run on load bro!
-  setTimeout(mergeStockFromPurchase, 1200);
-  setTimeout(mergeStockFromPurchase, 3500);
-  setTimeout(function(){ mergeStockFromPurchase(); try{ if(typeof render==='function') render(); }catch(e){} }, 6000);
-
-  // Run when Cloud loads bro - if Cloud gives 1 item bro, merge to 4 bro!
-  try{
-    var _oA = window.applyCloudData;
-    if(typeof _oA==='function' && !_oA.__v20){
-      var _nA = function(d){
-        var r = _oA.apply(this, arguments);
-        setTimeout(mergeStockFromPurchase, 800);
-        return r;
-      };
-      _nA.__v20=true; window.applyCloudData=_nA;
-    }
-  }catch(e){}
-
-  console.log('V20-MERGE ON BRO - STOCK MUST EQUAL PURCHASE BRO!');
-})();
-</script>
-  <script>
-// V22-SINGLE-SAVE BRO - FROM YOUR FULL CODE BRO! MUST BE LAST BRO!
-(function(){
-  if(window._v22Done) return; window._v22Done=true;
-
-  // 1. KILL SUPER SAVE BRO - It was wiping purchaseLog every 2 sec bro!
-  // We cannot kill its interval ID bro, so we override window.save to a SAFE save bro!
-  // And we block cloudRef.set if it has NO purchaseLog but we HAVE purchaseLog bro!
-
-  // 2. FIX getAllData BRO - MUST include purchaseLog bro!
-  var _origGet = window.getAllData;
-  window.getAllData = function(){
-    var d = null;
-    try{ if(typeof _origGet==='function') d = _origGet(); }catch(e){}
-    if(!d) d = {};
-    try{
-      d.stock = (typeof stock!=='undefined' ? stock : []);
-      d.wallet = (typeof wallet!=='undefined' ? wallet : {});
-      d.credits = (typeof credits!=='undefined' ? credits : []);
-      d.debits = (typeof debits!=='undefined' ? debits : []);
-      d.history = (typeof history!=='undefined' ? history : []);
-      d.notes = (typeof notes!=='undefined' ? notes : []);
-      d.badDebts = (typeof badDebts!=='undefined' ? badDebts : []);
-      d.storeName = (typeof storeName!=='undefined' ? storeName : 'TERIKANO STORE');
-      // THIS WAS MISSING BRO!
-      d.purchaseLog = (typeof window.purchaseLog!=='undefined' ? window.purchaseLog : (typeof purchaseLog!=='undefined' ? purchaseLog : []));
-      d.updatedAt = Date.now();
-    }catch(e){}
-    return d;
-  };
-
-  // 3. FIX applyCloudData BRO - MUST load purchaseLog bro!
-  var _origApply = window.applyCloudData;
-  window.applyCloudData = function(d){
-    try{
-      if(d && d.purchaseLog && d.purchaseLog.length){
-        try{ window.purchaseLog = JSON.parse(JSON.stringify(d.purchaseLog)); }catch(e){ window.purchaseLog = d.purchaseLog; }
-        try{ purchaseLog = window.purchaseLog; }catch(e){}
-      }
-    }catch(e){}
-    var r = null;
-    try{ if(typeof _origApply==='function') r = _origApply.apply(this, arguments); }catch(e){}
-    // After orig apply, restore purchaseLog again bro - orig apply does NOT set it bro!
-    try{
-      if(d && d.purchaseLog && d.purchaseLog.length){
-        window.purchaseLog = JSON.parse(JSON.stringify(d.purchaseLog));
-        try{ purchaseLog = window.purchaseLog; }catch(e){}
-      }
-    }catch(e){}
-    try{ if(typeof renderPurchaseLog==='function') renderPurchaseLog(); }catch(e){}
-    return r;
-  };
-
-  // 4. SINGLE SAFE SAVE BRO - NO 2-sec interval bro, only on add / sale bro!
-  window.save = function(){
-    try{
-      if(window._v22Saving) return; window._v22Saving=true;
-      setTimeout(function(){ window._v22Saving=false; }, 1000);
-      var d = window.getAllData();
-      try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
-      if(typeof cloudRef!=='undefined' && cloudRef){
-        cloudRef.set(d).catch(function(){});
-        try{ lastCloudSave = Date.now(); }catch(e){}
-      }
-    }catch(e){}
-  };
-  window.saveCloudFixed = window.save;
-  window.saveToCloud = function(){ window.save(); return Promise.resolve(true); };
-
-  // 5. GUARD cloudRef.set BRO - NEVER save WITHOUT purchaseLog if we HAVE it bro!
-  try{
-    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v22guarded){
-      cloudRef.__v22guarded=true;
-      var _oSet = cloudRef.set.bind(cloudRef);
-      cloudRef.set = function(d){
-        try{
-          var haveLog = (typeof window.purchaseLog!=='undefined' && window.purchaseLog && window.purchaseLog.length);
-          if(haveLog && d && (!d.purchaseLog || !d.purchaseLog.length)){
-            d.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog));
-            console.log('V22 GUARD BRO - Added missing purchaseLog to save bro: '+d.purchaseLog.length);
-          }
-        }catch(e){}
-        return _oSet(d);
-      };
-    }
-  }catch(e){}
-
-  console.log('V22 SINGLE SAVE LOADED BRO - purchaseLog now saved + loaded bro!');
-})();
-</script>
-  <script>
-// V25 - 1 CLICK DEBIT = OPEN LEDGER BRO, NO POPUP, NO 2ND CLICK BRO!
-(function(){
-  if(window._v25Done) return; window._v25Done=true;
-
-  // 1. KILL POPUP BRO - Auto-answer ALL bro!
-  var _origPrompt = window.prompt;
-  window.prompt = function(msg, def){
-    try{
-      msg = String(msg||'');
-      if(msg.indexOf('Customer name for DEBIT') !== -1 || msg.indexOf('Customer name') !== -1){
-        console.log('V25 AUTO-OK BRO - No popup, answer ALL bro!');
-        return 'ALL';
-      }
-    }catch(e){}
-    return _origPrompt.apply(window, arguments);
-  };
-
-  // 2. AUTO 2ND CLICK BRO - This is the fix bro!
-  // After 1st click bro, we auto-click again bro so ledger opens bro!
-  document.addEventListener('click', function(e){
-    try{
-      var t = e.target;
-      if(!t) return;
-      var txt = ((t.innerText||'') + ' ' + (t.textContent||'')).toUpperCase();
-      var id = (t.id||'') + ' ' + (t.className||'');
-      // Is this a DEBIT click bro? Check text bro!
-      var isDebitClick = txt.indexOf('DEBIT') !== -1 || id.toUpperCase().indexOf('DEBIT') !== -1;
-      // Don't loop bro - only if ledger NOT already open bro!
-      if(isDebitClick && !window._v25AutoClicking){
-        window._v25AutoClicking = true;
-        console.log('V25 1ST CLICK BRO - Auto doing 2nd click in 150ms bro!');
-        setTimeout(function(){
-          try{
-            // Click same element again bro - This is what YOU were doing manually bro!
-            t.click();
-          }catch(err){}
-          setTimeout(function(){ window._v25AutoClicking = false; }, 500);
-        }, 150);
-      }
-    }catch(err){}
-  }, true);
-
-  console.log('V25 LOADED BRO - 1 Click DEBIT = Open Ledger bro!');
-})();
-</script>
-  <script>
-// V26-UNIFY-STOCK BRO - CLOUD ONLY BRO! MUST BE LAST BRO!
-(function(){
-  if(window._v26Done) return; window._v26Done=true;
-
-  // 1. SYNC FUNCTION BRO - Make window.stock and stock SAME bro!
-  function syncStocks(){
-    try{
-      var a = (typeof stock!=='undefined' ? stock : []);
-      var b = (typeof window.stock!=='undefined' ? window.stock : []);
-      // Take the BIGGER one bro! Bigger = newer bro!
-      var bigger = (a.length >= b.length) ? a : b;
-      // If one has items other doesn't have bro, MERGE by name bro!
-      var map = {};
-      a.concat(b).forEach(function(s){
-        if(!s || !s.name) return;
-        var k = s.name.toLowerCase().trim();
-        if(!map[k]) map[k] = s;
-        else map[k].qty = Math.max(map[k].qty||0, s.qty||0);
-      });
-      var merged = Object.keys(map).map(function(k){ return map[k]; });
-      if(merged.length > bigger.length) bigger = merged;
-      // Put SAME array in BOTH boxes bro!
-      try{ stock = bigger; }catch(e){}
-      try{ window.stock = bigger; }catch(e){}
-      // Same for purchaseLog bro!
-      var plA = (typeof purchaseLog!=='undefined' ? purchaseLog : []);
-      var plB = (typeof window.purchaseLog!=='undefined' ? window.purchaseLog : []);
-      var plBigger = (plA.length >= plB.length) ? plA : plB;
-      try{ window.purchaseLog = plBigger; }catch(e){}
-      try{ purchaseLog = plBigger; }catch(e){}
-      return bigger;
-    }catch(e){ return []; }
-  }
-  window.syncStocks = syncStocks;
-
-  // 2. FIX getAllData BRO - Use SYNCED stock bro, CLOUD ONLY bro!
-  window.getAllData = function(){
-    syncStocks();
-    var d = {};
-    try{
-      d.stock = (typeof stock!=='undefined' ? stock : []);
-      d.wallet = (typeof wallet!=='undefined' ? wallet : {});
-      d.credits = (typeof credits!=='undefined' ? credits : []);
-      d.debits = (typeof debits!=='undefined' ? debits : []);
-      d.history = (typeof history!=='undefined' ? history : []);
-      d.notes = (typeof notes!=='undefined' ? notes : []);
-      d.badDebts = (typeof badDebts!=='undefined' ? badDebts : []);
-      d.storeName = (typeof storeName!=='undefined' ? storeName : 'TERIKANO STORE');
-      d.openingStockVal = (typeof openingStockVal!=='undefined' ? openingStockVal : 0);
-      d.ownerPass = (typeof ownerPass!=='undefined' ? ownerPass : '1234');
-      d.staffPass = (typeof staffPass!=='undefined' ? staffPass : '1111');
-      d.purchaseLog = (typeof window.purchaseLog!=='undefined' ? window.purchaseLog : []);
-      d.updatedAt = Date.now();
-    }catch(e){}
-    return d;
-  };
-
-  // 3. FIX applyCloudData BRO - After Cloud loads bro, SYNC bro!
-  var _origApply = window.applyCloudData;
-  window.applyCloudData = function(d){
-    // If Cloud is empty bro but we HAVE local bro, DON'T wipe bro!
-    try{
-      var haveLocal = (typeof window.stock!=='undefined' && window.stock && window.stock.length);
-      var cloudEmpty = (!d || (!d.stock || !d.stock.length) && (!d.purchaseLog || !d.purchaseLog.length));
-      if(cloudEmpty && haveLocal){
-        console.log('V26 STOP BRO - Cloud empty, keeping local bro!');
-        return;
-      }
-    }catch(e){}
-    var r = null;
-    try{ if(typeof _origApply==='function') r = _origApply.apply(this, arguments); }catch(e){}
-    try{
-      if(d && d.purchaseLog) { window.purchaseLog = d.purchaseLog; try{ purchaseLog = d.purchaseLog; }catch(e){} }
-      if(d && d.stock) { try{ window.stock = d.stock; }catch(e){} }
-      syncStocks();
-      if(typeof render==='function') render();
-      if(typeof renderPurchaseLog==='function') renderPurchaseLog();
-    }catch(e){}
-    return r;
-  };
-
-  // 4. GUARD cloudRef.set BRO - NEVER save OLD stock over NEW stock bro!
-  try{
-    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v26guarded){
-      cloudRef.__v26guarded=true;
-      var _oSet = cloudRef.set.bind(cloudRef);
-      cloudRef.set = function(d){
-        try{
-          syncStocks();
-          var synced = window.getAllData();
-          // If incoming d is OLD bro (smaller stock) but synced is NEW bro, use synced bro!
-          if(synced.stock && synced.stock.length > (d && d.stock ? d.stock.length : 0)){
-            d = synced;
-            console.log('V26 GUARD BRO - Blocked OLD save, using NEW stock bro: '+d.stock.length);
-          }
-          if(synced.purchaseLog && synced.purchaseLog.length > (d && d.purchaseLog ? d.purchaseLog.length : 0)){
-            d.purchaseLog = synced.purchaseLog;
-          }
-        }catch(e){}
-        return _oSet(d);
-      };
-    }
-  }catch(e){}
-
-  // 5. SAFE SAVE BRO - CLOUD ONLY BRO!
-  window.save = function(){
-    try{
-      if(window._v26Saving) return; window._v26Saving=true;
-      setTimeout(function(){ window._v26Saving=false; }, 800);
-      var d = window.getAllData();
-      if(typeof cloudRef!=='undefined' && cloudRef){
-        cloudRef.set(d).catch(function(){});
-        try{ lastCloudSave = Date.now(); }catch(e){}
-      }
-    }catch(e){}
-  };
-  window.saveCloudFixed = window.save;
-
-  // 6. SYNC ON LOAD BRO!
-  setTimeout(syncStocks, 1000);
-  setTimeout(syncStocks, 3000);
-  setTimeout(syncStocks, 6000);
-
-  console.log('V26 LOADED BRO - One Stock, Cloud Only bro!');
+  console.log('V29-FINAL ON BRO - All lower part in ONE bro!');
 })();
 </script>
 </body>
