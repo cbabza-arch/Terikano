@@ -2164,9 +2164,9 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V53 SINGLE - OVERRIDE V52 BRO! ALL IN CLOUD, NO LOCAL BRO!
+// V53-FIXED - REPLACES V53 + V53FIX + V54 + V55 BRO! ONE SCRIPT BRO!
 (function(){
-  if(window._v53Done) return; window._v53Done=true;
+  if(window._v53FixedDone) return; window._v53FixedDone=true;
 
   // ===== TOP BAND BRO =====
   function bandUpdate(){
@@ -2181,21 +2181,72 @@ function showAppAfterActivation(){
   window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate);
   setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
 
-  // ===== CLOUD GUARD BRO - CLOUD ONLY, NO LOCAL BRO! =====
-  function getCloud(){ try{ if(typeof firebase!=='undefined'&&firebase.database) return firebase.database().ref('shop'); if(typeof cloudRef!=='undefined'&&cloudRef) return cloudRef; }catch(e){} return null; }
+  // ===== CLOUD GUARD BRO =====
+  function getCloud(){
+    try{
+      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef;
+      if(typeof firebase!=='undefined'&&firebase.database) return firebase.database().ref('shop');
+    }catch(e){} return null;
+  }
   try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().goOnline(); firebase.database().ref('shop').keepSynced(true); } }catch(e){}
-  var _oGet=window.getAllData;
-  if(typeof _oGet==='function'&&!_oGet.__v53){ var _nGet=function(){ var d=_oGet()||{}; try{ d.stock=stock; d.wallet=wallet; d.credits=credits; d.debits=debits; d.history=history; d.notes=notes; d.badDebts=badDebts; if(window.purchaseLog!==undefined) d.purchaseLog=window.purchaseLog; }catch(e){} return d; }; _nGet.__v53=true; window.getAllData=_nGet; }
-  var _oApply=window.applyCloudData;
-  if(typeof _oApply==='function'&&!_oApply.__v53){ var _nApply=function(d){ var r=_oApply(d); try{ if(d&&d.purchaseLog){ window.purchaseLog=d.purchaseLog; } if(typeof renderNotes==='function') renderNotes(); }catch(e){} return r; }; _nApply.__v53=true; window.applyCloudData=_nApply; }
 
+  // Remember good notes bro, so we never wipe bro!
+  window._lastGoodNotes = window._lastGoodNotes || [];
+
+  // ===== getAllData FIXED BRO - NEVER return empty notes if we had good notes bro! =====
+  var _oGet=window.getAllData;
+  if(typeof _oGet==='function'&&!_oGet.__v53fixed){
+    var _nGet=function(){
+      var d=_oGet()||{};
+      try{
+        d.stock=stock; d.wallet=wallet; d.credits=credits; d.debits=debits; d.history=history;
+        d.notes=notes; d.badDebts=badDebts;
+        if(window.purchaseLog!==undefined) d.purchaseLog=window.purchaseLog;
+        // If notes empty bro but we had good notes bro, restore bro!
+        if((!d.notes || d.notes.length===0) && window._lastGoodNotes.length>0){
+          d.notes = JSON.parse(JSON.stringify(window._lastGoodNotes));
+        }
+        if(d.notes && d.notes.length>0) window._lastGoodNotes = JSON.parse(JSON.stringify(d.notes));
+        d.updatedAt=Date.now();
+      }catch(e){}
+      return d;
+    };
+    _nGet.__v53fixed=true; window.getAllData=_nGet;
+  }
+
+  // ===== applyCloudData FIXED BRO - If cloud notes empty bro, KEEP ours bro! =====
+  var _oApply=window.applyCloudData;
+  if(typeof _oApply==='function'&&!_oApply.__v53fixed){
+    var _nApply=function(d){
+      if(!d) return;
+      if(d.notes && d.notes.length>0) window._lastGoodNotes = JSON.parse(JSON.stringify(d.notes));
+      if((!d.notes || d.notes.length===0) && window._lastGoodNotes.length>0){
+        d.notes = JSON.parse(JSON.stringify(window._lastGoodNotes));
+      }
+      if((!d.notes || d.notes.length===0) && typeof notes!=='undefined' && notes.length>0){
+        d.notes = JSON.parse(JSON.stringify(notes));
+      }
+      var r=_oApply(d);
+      try{ if(d&&d.purchaseLog){ window.purchaseLog=d.purchaseLog; } if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+      return r;
+    };
+    _nApply.__v53fixed=true; window.applyCloudData=_nApply;
+  }
+
+  // ===== ONE CLOUD LISTENER BRO - WITH GUARD BRO! KILLS OLD V53 BAD LISTENER BRO! =====
   try{
-    var ref2=getCloud();
-    if(ref2&&ref2.on&&!window._v53CloudOn){ window._v53CloudOn=true; var lastKey='';
-      ref2.on('value',function(snap){ var d=snap.val(); if(!d||!d.stock) return;
-        var key=JSON.stringify(d.stock)+'|'+JSON.stringify(d.wallet||{})+'|'+JSON.stringify(d.notes||[])+'|'+JSON.stringify(d.history||[]);
-        if(key===lastKey) return; lastKey=key;
-        setTimeout(function(){ try{ if(typeof applyCloudData==='function') applyCloudData(d); }catch(e){} },500);
+    var _c = getCloud();
+    if(_c && _c.off && _c.on && !window._v53FixedListener){
+      window._v53FixedListener=true;
+      try{ _c.off('value'); }catch(e){}
+      _c.on('value', function(snap){
+        var d=snap.val(); if(!d) return;
+        if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
+        // If this is OUR OWN save bro (last 3 sec), DON'T re-apply bro! No echo bro!
+        try{ if(d.updatedAt && (Date.now() - d.updatedAt < 3000)) return; }catch(e){}
+        try{ if(d.updatedAt && typeof lastCloudSave!=='undefined' && (d.updatedAt - lastCloudSave < 3000)) return; }catch(e){}
+        try{ if(!document.getElementById('mainApp') || document.getElementById('mainApp').classList.contains('hidden')) return; }catch(e){}
+        try{ if(typeof applyCloudData==='function') applyCloudData(d); }catch(e){}
       });
     }
   }catch(e){}
@@ -2214,26 +2265,39 @@ function showAppAfterActivation(){
   document.head.appendChild(_st);
   function checkStaff(){ try{ if(typeof isStaff==='function'&&isStaff()) document.body.classList.add('staff-mode'); else document.body.classList.remove('staff-mode'); }catch(e){} }
   var _oldRender=window.render;
-  if(typeof _oldRender==='function'&&!_oldRender.__v53){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v53=true; window.render=_nr; }
+  if(typeof _oldRender==='function'&&!_oldRender.__v53fixed){ var _nr=function(){ var r=_oldRender.apply(this,arguments); checkStaff(); return r; }; _nr.__v53fixed=true; window.render=_nr; }
   setTimeout(checkStaff,1000);
 
-  // ===== EXPIRY - 3 WARNINGS BRO - NEW BRO! =====
+  // ===== EXPIRY - 3 WARNINGS BRO =====
   window.renderAlerts=function(){let low=stock.filter(x=>x.qty<5),exp30=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=30&&d>14;}),exp14=stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=14&&d>7;}),exp7=stock.filter(x=>daysToExpiry(x.exp)<=7),cl=stock.filter(x=>x.clearPrice>0);document.getElementById('lowStockAlertArea').innerHTML=low.length?`<div class="flash-low">⚠️ LOW STOCK! ${low.map(x=>x.name+' ('+x.qty+')').join(', ')}</div>`:'';document.getElementById('expiryAlertArea').innerHTML=(exp7.length?`<div class="flash-exp">🚨 EXPIRY URGENT (7d)! ${exp7.map(x=>{let d=daysToExpiry(x.exp);return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left');}).join(' | ')}</div>`:'')+(exp14.length?`<div style="background:#ff9800;color:#fff;padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">🟠 EXPIRY WARNING (14d) - Put on Clearance NOW bro! ${exp14.map(x=>x.name+' - '+daysToExpiry(x.exp)+'d left').join(' | ')}</div>`:'')+(exp30.length?`<div style="background:#fff3cd;color:#856404;padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">🟡 EXPIRY SOON (30d) - Start Clearance bro! ${exp30.map(x=>x.name+' - '+daysToExpiry(x.exp)+'d left').join(' | ')}</div>`:'');document.getElementById('clearanceAlertArea').innerHTML=cl.length?`<div class="flash-low">🏷️ CLEARANCE! ${cl.map(x=>x.name+' NOW $'+x.clearPrice.toFixed(2)).join(' | ')}</div>`:'';};
 
-  // ===== NOTEPAD - CLOUD ONLY BRO - FIXED BRO! =====
-  function saveNowBro(){ try{ var data=typeof getAllData==='function'?getAllData():null; if(!data) return; try{ data.notes=notes; }catch(e){} var ref=getCloud(); if(ref) ref.set(data); }catch(e){} }
-  window.addNoteAuto = function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
-  window.addNoteManual = function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
-  window.save = function(){ saveNowBro(); };
+  // ===== NOTEPAD - ONE SAVE BRO, FIXED BRO! =====
+  function saveNowBro(){
+    try{
+      if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
+      // DON'T save empty bro if cloud not loaded yet bro!
+      if(typeof cloudLoaded!=='undefined' && !cloudLoaded && (!notes || notes.length===0)) return;
+      var data = typeof getAllData==='function' ? getAllData() : null; if(!data) return;
+      data.notes = JSON.parse(JSON.stringify(notes||[]));
+      data.updatedAt = Date.now();
+      try{ lastCloudSave = Date.now(); }catch(e){} // <-- THIS FIXES ECHO BRO!
+      var ref=getCloud(); if(ref) ref.set(data);
+    }catch(e){}
+  }
+  window.save = saveNowBro; // ONE save bro!
+  window.saveToCloud = async function(){ saveNowBro(); return true; };
 
-  // Draft auto-store bro - type + close without Add = saved bro!
+  window.addNoteAuto = function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); if(notes.length>0) window._lastGoodNotes = JSON.parse(JSON.stringify(notes)); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
+  window.addNoteManual = function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
+
+  // Draft auto-store bro
   function autoAddDraft(){ var el=document.getElementById('noteText'); if(!el) return; var t=(el.value||'').trim(); if(!t) return; var exists=false; try{ (notes||[]).forEach(function(n){ if((n.text||'')===t) exists=true; }); }catch(e){} if(exists){ el.value=''; return; } window.addNoteAuto(t); try{ el.value=''; }catch(e){} }
   document.addEventListener('focusout', function(e){ if(e.target&&e.target.id==='noteText') setTimeout(autoAddDraft,300); }, true);
   document.addEventListener('keydown', function(e){ if(e.target&&e.target.id==='noteText'&&e.key==='Enter'){ e.preventDefault(); autoAddDraft(); } }, true);
   window.addEventListener('beforeunload', function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
   window.addEventListener('pagehide', function(){ try{ autoAddDraft(); saveNowBro(); }catch(e){} });
 
-  // ===== OWE CHANGE - ONLY THIS BRO! IF NO COINS = AUTO TO NOTEPAD BRO! =====
+  // ===== OWE CHANGE BRO =====
   var pendingOwe=null;
   document.addEventListener('click',function(e){
     var b=e.target.closest?e.target.closest('button'):null; if(!b) return;
@@ -2254,234 +2318,7 @@ function showAppAfterActivation(){
     }
   },true);
 
-  console.log('V53 SINGLE ON BRO - CLOUD ONLY!');
-})();
-</script>
-  <script>
-// V53 FIX - DON'T DELETE ON REOPEN BRO! CLOUD ONLY BRO!
-(function(){
-  if(window._v53FixDone) return; window._v53FixDone=true;
-
-  window._cloudLoaded = false;
-  window._cloudFirstNotes = null;
-
-  // 1. Mark cloud loaded bro, when first cloud data comes bro!
-  try{
-    var ref = null;
-    if(typeof firebase!=='undefined'&&firebase.database) ref=firebase.database().ref('shop');
-    if(ref){
-      ref.once('value', function(snap){
-        var d=snap.val()||{};
-        window._cloudLoaded=true;
-        // If cloud has notes bro, FORCE them back bro, even if app wiped bro!
-        if(d.notes && d.notes.length){
-          window._cloudFirstNotes = d.notes;
-          try{ notes = d.notes; if(typeof renderNotes==='function') renderNotes(); }catch(e){}
-          console.log('CLOUD NOTES RESTORED BRO: '+d.notes.length);
-        }
-      });
-    }
-  }catch(e){}
-
-  // 2. BLOCK save bro, until cloud loaded bro! So empty notes can't wipe cloud bro!
-  var _origGet = window.getAllData;
-  // Wrap save bro - if cloud not loaded bro, DON'T save empty notes bro!
-  var _oldSave = window.save;
-  window.save = function(){
-    if(!window._cloudLoaded){
-      // Only allow save if notes NOT empty bro, else it's startup empty wipe bro!
-      try{ if(!notes || notes.length===0){ console.log('BLOCKED EMPTY SAVE BRO - Cloud not loaded yet'); return; } }catch(e){ return; }
-    }
-    try{ if(typeof _oldSave==='function') _oldSave(); }catch(e){}
-  };
-
-  // 3. On load bro, if app tries to apply empty cloud bro, restore bro!
-  var _oApply = window.applyCloudData;
-  if(typeof _oApply==='function' && !_oApply.__v53fix){
-    var _nApply=function(d){
-      // If cloud data has NO notes bro, but we had notes from cloud before bro, keep them bro!
-      if(d && (!d.notes || d.notes.length===0) && window._cloudFirstNotes && window._cloudFirstNotes.length){
-        d.notes = window._cloudFirstNotes;
-        try{ notes = d.notes; }catch(e){}
-      }
-      var r=_oApply(d);
-      try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
-      return r;
-    };
-    _nApply.__v53fix=true; window.applyCloudData=_nApply;
-  }
-
-  console.log('V53 FIX ON - NO MORE AUTO DELETE BRO!');
-})();
-</script>
-  <script>
-// V54 FINAL - MUST BE LAST BRO! KILLS ALL NOTE-WIPERS BRO!
-(function(){
-  if(window._v54Done) return; window._v54Done=true;
-
-  // 1. FIX applyCloudData bro - If cloud has NO notes bro, KEEP old notes bro, DON'T set [] bro!
-  var _oApply = window.applyCloudData;
-  if(typeof _oApply==='function' && !_oApply.__v54){
-    var _nApply = function(d){
-      if(d && (d.notes===undefined || d.notes===null)){
-        d.notes = (typeof notes!=='undefined' ? notes : []);
-        console.log('V54: Cloud had NO notes, kept old notes bro: '+d.notes.length);
-      }
-      return _oApply(d);
-    };
-    _nApply.__v54=true; window.applyCloudData=_nApply;
-  }
-
-  // 2. FIX getAllData bro - ALWAYS include notes bro, even if old code forgets bro!
-  var _oGet = window.getAllData;
-  if(typeof _oGet==='function' && !_oGet.__v54){
-    var _nGet = function(){
-      var d=_oGet()||{};
-      try{ d.notes = (typeof notes!=='undefined' ? notes : []); }catch(e){}
-      try{ d.stock=stock; d.wallet=wallet; d.credits=credits; d.debits=debits; d.history=history; d.badDebts=badDebts; }catch(e){}
-      d.updatedAt=Date.now();
-      return d;
-    };
-    _nGet.__v54=true; window.getAllData=_nGet;
-  }
-
-  // 3. FIX cloudRef.set bro - If any OLD patch tries to save WITHOUT notes bro, INJECT notes bro!
-  try{
-    if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v54guard){
-      var _origSet = cloudRef.set.bind(cloudRef);
-      cloudRef.__v54guard=true;
-      cloudRef.set = function(data){
-        try{
-          if(data && (data.notes===undefined || data.notes===null)){
-            data.notes = (typeof notes!=='undefined' ? JSON.parse(JSON.stringify(notes)) : []);
-            console.log('V54: Injected notes into save bro!');
-          }
-          // Don't let empty wallet + empty notes wipe real cloud bro!
-          if(data && data.notes && data.notes.length>0){
-            // notes exist bro, safe to save bro
-          }
-        }catch(e){}
-        try{ lastCloudSave = Date.now(); }catch(e){}
-        return _origSet(data);
-      };
-    }
-  }catch(e){}
-
-  // 4. FIX saveToCloud bro - Old V-FIX-DB wipes bro, now it includes notes bro!
-  window.saveToCloud = function(){
-    try{
-      var d = window.getAllData();
-      if(typeof cloudRef!=='undefined' && cloudRef) return cloudRef.set(d);
-    }catch(e){ console.log('V54 saveToCloud fail '+e); }
-  };
-
-  // 5. FIX save bro - ONE save bro, with notes bro, updates lastCloudSave bro!
-  window.save = function(){
-    try{
-      if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
-      if(typeof cloudReady!=='undefined' && !cloudReady) return;
-      var d = window.getAllData();
-      try{ lastCloudSave = Date.now(); }catch(e){}
-      if(typeof cloudRef!=='undefined' && cloudRef) cloudRef.set(d);
-    }catch(e){}
-  };
-
-  // 6. FIX addNoteManual / addNoteAuto bro - Use new save bro!
-  window.addNoteAuto = function(t){
-    var txt=(t||'').trim(); if(!txt) return;
-    try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){}
-    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
-    window.save();
-  };
-  window.addNoteManual = function(){
-    var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim();
-    if(!t){ alert('Write note'); return; }
-    window.addNoteAuto(t);
-    try{ if(el) el.value=''; }catch(e){}
-  };
-
-  console.log('V54 FINAL ON - LAST BRO, NOTES SAFE BRO!');
-})();
-</script>
-  <script>
-// V55 FINAL - MUST BE LAST BRO! FIXES V-FIX-KEYS WIPER BRO!
-(function(){
-  if(window._v55Done) return; window._v55Done=true;
-
-  // 1. KILL the wiper saveToCloud bro - now includes notes bro!
-  window.saveToCloud = async function(){
-    try{
-      var d = typeof getAllData==='function' ? getAllData() : {};
-      // FORCE notes bro, even if getAllData forgets bro!
-      d.notes = (typeof notes!=='undefined' ? JSON.parse(JSON.stringify(notes)) : []);
-      d.credits = (typeof credits!=='undefined' ? credits : []);
-      d.badDebts = (typeof badDebts!=='undefined' ? badDebts : []);
-      d.stock = (typeof stock!=='undefined' ? stock : []);
-      d.wallet = (typeof wallet!=='undefined' ? wallet : {});
-      d.debits = (typeof debits!=='undefined' ? debits : []);
-      d.history = (typeof history!=='undefined' ? history : []);
-      d.updatedAt = Date.now();
-      // DON'T save if cloud not loaded yet bro, and notes empty bro = wipe bro!
-      if(typeof cloudLoaded!=='undefined' && !cloudLoaded && (!d.notes || d.notes.length===0)){
-        console.log('V55 BLOCKED EARLY WIPE BRO');
-        return false;
-      }
-      var db=null;
-      try{ if(typeof firebase!=='undefined'&&firebase.database) db=firebase.database(); }catch(e){}
-      if(!db) return false;
-      await db.ref('shop').set(d);
-      try{ lastCloudSave = Date.now(); }catch(e){}
-      console.log('V55 SAVED WITH NOTES BRO: '+d.notes.length);
-      return true;
-    }catch(e){ console.log('V55 save fail '+e); return false; }
-  };
-
-  // 2. KILL SUPER SAVE wipe bro - ONE save bro, guarded bro!
-  window.save = function(){
-    try{
-      if(typeof isApplyingCloud!=='undefined' && isApplyingCloud) return;
-      if(typeof cloudLoaded!=='undefined' && !cloudLoaded){
-        // If cloud not loaded bro, DON'T save empty bro!
-        if(!notes || notes.length===0) return;
-      }
-      // If notes empty bro but we KNOW cloud had notes bro, DON'T save bro!
-      if(window._lastCloudNotes && window._lastCloudNotes.length>0 && (!notes || notes.length===0)){
-        console.log('V55 BLOCKED - would wipe '+window._lastCloudNotes.length+' notes bro!');
-        return;
-      }
-      return window.saveToCloud();
-    }catch(e){}
-  };
-
-  // 3. Remember cloud notes bro, so we never wipe them bro!
-  var _oApply = window.applyCloudData;
-  if(typeof _oApply==='function' && !_oApply.__v55){
-    var _nApply=function(d){
-      if(d && d.notes && d.notes.length) window._lastCloudNotes = JSON.parse(JSON.stringify(d.notes));
-      // If cloud has NO notes bro but we have notes bro, KEEP ours bro!
-      if(d && (!d.notes || d.notes.length===0) && notes && notes.length>0){
-        d.notes = JSON.parse(JSON.stringify(notes));
-      }
-      return _oApply(d);
-    };
-    _nApply.__v55=true; window.applyCloudData=_nApply;
-  }
-
-  // 4. Fix addNote bro - use guarded save bro!
-  window.addNoteAuto = function(t){
-    var txt=(t||'').trim(); if(!txt) return;
-    notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()});
-    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
-    window.save();
-  };
-  window.addNoteManual = function(){
-    var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim();
-    if(!t){ alert('Write note'); return; }
-    window.addNoteAuto(t);
-    try{ if(el) el.value=''; }catch(e){}
-  };
-
-  console.log('V55 FINAL ON BRO - WIPER KILLED!');
+  console.log('V53-FIXED ON BRO - ONE SCRIPT, NO FIGHT BRO!');
 })();
 </script>
 </body>
