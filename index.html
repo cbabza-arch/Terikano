@@ -2367,5 +2367,37 @@ function showAppAfterActivation(){
   console.log('V3 ON BRO - NO LOOP, NOTES SAVED TWICE BRO!');
 })();
 </script>
+  <script>
+// V-ALERT-FIX - NO OVERCROWD BRO!
+window.renderAlerts = function(){
+  function box(title, color, bg, items, fmt){
+    if(!items.length) return '';
+    var show = items.slice(0,5); // Show 5 only bro!
+    var rest = items.length - 5;
+    var id = 'alert_'+Math.random().toString(36).slice(2,6);
+    var html = '<div style="background:'+bg+';color:'+color+';padding:10px;border-radius:8px;font-weight:bold;margin:6px 0;">'+title+' ('+items.length+')<br>';
+    html += '<div id="'+id+'_short" style="font-weight:normal;margin-top:4px;">'+show.map(fmt).join(' | ')+ (rest>0 ? ' <b>... +'+rest+' more</b>' : '') +'</div>';
+    if(rest>0){
+      html += '<div id="'+id+'_full" style="display:none;font-weight:normal;margin-top:4px;max-height:120px;overflow-y:auto;">'+items.map(fmt).join('<br>')+'</div>';
+      html += '<button onclick="var s=document.getElementById(\''+id+'_short\');var f=document.getElementById(\''+id+'_full\');var open=f.style.display===\'block\';f.style.display=open?\'none\':\'block\';s.style.display=open?\'block\':\'none\';this.innerText=open?\'Show More ▼\':\'Show Less ▲\';" style="width:auto;padding:4px 10px;margin-top:6px;background:#fff;color:#000;font-size:12px;">Show More ▼</button>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  var low = stock.filter(x=>x.qty<5);
+  var exp30 = stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=30&&d>14;});
+  var exp14 = stock.filter(x=>{let d=daysToExpiry(x.exp);return d<=14&&d>7;});
+  var exp7 = stock.filter(x=>daysToExpiry(x.exp)<=7);
+  var cl = stock.filter(x=>x.clearPrice>0);
+
+  document.getElementById('lowStockAlertArea').innerHTML = box('⚠️ LOW STOCK', '#000', '#fff3cd', low, x=>x.name+' ('+x.qty+')');
+  document.getElementById('expiryAlertArea').innerHTML =
+    box('🚨 EXPIRY URGENT (7d)', '#fff', '#d32f2f', exp7, x=>{let d=daysToExpiry(x.exp);return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left');}) +
+    box('🟠 EXPIRY WARNING (14d)', '#fff', '#ff9800', exp14, x=>x.name+' - '+daysToExpiry(x.exp)+'d left') +
+    box('🟡 EXPIRY SOON (30d)', '#856404', '#fff3cd', exp30, x=>x.name+' - '+daysToExpiry(x.exp)+'d left');
+  document.getElementById('clearanceAlertArea').innerHTML = box('🏷️ CLEARANCE', '#000', '#e3f2fd', cl, x=>x.name+' NOW $'+x.clearPrice.toFixed(2));
+};
+</script>
 </body>
 </html>
