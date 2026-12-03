@@ -2663,5 +2663,96 @@ function showAppAfterActivation(){
   console.log('V17-FINAL ON BRO - ONE addPurchase, NO FIGHT BRO!');
 })();
 </script>
+  <script>
+// V19-CLOUD-REBUILD-GUARD BRO - FROM YOUR HINT BRO! CLOUD ONLY BRO! NO LOCALSTORAGE BRO!
+(function(){
+  if(window._v19Done) return; window._v19Done=true;
+
+  // 1. REBUILD STOCK FROM CLOUD purchaseLog BRO - IF STOCK EMPTY BUT PURCHASE HAS ITEMS BRO!
+  function rebuildFromCloudPurchase(){
+    try{
+      var p = null;
+      try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) p = purchaseLog; }catch(e){}
+      if(!p || !p.length){
+        try{ if(window.purchaseLog && window.purchaseLog.length) p = window.purchaseLog; }catch(e){}
+      }
+      if(!p || !p.length) return false;
+      try{ if(typeof stock!=='undefined' && stock.length > 0) return true; }catch(e){}
+      // Build stock from purchaseLog bro - GROUP SAME NAME BRO!
+      var map = {};
+      p.forEach(function(x){
+        var nm=(x.name||x.item||'').trim(); if(!nm) return;
+        var k=nm.toLowerCase();
+        if(!map[k]) map[k]={name:nm, cost:x.cost||0, sell:x.sell||Math.ceil(((x.cost||0)*1.15-0.0001)/0.05)*0.05, qty:0, exp:x.exp||'', clearPrice:0};
+        map[k].qty += (parseInt(x.qty)||0);
+        if(x.sell) map[k].sell = parseFloat(x.sell);
+        if(x.cost) map[k].cost = parseFloat(x.cost);
+      });
+      var newStock = Object.keys(map).map(function(k){ return map[k]; });
+      if(!newStock.length) return false;
+      try{ stock = newStock; }catch(e){}
+      try{ window.stock = stock; }catch(e){}
+      console.log('V19 REBUILT FROM CLOUD PURCHASE BRO: '+newStock.length+' items bro!');
+      try{ if(typeof render==='function') render(); }catch(e){}
+      // SAVE REBUILT TO CLOUD BRO - USE V5 getAllData BRO, NO WIPE BRO!
+      try{
+        if(typeof window.saveCloudFixed==='function') window.saveCloudFixed();
+        else if(typeof save==='function') save();
+      }catch(e){}
+      return true;
+    }catch(e){ console.log('V19 rebuild fail bro', e); return false; }
+  }
+  window.rebuildFromCloudPurchase = rebuildFromCloudPurchase;
+
+  // Run on load bro - after Cloud loads bro!
+  setTimeout(rebuildFromCloudPurchase, 1500);
+  setTimeout(rebuildFromCloudPurchase, 3500);
+  setTimeout(function(){ rebuildFromCloudPurchase(); try{ if(typeof render==='function') render(); }catch(e){} }, 6000);
+
+  // Also run when Cloud tries to load bro - if Cloud gives empty stock bro, rebuild bro!
+  try{
+    var _oA = window.applyCloudData;
+    if(typeof _oA==='function' && !_oA.__v19){
+      var _nA = function(d){
+        var r = _oA.apply(this, arguments);
+        setTimeout(rebuildFromCloudPurchase, 800);
+        return r;
+      };
+      _nA.__v19=true; window.applyCloudData=_nA;
+    }
+  }catch(e){}
+
+  // 2. GUARD CLOUD BRO - BLOCK EMPTY WIPE BRO! FROM YOUR HINT BRO, BUT CLOUD ONLY BRO!
+  // If someone tries to save empty stock + empty purchaseLog bro, while we HAVE purchaseLog bro, BLOCK it bro!
+  var tries=0;
+  var t=setInterval(function(){
+    tries++; if(tries>60){ clearInterval(t); return; }
+    try{
+      if(typeof cloudRef!=='undefined' && cloudRef && !cloudRef.__v19guarded){
+        cloudRef.__v19guarded=true;
+        var _oSet = cloudRef.set.bind(cloudRef);
+        cloudRef.set=function(d){
+          try{
+            var hasPurchase = false;
+            try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) hasPurchase=true; }catch(e){}
+            try{ if(!hasPurchase && window.purchaseLog && window.purchaseLog.length) hasPurchase=true; }catch(e){}
+            var isEmpty = d && (!d.stock || d.stock.length===0) && (!d.purchaseLog || d.purchaseLog.length===0);
+            if(isEmpty && hasPurchase){
+              console.log('V19 BLOCKED EMPTY WIPE BRO! Purchase still has items bro!');
+              rebuildFromCloudPurchase();
+              try{ var b = null; if(typeof window.getAllData==='function') b = window.getAllData(); if(b && b.stock && b.stock.length>0) return _oSet(b); }catch(e){}
+              return Promise.resolve();
+            }
+          }catch(e){}
+          return _oSet(d);
+        };
+        clearInterval(t);
+      }
+    }catch(e){}
+  },500);
+
+  console.log('V19 ON BRO - REBUILD + GUARD FROM YOUR HINT BRO!');
+})();
+</script>
 </body>
 </html>
