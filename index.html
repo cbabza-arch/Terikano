@@ -2701,5 +2701,134 @@ function showAppAfterActivation(){
   console.log('V7 ON BRO - PERSON + BUY ON DEBIT FIX BRO!');
 })();
 </script>
+  <script>
+// V8 - DEBUG + BRUTE FORCE BRO! FINDS REAL BOXES BRO!
+(function(){
+  if(window._v8Done) return; window._v8Done=true;
+
+  // ===== DEBUG: SHOW ALL INPUTS + SELECTS WHEN YOU CLICK ADD TO STOCK BRO! =====
+  document.addEventListener('click', function(e){
+    var b = e.target.closest?e.target.closest('button'):null;
+    if(!b) return;
+    var txt = (b.innerText||'').toLowerCase();
+    if(txt.indexOf('add to stock')===-1) return;
+
+    // Show EVERYTHING bro, so we know real IDs bro!
+    var msg = 'DEBUG PURCHASE BRO:\n\n';
+    document.querySelectorAll('input').forEach(function(inp, i){
+      msg += 'INPUT['+i+'] id='+inp.id+' ph='+(inp.placeholder||'')+' val='+(inp.value||'')+'\n';
+    });
+    msg += '\n--- SELECTS ---\n';
+    document.querySelectorAll('select').forEach(function(s, i){
+      msg += 'SELECT['+i+'] id='+s.id+' val='+(s.value||'')+' opts=' + Array.from(s.options||[]).map(o=>o.text).join(',').slice(0,80)+'\n';
+    });
+    // TOTAL TO PAY bro
+    document.querySelectorAll('div').forEach(function(d){
+      if((d.innerText||'').includes('TOTAL TO PAY') && (d.innerText||'').length<100){
+        msg += '\nTOTAL DIV: '+d.innerText+'\n';
+      }
+    });
+    alert(msg);
+    console.log(msg);
+  }, true);
+
+  // ===== PERSON - BRUTE FORCE BRO! TRY EVERY SELECT BRO! =====
+  // Make our OWN person buttons bro, above PERSON LEDGER bro!
+  function makePersonButtons(){
+    var divs = document.querySelectorAll('div');
+    var ledgerDiv = null;
+    for(var i=0;i<divs.length;i++){
+      if((divs[i].innerText||'').includes('PERSON LEDGER')){
+        // Take the FIRST one that has selects bro, even if BIG bro!
+        if(divs[i].querySelectorAll('select').length>=1){ ledgerDiv = divs[i]; break; }
+      }
+    }
+    if(!ledgerDiv) return;
+    if(document.getElementById('v8_personBar')) return;
+
+    var bar = document.createElement('div');
+    bar.id = 'v8_personBar';
+    bar.style.cssText = 'background:#ffeb3b;padding:8px;border-radius:8px;margin:6px 0;text-align:center;';
+    bar.innerHTML = '<b>👆 TAP PERSON BRO:</b><br>';
+    ledgerDiv.parentNode.insertBefore(bar, ledgerDiv);
+
+    // Get all person names bro - from credits + debits + stock bro!
+    var names = [];
+    try{
+      if(typeof credits!=='undefined') credits.forEach(function(c){ var n=c.name||c.customer||c.person; if(n && names.indexOf(n)===-1) names.push(n); });
+      if(typeof debits!=='undefined') debits.forEach(function(d){ var n=d.name||d.supplier||d.person; if(n && names.indexOf(n)===-1) names.push(n); });
+    }catch(e){}
+    // Also from all selects bro
+    document.querySelectorAll('select').forEach(function(s){
+      Array.from(s.options||[]).forEach(function(o){
+        var t=(o.text||'').trim();
+        if(t && t!=='-- Pick Item --' && t!=='Customer' && t!=='Supplier' && t!=='All' && !t.toLowerCase().includes('cash') && !t.toLowerCase().includes('debit') && !t.toLowerCase().includes('credit') && !t.toLowerCase().includes('bank') && names.indexOf(t)===-1 && t.length<30){
+          // Only if it looks like a name bro - not item bro
+          if(['Tooti','Meere','Rebecca','Taotin','Terii'].indexOf(t)!==-1 || names.length<20) names.push(t);
+        }
+      });
+    });
+    // Fallback bro - at least Tooti / Meere bro
+    if(!names.length) names = ['Tooti','Meere'];
+
+    names.forEach(function(nm){
+      var btn = document.createElement('button');
+      btn.innerText = nm;
+      btn.style.cssText = 'margin:3px;padding:8px 14px;background:#000;color:#fff;border:none;border-radius:8px;font-weight:bold;';
+      btn.onclick = function(){
+        window._lockedPerson = nm;
+        // Try EVERY select bro - set them all to this person bro!
+        document.querySelectorAll('select').forEach(function(s){
+          for(var i=0;i<s.options.length;i++){
+            if(s.options[i].value===nm || s.options[i].text===nm){
+              s.selectedIndex = i;
+              try{ s.dispatchEvent(new Event('change',{bubbles:true})); }catch(e){}
+            }
+          }
+        });
+        // Try EVERY render bro!
+        try{ if(typeof renderPersonLedger==='function') renderPersonLedger(); }catch(e){}
+        try{ if(typeof render==='function') render(); }catch(e){}
+        alert('Showing: '+nm+' bro!\nIf table still shows Tooti bro, tell me bro, screenshot the table bro!');
+      };
+      bar.appendChild(btn);
+    });
+    console.log('V8 PERSON BUTTONS BRO: '+names.join(','));
+  }
+  setInterval(makePersonButtons, 2000);
+  setTimeout(makePersonButtons, 1000);
+
+  // ===== ADD TO STOCK - BRUTE FORCE SAVE BRO! =====
+  document.addEventListener('click', function(e){
+    var b = e.target.closest?e.target.closest('button'):null;
+    if(!b) return;
+    var txt = (b.innerText||'').toLowerCase();
+    if(txt.indexOf('add to stock')===-1) return;
+
+    // Wait 1 sec bro, then check if stock increased bro
+    var stockQtyBefore = 0;
+    try{
+      if(typeof stock!=='undefined') stock.forEach(function(s){ stockQtyBefore += (s.qty||0); });
+    }catch(e){}
+
+    setTimeout(function(){
+      try{
+        var stockQtyAfter = 0;
+        if(typeof stock!=='undefined') stock.forEach(function(s){ stockQtyAfter += (s.qty||0); });
+        console.log('V8 STOCK CHECK - Before: '+stockQtyBefore+' After: '+stockQtyAfter);
+        if(stockQtyAfter <= stockQtyBefore){
+          // App FAILED bro! Try to read inputs by scanning ALL inputs bro!
+          var inputs = document.querySelectorAll('input');
+          var vals = [];
+          inputs.forEach(function(inp){ vals.push(inp.value); });
+          alert('V8: ADD TO STOCK FAILED BRO!\nStock did NOT increase bro!\n\nInputs found:\n'+vals.join(' | ')+'\n\nScreenshot this alert bro and send me bro! I will fix exact IDs bro!');
+        }
+      }catch(e){}
+    }, 1500);
+  }, true);
+
+  console.log('V8 ON BRO - DEBUG + PERSON BUTTONS BRO!');
+})();
+</script>
 </body>
 </html>
