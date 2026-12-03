@@ -3029,54 +3029,59 @@ function showAppAfterActivation(){
 })();
 </script>
   <script>
-// V44 PRO - COCO LEDGER PRO FORMAT + EXIT BUTTON + HIDE WRONG STUFF BRO!
+// V45 - NO FLICKER BRO - PRO HEADER ONLY UPDATES WHEN NUMBERS CHANGE BRO!
 (function(){
-  // 1. Remove old V43 broken header bro if it exists bro!
-  function cleanOld(){
-    var els = document.querySelectorAll('div, span');
-    for(var i=0;i<els.length;i++){
-      if((els[i].innerText||'').indexOf('This is report only bro, NOT double')!==-1){
-        // Don't delete big container bro, just fix its text bro - V44 will rebuild correctly bro!
-      }
-    }
-  }
+  var lastKey = '';
+  var doneExit = false;
 
-  // 2. Make PRO header bro - ONLY on the small header element bro, not big container bro!
-  function fixPro(){
-    // Find SMALLEST element that is exactly the Coco header bro!
+  function fixProOnce(){
     var candidates = document.querySelectorAll('div, span, h3, h4, p');
     var target = null;
     for(var i=0;i<candidates.length;i++){
       var t = (candidates[i].innerText||'').trim();
-      // Must start with COCO LEDGER bro, and must be SHORT bro (<200 chars) bro - so we don't pick big container bro!
-      if(t.indexOf('COCO LEDGER')===0 && t.length < 250 && t.indexOf('RETURN')===-1){
-        // Must have no big child divs bro!
+      if(t.indexOf('COCO LEDGER')===0 && t.length < 300 && t.indexOf('RETURN')===-1){
         if(candidates[i].querySelectorAll('div').length===0){
           target = candidates[i];
           break;
         }
       }
+      // If already PRO bro, find it by PRO HEADER bro!
+      if(t.indexOf('PRO HEADER')!==-1 && candidates[i].id!=='v45_wrap'){
+        // This is already our PRO box bro, use it as target bro, don't rebuild bro!
+        target = candidates[i];
+        break;
+      }
     }
     if(!target) return;
 
     var txt = target.innerText||'';
+    // If already PRO bro, just check if numbers changed bro!
+    if(txt.indexOf('PRO HEADER')!==-1){
+      // Get numbers from the 3 cards bro, compare bro!
+      var mAll = txt.match(/\$([\d\.\-]+)/g);
+      if(!mAll) return;
+      var key = mAll.join('|');
+      if(key === lastKey) return; // SAME BRO, DO NOTHING BRO! NO FLICKER BRO!
+      lastKey = key;
+      return; // Numbers same bro, don't rebuild bro!
+    }
+
     var mIn = txt.match(/IN \$([\d\.\-]+)/);
     var mOut = txt.match(/OUT \$([\d\.\-]+)/);
     if(!mIn || !mOut) return;
-    if(txt.indexOf('PRO HEADER')!==-1) return; // Already PRO bro!
-
     var inn = parseFloat(mIn[1])||0;
     var out = parseFloat(mOut[1])||0;
     var profit = out - inn;
     var col = profit >= 0 ? '#1b5e20' : '#c62828';
     var sign = profit >= 0 ? '+' : '';
+    lastKey = '$'+inn.toFixed(2)+'|$'+out.toFixed(2)+'|$'+profit.toFixed(2);
 
-    // PRO FORMAT BRO - 3 cards bro, clean bro!
+    // Build ONCE bro!
     target.style.cssText = 'background:#fff;border:2px solid #000;border-radius:14px;padding:12px;margin:10px 0;color:#000;';
     target.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div style="font-weight:900;font-size:16px;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:2px 6px;border-radius:6px;">PRO HEADER</span></div>
-        <button onclick="document.getElementById('secLedger').classList.add('hidden');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-weight:bold;">✕ EXIT</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="font-weight:900;font-size:16px;white-space:nowrap;">🥥 COCO LEDGER <span style="font-size:10px;background:#000;color:#fff;padding:3px 6px;border-radius:6px;">PRO</span></div>
+        <button onclick="document.getElementById('secLedger').classList.add('hidden');window.scrollTo(0,0);" style="background:#000;color:#fff;border:none;padding:8px 14px;border-radius:8px;font-weight:bold;white-space:nowrap;">✕ EXIT</button>
       </div>
       <div style="display:flex;gap:8px;margin-top:10px;text-align:center;">
         <div style="flex:1;background:#e3f2fd;border-radius:10px;padding:10px;"><div style="font-size:11px;color:#666;">COCO IN<br>Barter Value</div><div style="font-weight:900;font-size:18px;">$${inn.toFixed(2)}</div></div>
@@ -3087,52 +3092,27 @@ function showAppAfterActivation(){
     `;
   }
 
-  // 3. Hide Items Bought when you are in Coco Ledger bro!
-  function hideWrongStuff(){
-    // If Coco Ledger header is visible bro, hide Purchase box bro!
-    var cocoVisible = false;
-    var all = document.querySelectorAll('div');
-    for(var i=0;i<all.length;i++){
-      if((all[i].innerText||'').indexOf('COCO LEDGER')===0 && all[i].offsetParent!==null){ cocoVisible = true; break; }
-    }
-    // Only hide myPurchaseBox if its parent section is Ledger bro, not Purchase bro!
-    // Safer bro: If URL has #ledger or Ledger section is open bro, hide duplicate Purchase box inside Ledger bro!
-    var ledgerSec = document.getElementById('secLedger') || document.getElementById('ledgerSec') || document.getElementById('secCoco');
-    if(ledgerSec){
-      var dup = ledgerSec.querySelector('#myPurchaseBox');
-      if(dup && ledgerSec.id!=='secPurchase'){
-        // This is the wrong copy bro - hide it bro!
-        // But keep original in Purchase section bro!
-        if(document.getElementById('secPurchase') && document.getElementById('secPurchase').contains(dup)===false){
-          // If dup is inside Ledger but NOT in Purchase section bro, hide bro!
-          // Check if there are 2 boxes bro!
-          var allBoxes = document.querySelectorAll('#myPurchaseBox');
-          if(allBoxes.length>1) dup.style.display='none';
-        }
-      }
-    }
-  }
-
-  // 4. Add EXIT button to Ledger section bro if no exit bro!
-  function addExit(){
+  function addExitOnce(){
+    if(doneExit) return;
     var ledger = document.getElementById('secLedger') || document.querySelector('[id*="Ledger"]');
     if(!ledger) return;
-    if(document.getElementById('v44_exit_btn')) return;
+    if(document.getElementById('v44_exit_btn')){ doneExit = true; return; }
+    if(document.getElementById('v45_exit_btn')){ doneExit = true; return; }
     var btn = document.createElement('button');
-    btn.id = 'v44_exit_btn';
+    btn.id = 'v45_exit_btn';
     btn.innerText = '✕ CLOSE / BACK TO DASHBOARD';
     btn.style.cssText = 'background:#000;color:#fff;width:100%;padding:12px;border-radius:10px;font-weight:bold;margin:10px 0;';
     btn.onclick = function(){
       ledger.classList.add('hidden');
-      var dash = document.getElementById('secDashboard') || document.getElementById('dashboard');
-      if(dash) dash.classList.remove('hidden');
       window.scrollTo(0,0);
     };
     ledger.insertBefore(btn, ledger.firstChild);
+    doneExit = true;
   }
 
-  setInterval(function(){ fixPro(); hideWrongStuff(); addExit(); }, 800);
-  console.log('V44 PRO ON BRO - PRO FORMAT + EXIT + NO WRONG STUFF BRO!');
+  // Run slow bro, NOT every 800ms bro! Every 2 seconds bro, and only if changed bro!
+  setInterval(function(){ fixProOnce(); addExitOnce(); }, 2000);
+  console.log('V45 ON BRO - NO FLICKER BRO!');
 })();
 </script>
 </body>
