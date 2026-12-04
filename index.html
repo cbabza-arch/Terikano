@@ -2709,5 +2709,59 @@ function showAppAfterActivation(){
   console.log('PURCHASE BACKUP FIX ON BRO!');
 })();
 </script>
+  <script>
+// FIX LEDGER + DEBIT CLOSE BUG BRO!
+(function(){
+  // 1. Always keep Ledger + Debit in phone too bro!
+  function saveLedgerLocal(){
+    try{
+      if(typeof credits!=='undefined' && credits.length) localStorage.setItem('terikano_credits', JSON.stringify(credits));
+      if(typeof debits!=='undefined' && debits.length) localStorage.setItem('terikano_debits', JSON.stringify(debits));
+    }catch(e){}
+  }
+  // 2. If Cloud comes back EMPTY but phone has it bro, put it back bro!
+  function restoreLedger(){
+    try{
+      var c = localStorage.getItem('terikano_credits');
+      var d = localStorage.getItem('terikano_debits');
+      if(c){
+        var cc = JSON.parse(c);
+        if(cc.length && (!window.credits || !credits.length)){ credits = cc; try{ window.credits = cc; }catch(e){} }
+      }
+      if(d){
+        var dd = JSON.parse(d);
+        if(dd.length && (!window.debits || !debits.length)){ debits = dd; try{ window.debits = dd; }catch(e){} }
+      }
+    }catch(e){}
+  }
+  // 3. BLOCK Cloud from wiping Ledger + Debit bro!
+  var _oApply = window.applyCloudData;
+  window.applyCloudData = function(data){
+    if(!data) return;
+    // If Cloud has EMPTY Ledger but phone has REAL Ledger bro, keep phone bro!
+    try{
+      var c = localStorage.getItem('terikano_credits');
+      var d = localStorage.getItem('terikano_debits');
+      if((!data.credits || !data.credits.length) && c && JSON.parse(c).length) data.credits = JSON.parse(c);
+      if((!data.debits || !data.debits.length) && d && JSON.parse(d).length) data.debits = JSON.parse(d);
+    }catch(e){}
+    var r = null;
+    if(typeof _oApply==='function') r = _oApply(data);
+    // After load, if still empty bro, restore from phone bro!
+    restoreLedger();
+    saveLedgerLocal();
+    try{
+      if(typeof renderLedger==='function') renderLedger();
+      if(typeof renderPersonLedger==='function') renderPersonLedger();
+      if(typeof render==='function') render();
+    }catch(e){}
+    return r;
+  };
+  setInterval(function(){ saveLedgerLocal(); restoreLedger(); }, 3000);
+  setTimeout(function(){ restoreLedger(); if(typeof renderLedger==='function') renderLedger(); }, 2000);
+  setTimeout(function(){ restoreLedger(); if(typeof renderLedger==='function') renderLedger(); }, 5000);
+  console.log('LEDGER + DEBIT FIX ON BRO!');
+})();
+</script>
 </body>
 </html>
