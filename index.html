@@ -2882,183 +2882,123 @@ function showAppAfterActivation(){
   console.log('LEDGER HISTORY FIX ON BRO!');
 })();
 </script>
-  <script>
-// MILLS BY COCO NUMBER BRO - Easy Counting Bro!
+<script>
+// MILLS PRO - MIXED BRO - No Split - 1 CODE ONLY!
 (function(){
-  // 1. Make a small box bro - shows Have / Sell / Left bro!
-  function makeBox(){
-    if(document.getElementById('millsCocoBox')) return;
-    var btn = null;
-    var btns = document.querySelectorAll('button');
-    for(var i=0;i<btns.length;i++){
-      var t = (btns[i].innerText||'').toUpperCase();
-      if(t.includes('MILLS') && t.includes('SELL')){ btn = btns[i]; break; }
-    }
-    var box = document.createElement('div');
-    box.id = 'millsCocoBox';
-    box.style.cssText = 'border:2px solid #4caf50;border-radius:10px;padding:10px;margin:10px 0;background:#f1f8e9;text-align:center;';
-    box.innerHTML =
-      '<b>🥥 SELL TO MILLS - BY COCO NUMBER BRO</b><br>'+
-      '<span id="millsHave" style="font-size:14px;"></span><br><br>'+
-      'Sell How Many Coco? <br>'+
-      '<input id="millsCocoSell" type="number" min="1" value="" placeholder="e.g. 50" style="width:120px;font-size:18px;text-align:center;padding:8px;"> Coco<br>'+
-      '<span id="millsLeft" style="font-size:14px;color:#2e7d32;font-weight:bold;"></span><br><br>'+
-      '<button onclick="sellMillsByCoco()" style="background:#4caf50;color:#fff;padding:10px 20px;font-size:16px;">SELL THIS MANY COCO TO MILLS</button><br>'+
-      '<small>Half = Have / 2 &nbsp;|&nbsp; Quarter = Have / 4</small>';
-    if(btn && btn.parentNode) btn.parentNode.insertBefore(box, btn);
-    else document.body.appendChild(box);
-    var inp = document.getElementById('millsCocoSell');
-    if(inp) inp.addEventListener('input', updateMillsLeft);
-    updateMillsLeft();
-    setInterval(updateMillsLeft, 2000);
-  }
-  function totalCoco(){ return (wallet.g1||0) + (wallet.g2||0); }
-  function updateMillsLeft(){
-    try{
-      var haveEl = document.getElementById('millsHave');
-      var leftEl = document.getElementById('millsLeft');
-      var inp = document.getElementById('millsCocoSell');
-      if(!haveEl) return;
-      var have = totalCoco();
-      haveEl.innerText = 'In Hand: '+have+' Coco (G1:'+wallet.g1+' + G2:'+wallet.g2+')';
-      var sell = parseInt(inp ? inp.value : '')||0;
-      if(sell>0) leftEl.innerText = 'Out: '+sell+' Coco  |  Left in Hand: '+(have-sell)+' Coco';
-      else leftEl.innerText = 'Left in Hand: '+have+' Coco';
-    }catch(e){}
-  }
-  // 2. Sell by TOTAL COCO number bro!
-  window.sellMillsByCoco = function(){
-    try{
-      var have = totalCoco();
-      if(have<=0){ alert('No Coco'); return; }
-      var inp = document.getElementById('millsCocoSell');
-      var sell = parseInt(inp ? inp.value : '')||0;
-      if(!sell){
-        var p = prompt('How many COCO to sell to Mills bro?\nIn Hand: '+have+' Coco (G1:'+wallet.g1+' G2:'+wallet.g2+')\nHalf = '+Math.floor(have/2)+' | Quarter = '+Math.floor(have/4), Math.floor(have/2));
-        if(p===null) return;
-        sell = parseInt(p)||0;
-      }
-      if(sell<=0){ alert('Enter number bro!'); return; }
-      if(sell>have){ alert('Not enough bro! You have only '+have+' Coco'); return; }
-      var left = have - sell;
-      var kg = sell * 0.1532; // same as your code bro!
-      var val = Math.ceil(kg*4*100)/100; // $4 per kg bro!
-      if(!confirm('SELL TO MILLS BRO?\n\nOut: '+sell+' Coco\nLeft in Hand: '+left+' Coco\n= '+kg.toFixed(4)+' kg = $'+val.toFixed(2)+'\n\nOK?')) return;
-      // Take from G1 first, then G2 bro - so counting stays easy bro!
-      var takeG1 = Math.min(wallet.g1, sell);
-      var takeG2 = sell - takeG1;
-      wallet.g1 -= takeG1;
-      wallet.g2 -= takeG2;
-      wallet.cash += val;
-      addHist('MILLS','Sold '+sell+' coco (G1:'+takeG1+' G2:'+takeG2+') = '+kg.toFixed(4)+'kg → CASH | Left: '+(wallet.g1+wallet.g2)+' coco', val);
-      save(); updateWallet(); render(); renderHist(); renderLedger();
-      if(inp) inp.value = '';
-      updateMillsLeft();
-      alert('DONE BRO!\nOut: '+sell+' Coco\nLeft in Hand: '+(wallet.g1+wallet.g2)+' Coco (G1:'+wallet.g1+' G2:'+wallet.g2+')\nCash +$'+val.toFixed(2));
-    }catch(e){ alert('Mills fail: '+e.message); }
-  };
-  // 3. Old Sell button bro also uses Coco number now bro!
-  window.sellToMills = window.sellMillsByCoco;
-  makeBox();
-  console.log('MILLS COCO NUMBER ON BRO!');
-})();
-</script>
-  <script>
-// MILLS - FINAL COMBINED BRO - Partial + Coco Number + Actual Amount - 1 CODE ONLY BRO!
-(function(){
-  // Clean old boxes bro so no double box bro!
-  var oldBox = document.getElementById('millsCocoBox');
-  if(oldBox) oldBox.remove();
+  var old=document.getElementById('millsCocoBox'); if(old) old.remove();
+  function totalCoco(){ return (wallet.g1||0)+(wallet.g2||0); }
 
-  function totalCoco(){ return (wallet.g1||0) + (wallet.g2||0); }
+  // MIXED COST BRO - All Coco mixed bro!
+  // Total CART $ / Total CART Coco = 1 Mixed Coco cost bro
+  // e.g. $26.25 / 105 Coco = $0.25 per Mixed Coco bro
+  function getMixedCost(){
+    try{
+      var h=wallet.history||wallet.hist||[];
+      var totalMoney=0, totalCocoIn=0;
+      for(var i=0;i<h.length;i++){
+        var d=(h[i].detail||h[i].text||'')+'';
+        if(d.includes('Sold CART') && d.includes('COCO')){
+          var cm=d.match(/COCO G1:(\d+) G2:(\d+)/);
+          var mm=d.match(/\+\$([\d\.]+)/);
+          if(cm && mm){
+            totalCocoIn += (parseInt(cm[1])||0)+(parseInt(cm[2])||0);
+            totalMoney += parseFloat(mm[1])||0;
+          }
+        }
+      }
+      if(totalCocoIn>0) return {perCoco: totalMoney/totalCocoIn, totalMoney:totalMoney, totalIn:totalCocoIn};
+      return null;
+    }catch(e){ return null; }
+  }
+
+  function getTotals(){
+    var received=0, outCoco=0;
+    try{
+      var h=wallet.history||wallet.hist||[];
+      for(var i=0;i<h.length;i++){
+        var d=(h[i].detail||h[i].text||'')+'';
+        if(d.includes('Sold') && d.includes('coco') && d.includes('CASH')){
+          var mc=d.match(/CASH \$([\d\.]+)/); if(mc) received+=parseFloat(mc[1])||0;
+          var mcc=d.match(/Sold (\d+) coco/); if(mcc) outCoco+=parseInt(mcc[1])||0;
+        }
+      }
+    }catch(e){}
+    var info=getMixedCost();
+    var cost = info ? outCoco * info.perCoco : 0;
+    return {received:received, out:outCoco, cost:cost, profit:received-cost, info:info};
+  }
 
   function updateBox(){
     try{
-      var haveEl = document.getElementById('millsHave');
-      var leftEl = document.getElementById('millsLeft');
-      var estEl = document.getElementById('millsEst');
-      var cocoInp = document.getElementById('millsCocoSell');
-      if(!haveEl) return;
-      var have = totalCoco();
-      haveEl.innerText = 'In Hand: '+have+' Coco (G1:'+wallet.g1+' + G2:'+wallet.g2+')';
-      var sell = parseInt(cocoInp ? cocoInp.value : '')||0;
+      var have=totalCoco();
+      var haveEl=document.getElementById('millsHave');
+      if(haveEl) haveEl.innerText='In Hand: '+have+' Coco Mixed (G1:'+wallet.g1+' + G2:'+wallet.g2+')';
+      var info=getMixedCost();
+      var costInfo=document.getElementById('millsCostInfo');
+      if(costInfo && info) costInfo.innerText='Mixed Rate: $'+info.totalMoney.toFixed(2)+' / '+info.totalIn+' Coco = 1 Mixed Coco = $'+info.perCoco.toFixed(4);
+      else if(costInfo) costInfo.innerText='No CART Coco yet bro';
+      var sell=parseInt(document.getElementById('millsCocoSell').value)||0;
+      var leftEl=document.getElementById('millsLeft'); var estEl=document.getElementById('millsEst'); var profEl=document.getElementById('millsProfitPreview');
       if(sell>0){
-        leftEl.innerText = 'Out: '+sell+' Coco  |  Left in Hand: '+(have-sell)+' Coco';
-        var kg = sell * 0.1532;
-        var est = Math.ceil(kg*4*100)/100;
-        if(estEl) estEl.innerText = 'Estimation only: '+kg.toFixed(4)+' kg = ~$'+est.toFixed(2);
-      } else {
-        leftEl.innerText = 'Left in Hand: '+have+' Coco';
-        if(estEl) estEl.innerText = '';
-      }
+        if(leftEl) leftEl.innerText='Out: '+sell+' Coco Mixed | Left: '+(have-sell)+' Coco';
+        var kg=sell*0.1532, est=Math.ceil(kg*4*100)/100;
+        var cst = info ? sell*info.perCoco : 0;
+        if(estEl) estEl.innerText='Mills Mixed: '+kg.toFixed(4)+'kg x $4 = ~$'+est.toFixed(2)+' | Cost: '+sell+' x $'+(info?info.perCoco.toFixed(4):'0')+' = $'+cst.toFixed(2);
+        var amt=parseFloat(document.getElementById('millsActualAmt').value)||0;
+        if(profEl && amt>0) profEl.innerText='Profit: $'+amt.toFixed(2)+' - Cost $'+cst.toFixed(2)+' = PROFIT $'+(amt-cst).toFixed(2);
+        else if(profEl) profEl.innerText='';
+      } else { if(leftEl) leftEl.innerText='Left: '+have+' Coco'; if(estEl) estEl.innerText=''; if(profEl) profEl.innerText=''; }
+      var t=getTotals();
+      var sumEl=document.getElementById('millsSummary');
+      if(sumEl) sumEl.innerHTML='TOTAL OUT: '+t.out+' Coco Mixed | TOTAL CASH: $'+t.received.toFixed(2)+'<br>TOTAL ITEM COST: $'+t.cost.toFixed(2)+' | <b style="color:'+(t.profit>=0?'green':'red')+'">TOTAL PROFIT: $'+t.profit.toFixed(2)+'</b>';
     }catch(e){}
   }
 
-  // 1 BOX ONLY BRO - Coco Number + Actual Amount bro!
-  var box = document.createElement('div');
-  box.id = 'millsCocoBox';
-  box.style.cssText = 'border:2px solid #4caf50;border-radius:10px;padding:10px;margin:10px 0;background:#f1f8e9;text-align:center;';
-  box.innerHTML =
-    '<b>🥥 SELL TO MILLS BRO</b><br>'+
-    '<span id="millsHave" style="font-size:14px;"></span><br><br>'+
-    'How Many Coco to Sell?<br>'+
-    '<input id="millsCocoSell" type="number" min="1" placeholder="e.g. 50" style="width:130px;font-size:18px;text-align:center;padding:8px;"> Coco<br>'+
+  var box=document.createElement('div'); box.id='millsCocoBox';
+  box.style.cssText='border:2px solid #4caf50;border-radius:10px;padding:10px;margin:10px 0;background:#f1f8e9;text-align:center;';
+  box.innerHTML=
+    '<b>🥥 SELL TO MILLS - MIXED BRO</b><br>'+
+    '<span style="font-size:12px;color:#1565c0;">All Coco Mixed bro - G1+G2 together, 1 weight, 1 cash bro!</span><br>'+
+    '<span id="millsSummary" style="font-size:13px;background:#fff;padding:6px;display:block;border-radius:6px;margin:6px 0;"></span>'+
+    '<span id="millsHave" style="font-size:14px;"></span><br>'+
+    '<span id="millsCostInfo" style="font-size:12px;color:#1565c0;"></span><br><br>'+
+    'How Many Coco Mixed?<br><input id="millsCocoSell" type="number" min="1" placeholder="e.g. 50" style="width:130px;font-size:18px;text-align:center;padding:8px;"> Coco<br>'+
     '<span id="millsLeft" style="font-size:14px;color:#2e7d32;font-weight:bold;"></span><br>'+
     '<span id="millsEst" style="font-size:12px;color:#666;"></span><br><br>'+
-    'ACTUAL Amount Mills Paid You? 💵<br>'+
-    '<input id="millsActualAmt" type="number" min="0" step="0.01" placeholder="e.g. 120.50" style="width:160px;font-size:20px;text-align:center;padding:8px;border:2px solid #ff9800;"> $ <br>'+
-    '<small>Type REAL cash Mills gave you bro!</small><br><br>'+
-    '<button onclick="sellMillsByCoco()" style="background:#4caf50;color:#fff;padding:10px 20px;font-size:16px;">SELL TO MILLS</button><br>'+
-    '<small>Half = Have / 2 &nbsp;|&nbsp; Quarter = Have / 4</small>';
+    'ACTUAL Cash Mills Paid 💵<br><input id="millsActualAmt" type="number" step="0.01" placeholder="e.g. 120.50" style="width:160px;font-size:20px;text-align:center;padding:8px;border:2px solid #ff9800;"> $<br>'+
+    '<small>Cost AUTO mixed bro - no typing, no split bro!</small><br>'+
+    '<span id="millsProfitPreview" style="font-size:15px;font-weight:bold;color:#2e7d32;"></span><br><br>'+
+    '<button onclick="sellMillsByCoco()" style="background:#4caf50;color:#fff;padding:10px 20px;font-size:16px;">SELL TO MILLS</button>';
+  var mBtn=null; var btns=document.querySelectorAll('button');
+  for(var i=0;i<btns.length;i++){ if(((btns[i].innerText||'').toUpperCase()).includes('MILLS')){ mBtn=btns[i]; break; } }
+  if(mBtn && mBtn.parentNode) mBtn.parentNode.insertBefore(box, mBtn); else document.body.appendChild(box);
+  ['millsCocoSell','millsActualAmt'].forEach(function(id){ var el=document.getElementById(id); if(el) el.addEventListener('input', updateBox); });
+  setInterval(updateBox, 2000); updateBox();
 
-  var mBtn = null;
-  var btns = document.querySelectorAll('button');
-  for(var i=0;i<btns.length;i++){ if(((btns[i].innerText||'').toUpperCase()).includes('MILLS')){ mBtn = btns[i]; break; } }
-  if(mBtn && mBtn.parentNode) mBtn.parentNode.insertBefore(box, mBtn);
-  else document.body.appendChild(box);
-
-  var ci = document.getElementById('millsCocoSell');
-  if(ci) ci.addEventListener('input', updateBox);
-  setInterval(updateBox, 2000);
-  updateBox();
-
-  // 1 FUNCTION ONLY BRO - Partial + Actual bro!
-  window.sellMillsByCoco = function(){
+  window.sellMillsByCoco=function(){
     try{
-      var have = totalCoco();
-      if(have<=0){ alert('No Coco'); return; }
-      var sell = parseInt(document.getElementById('millsCocoSell').value)||0;
-      if(!sell){
-        var p = prompt('How many COCO to sell bro?\nIn Hand: '+have+' Coco', Math.floor(have/2));
-        if(p===null) return; sell = parseInt(p)||0;
-      }
-      if(sell<=0){ alert('Enter Coco number bro!'); return; }
-      if(sell>have){ alert('Not enough bro! You have only '+have+' Coco'); return; }
-      var kg = sell * 0.1532;
-      var est = Math.ceil(kg*4*100)/100;
-      var actual = parseFloat(document.getElementById('millsActualAmt').value);
-      if(!actual || actual<=0){
-        var a = prompt('ACTUAL Amount Mills paid you bro?\nEstimation: ~$'+est.toFixed(2)+'\nType REAL $ bro:', est.toFixed(2));
-        if(a===null) return; actual = parseFloat(a)||0;
-      }
-      if(!actual || actual<=0){ alert('Enter ACTUAL amount bro!'); return; }
-      var left = have - sell;
-      if(!confirm('SELL TO MILLS BRO?\n\nOut: '+sell+' Coco\nLeft in Hand: '+left+' Coco\nEstimation: ~$'+est.toFixed(2)+'\nACTUAL: $'+actual.toFixed(2)+'\n\nOK?')) return;
-      var takeG1 = Math.min(wallet.g1, sell);
-      var takeG2 = sell - takeG1;
-      wallet.g1 -= takeG1;
-      wallet.g2 -= takeG2;
-      wallet.cash += actual;
-      addHist('MILLS','Sold '+sell+' coco (G1:'+takeG1+' G2:'+takeG2+') = '+kg.toFixed(4)+'kg → CASH $'+actual.toFixed(2)+' (Est $'+est.toFixed(2)+') | Left: '+(wallet.g1+wallet.g2)+' coco', actual);
+      var have=totalCoco(); if(have<=0){ alert('No Coco'); return; }
+      var sell=parseInt(document.getElementById('millsCocoSell').value)||0;
+      if(!sell){ var p=prompt('How many COCO Mixed bro?\nIn Hand: '+have, Math.floor(have/2)); if(p===null) return; sell=parseInt(p)||0; }
+      if(sell<=0||sell>have){ alert('Check Coco bro! You have '+have); return; }
+      var kg=sell*0.1532; var est=Math.ceil(kg*4*100)/100;
+      var actual=parseFloat(document.getElementById('millsActualAmt').value);
+      if(!actual){ var a=prompt('ACTUAL Cash Mills paid bro? Est ~$'+est.toFixed(2), est.toFixed(2)); if(a===null) return; actual=parseFloat(a)||0; }
+      if(!actual||actual<=0){ alert('Enter ACTUAL cash bro!'); return; }
+      var info=getMixedCost();
+      var cost = info ? sell*info.perCoco : 0;
+      var profit = actual - cost;
+      if(!confirm('SELL TO MILLS - MIXED BRO?\n\nOut: '+sell+' Coco Mixed\nLeft: '+(have-sell)+' Coco\nMills: '+kg.toFixed(4)+'kg x $4 = Est $'+est.toFixed(2)+'\nCash: $'+actual.toFixed(2)+'\nCost: $'+cost.toFixed(2)+' (1 Mixed Coco = $'+(info?info.perCoco.toFixed(4):'0')+')\nPROFIT: $'+profit.toFixed(2)+'\n\nOK?')) return;
+      var takeG1=Math.min(wallet.g1, sell); var takeG2=sell-takeG1;
+      wallet.g1-=takeG1; wallet.g2-=takeG2; wallet.cash+=actual;
+      addHist('MILLS','Sold '+sell+' coco (G1:'+takeG1+' G2:'+takeG2+') = '+kg.toFixed(4)+'kg → CASH $'+actual.toFixed(2)+' (Est $'+est.toFixed(2)+') | COST $'+cost.toFixed(2)+' | PROFIT $'+profit.toFixed(2)+' | Left: '+(wallet.g1+wallet.g2)+' coco', actual);
       save(); updateWallet(); render(); renderHist(); renderLedger();
-      document.getElementById('millsCocoSell').value = '';
-      document.getElementById('millsActualAmt').value = '';
+      document.getElementById('millsCocoSell').value=''; document.getElementById('millsActualAmt').value='';
       updateBox();
-      alert('DONE BRO!\nOut: '+sell+' Coco\nLeft: '+(wallet.g1+wallet.g2)+' Coco (G1:'+wallet.g1+' G2:'+wallet.g2+')\nCash +$'+actual.toFixed(2));
+      alert('DONE MIXED BRO!\nOut: '+sell+' Coco Mixed\nLeft: '+(wallet.g1+wallet.g2)+' Coco\nCash +$'+actual.toFixed(2)+'\nCost $'+cost.toFixed(2)+'\nPROFIT $'+profit.toFixed(2));
     }catch(e){ alert('Mills fail: '+e.message); }
   };
-  window.sellToMills = window.sellMillsByCoco;
-  console.log('MILLS FINAL COMBINED ON BRO - 1 CODE ONLY!');
+  window.sellToMills=window.sellMillsByCoco;
 })();
 </script>
 </body>
