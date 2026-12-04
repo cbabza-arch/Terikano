@@ -3095,5 +3095,84 @@ function renderBalanceSheet(){
   try{ renderPL(); }catch(e){}
 }
 </script>
+  <script>
+// ===== COCO FIX V2 - PASTE BEFORE </body> - DELETE OLD V1 FIRST BRO =====
+function calcCocoNumbers(list){
+  let perCoco=0,totalCocoIn=0,totalCocoVal=0;
+  try{
+    let all=(typeof history!=='undefined'?history:[]);
+    for(let i=0;i<all.length;i++){
+      let h=all[i];
+      if(h.type==='SALE'&&h.detail&&h.detail.indexOf('COCO')>=0){
+        let m=h.detail.match(/COCO G1:(\d+) G2:(\d+)/);
+        if(m){ totalCocoIn+=(parseInt(m[1])||0)+(parseInt(m[2])||0); totalCocoVal+=h.amount||0; }
+      }
+    }
+    if(totalCocoIn>0) perCoco=totalCocoVal/totalCocoIn;
+  }catch(e){}
+  let millsCash=0,millsCost=0,millsCocoOut=0;
+  try{
+    for(let i=0;i<list.length;i++){
+      let h=list[i];
+      if(h.type==='MILLS'){
+        millsCash+=h.amount||0;
+        let cm=(h.detail||'').match(/COST \$([\d\.]+)/);
+        let soldM=(h.detail||'').match(/Sold (\d+) coco/);
+        let sold=soldM?parseInt(soldM[1])||0:0;
+        millsCocoOut+=sold;
+        if(cm) millsCost+=parseFloat(cm[1])||0;
+        else if(perCoco>0&&sold>0) millsCost+=sold*perCoco;
+      }
+    }
+  }catch(e){}
+  // FIX V2 BRO - Old Mills sales have NO cost saved bro!
+  // So we work it out bro: Sold = Total Coco In - Coco Still In Hand bro!
+  let unsoldCoco=0;
+  try{ unsoldCoco=(wallet.g1||0)+(wallet.g2||0); }catch(e){}
+  if(millsCost===0 && perCoco>0 && totalCocoIn>0){
+    let soldCalc = totalCocoIn - unsoldCoco;
+    if(soldCalc>0){ millsCocoOut=soldCalc; millsCost=soldCalc*perCoco; }
+  }
+  let cocoInterest=millsCash-millsCost;
+  let closingCocoCost=unsoldCoco*perCoco;
+  return {perCoco:perCoco,totalCocoIn:totalCocoIn,totalCocoVal:totalCocoVal,millsCash:millsCash,millsCost:millsCost,millsCocoOut:millsCocoOut,cocoInterest:cocoInterest,unsoldCoco:unsoldCoco,closingCocoCost:closingCocoCost};
+}
+function calcPLData(list){
+  let salesStore=0,mills=0,tips=0,purchStore=0,purchCoco=0,expenses=0,returns=0,bad=0;
+  list.forEach(h=>{
+    if(h.type==='SALE')salesStore+=h.amount;
+    if(h.type==='CREDIT')salesStore+=h.amount;
+    if(h.type==='MILLS')mills+=h.amount;
+    if(h.type==='TIPS')tips+=h.amount;
+    if(h.type==='PURCHASE')purchStore+=Math.abs(h.amount);
+    if(h.type==='DEBIT')purchStore+=h.amount;
+    if(h.type==='EXPENSE')expenses+=Math.abs(h.amount);
+    if(h.type==='RETURN')returns+=Math.abs(h.amount);
+    if(h.type==='BAD DEBT')bad+=Math.abs(h.amount);
+  });
+  let cn=calcCocoNumbers(list);
+  let millsCash=cn.millsCash;let millsCost=cn.millsCost;let cocoInterest=cn.cocoInterest;let cocoUnsoldQty=cn.unsoldCoco;let perCoco=cn.perCoco;
+  let totalIncome=salesStore+cocoInterest+tips-returns;
+  let closingStore=0,closingCoco=0,closingQty=0;
+  stock.forEach(it=>{closingStore+=it.cost*it.qty;closingQty+=it.qty;});
+  closingCoco=cn.closingCocoCost;
+  let opening=plFilter==='today'?0:openingStockVal;
+  let purchasesTotal=purchStore+purchCoco;
+  let closingTotal=closingStore+closingCoco;
+  let cogs=opening+purchasesTotal-closingTotal; if(cogs<0)cogs=0;
+  let gross=totalIncome-cogs;
+  let totalExp=expenses+bad;
+  let net=gross-totalExp;
+  return {salesStore,mills,millsCash,millsCost,cocoInterest,cocoUnsoldQty,perCoco,tips,totalIncome,purchStore,purchCoco,purchasesTotal,opening,closingStore,closingCoco,closingTotal,cogs,gross,expenses,bad,totalExp,net,returns,closingQty};
+}
+function renderPL(periodLabel){
+  let list=plFilter==='today'?history.filter(h=>h.date===todayStr()):history;
+  let d=calcPLData(list);
+  let label=periodLabel||(plFilter==='today'?'Today '+todayStr():'All/2026');
+  let gen=new Date().toLocaleString();
+  document.getElementById('periodBanner').innerText='PERIOD: '+label+' | NET $'+d.net.toFixed(2);
+  document.getElementById('plMyob').innerHTML=`<div class="myob"><div style="text-align:center"><b style="font-size:18px">${storeName}</b><br><span style="color:#1a5fb4;font-weight:bold">Profit & Loss Statement & Balance Sheet (MYOB Style)</span><br><span style="font-size:12px">Period: ${label} | Generated: ${gen}</span></div><div class="myob-head" style="margin-top:10px">PROFIT & LOSS STATEMENT - ${label}</div><div class="myob-sec">INCOME</div><div class="myob-row"><b>Sales - Store</b><span>$${d.salesStore.toFixed(2)}</span></div><div class="myob-row"><b>Coco Interest (Mills Cash $${d.millsCash.toFixed(2)} - Coco Cost $${d.millsCost.toFixed(2)})</b><span>$${d.cocoInterest.toFixed(2)}</span></div><div class="myob-row"><b>Tips Income</b><span>$${d.tips.toFixed(2)}</span></div>${d.returns>0?`<div class="myob-row"><b>Less: Sales Returns</b><span>($${d.returns.toFixed(2)})</span></div>`:''}<div class="myob-total"><span>Total Income</span><span>$${d.totalIncome.toFixed(2)}</span></div><div class="myob-sec">LESS: COST OF GOODS SOLD</div><div class="myob-row"><b>Opening Stock</b><span>$${d.opening.toFixed(2)}</span></div><div class="myob-row"><b>Add: Purchases (Store $${d.purchStore.toFixed(2)} + Coco $${d.purchCoco.toFixed(2)})</b><span>$${d.purchasesTotal.toFixed(2)}</span></div><div class="myob-row"><b>Less: Closing Stock (Store $${d.closingStore.toFixed(2)} + Coco Unsold $${d.closingCoco.toFixed(2)} - ${d.cocoUnsoldQty} coco x $${d.perCoco.toFixed(4)})</b><span>($${d.closingTotal.toFixed(2)})</span></div><div class="myob-total"><span>Cost of Goods Sold</span><span>$${d.cogs.toFixed(2)}</span></div><div class="myob-total"><span>GROSS PROFIT</span><span>$${d.gross.toFixed(2)}</span></div><div class="myob-sec">LESS: OPERATING EXPENSES</div><div class="myob-row"><b>Shop Expenses</b><span>$${d.expenses.toFixed(2)}</span></div><div class="myob-row"><b>Bad Debts</b><span>$${d.bad.toFixed(2)}</span></div><div class="myob-total"><span>Total Expenses</span><span>$${d.totalExp.toFixed(2)}</span></div><div class="myob-total-green"><span>NET PROFIT</span><span>$${d.net.toFixed(2)}</span></div></div>`;
+}
+</script>
 </body>
 </html>
