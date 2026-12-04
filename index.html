@@ -2882,5 +2882,86 @@ function showAppAfterActivation(){
   console.log('LEDGER HISTORY FIX ON BRO!');
 })();
 </script>
+  <script>
+// MILLS BY COCO NUMBER BRO - Easy Counting Bro!
+(function(){
+  // 1. Make a small box bro - shows Have / Sell / Left bro!
+  function makeBox(){
+    if(document.getElementById('millsCocoBox')) return;
+    var btn = null;
+    var btns = document.querySelectorAll('button');
+    for(var i=0;i<btns.length;i++){
+      var t = (btns[i].innerText||'').toUpperCase();
+      if(t.includes('MILLS') && t.includes('SELL')){ btn = btns[i]; break; }
+    }
+    var box = document.createElement('div');
+    box.id = 'millsCocoBox';
+    box.style.cssText = 'border:2px solid #4caf50;border-radius:10px;padding:10px;margin:10px 0;background:#f1f8e9;text-align:center;';
+    box.innerHTML =
+      '<b>🥥 SELL TO MILLS - BY COCO NUMBER BRO</b><br>'+
+      '<span id="millsHave" style="font-size:14px;"></span><br><br>'+
+      'Sell How Many Coco? <br>'+
+      '<input id="millsCocoSell" type="number" min="1" value="" placeholder="e.g. 50" style="width:120px;font-size:18px;text-align:center;padding:8px;"> Coco<br>'+
+      '<span id="millsLeft" style="font-size:14px;color:#2e7d32;font-weight:bold;"></span><br><br>'+
+      '<button onclick="sellMillsByCoco()" style="background:#4caf50;color:#fff;padding:10px 20px;font-size:16px;">SELL THIS MANY COCO TO MILLS</button><br>'+
+      '<small>Half = Have / 2 &nbsp;|&nbsp; Quarter = Have / 4</small>';
+    if(btn && btn.parentNode) btn.parentNode.insertBefore(box, btn);
+    else document.body.appendChild(box);
+    var inp = document.getElementById('millsCocoSell');
+    if(inp) inp.addEventListener('input', updateMillsLeft);
+    updateMillsLeft();
+    setInterval(updateMillsLeft, 2000);
+  }
+  function totalCoco(){ return (wallet.g1||0) + (wallet.g2||0); }
+  function updateMillsLeft(){
+    try{
+      var haveEl = document.getElementById('millsHave');
+      var leftEl = document.getElementById('millsLeft');
+      var inp = document.getElementById('millsCocoSell');
+      if(!haveEl) return;
+      var have = totalCoco();
+      haveEl.innerText = 'In Hand: '+have+' Coco (G1:'+wallet.g1+' + G2:'+wallet.g2+')';
+      var sell = parseInt(inp ? inp.value : '')||0;
+      if(sell>0) leftEl.innerText = 'Out: '+sell+' Coco  |  Left in Hand: '+(have-sell)+' Coco';
+      else leftEl.innerText = 'Left in Hand: '+have+' Coco';
+    }catch(e){}
+  }
+  // 2. Sell by TOTAL COCO number bro!
+  window.sellMillsByCoco = function(){
+    try{
+      var have = totalCoco();
+      if(have<=0){ alert('No Coco'); return; }
+      var inp = document.getElementById('millsCocoSell');
+      var sell = parseInt(inp ? inp.value : '')||0;
+      if(!sell){
+        var p = prompt('How many COCO to sell to Mills bro?\nIn Hand: '+have+' Coco (G1:'+wallet.g1+' G2:'+wallet.g2+')\nHalf = '+Math.floor(have/2)+' | Quarter = '+Math.floor(have/4), Math.floor(have/2));
+        if(p===null) return;
+        sell = parseInt(p)||0;
+      }
+      if(sell<=0){ alert('Enter number bro!'); return; }
+      if(sell>have){ alert('Not enough bro! You have only '+have+' Coco'); return; }
+      var left = have - sell;
+      var kg = sell * 0.1532; // same as your code bro!
+      var val = Math.ceil(kg*4*100)/100; // $4 per kg bro!
+      if(!confirm('SELL TO MILLS BRO?\n\nOut: '+sell+' Coco\nLeft in Hand: '+left+' Coco\n= '+kg.toFixed(4)+' kg = $'+val.toFixed(2)+'\n\nOK?')) return;
+      // Take from G1 first, then G2 bro - so counting stays easy bro!
+      var takeG1 = Math.min(wallet.g1, sell);
+      var takeG2 = sell - takeG1;
+      wallet.g1 -= takeG1;
+      wallet.g2 -= takeG2;
+      wallet.cash += val;
+      addHist('MILLS','Sold '+sell+' coco (G1:'+takeG1+' G2:'+takeG2+') = '+kg.toFixed(4)+'kg → CASH | Left: '+(wallet.g1+wallet.g2)+' coco', val);
+      save(); updateWallet(); render(); renderHist(); renderLedger();
+      if(inp) inp.value = '';
+      updateMillsLeft();
+      alert('DONE BRO!\nOut: '+sell+' Coco\nLeft in Hand: '+(wallet.g1+wallet.g2)+' Coco (G1:'+wallet.g1+' G2:'+wallet.g2+')\nCash +$'+val.toFixed(2));
+    }catch(e){ alert('Mills fail: '+e.message); }
+  };
+  // 3. Old Sell button bro also uses Coco number now bro!
+  window.sellToMills = window.sellMillsByCoco;
+  makeBox();
+  console.log('MILLS COCO NUMBER ON BRO!');
+})();
+</script>
 </body>
 </html>
