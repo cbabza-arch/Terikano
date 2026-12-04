@@ -2325,7 +2325,7 @@ function showAppAfterActivation(){
 </script>
 
 <script>
-// V29-FINAL BRO - FIXED - getPurch checks BOTH bro!
+// V29-FINAL BRO - FIXED - NO WIPE BRO!
 (function(){
   if(window._v29Done) return; window._v29Done=true;
   window._v5Done=true; window._v7Done=true; window._v13Done=true; window._v17FinalDone=true;
@@ -2348,7 +2348,6 @@ function showAppAfterActivation(){
   try{ if(typeof firebase!=='undefined'&&firebase.database){ firebase.database().goOnline(); firebase.database().ref('shop').keepSynced(true); } }catch(e){}
   function getStock(){ try{ if(typeof stock!=='undefined' && stock && stock.length) return stock; }catch(e){} try{ return window.stock||[]; }catch(e){ return []; } }
   function setStock(s){ try{ stock=s; }catch(e){} try{ window.stock=s; }catch(e){} }
-  // FIXED BRO - checks window + global bro!
   function getPurch(){ try{ if(window.purchaseLog && window.purchaseLog.length) return window.purchaseLog; }catch(e){} try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) return purchaseLog; }catch(e){} return []; }
   function setPurch(p){ try{ window.purchaseLog=p; }catch(e){} try{ purchaseLog=p; }catch(e){} }
   function buildFullData(){
@@ -2389,6 +2388,9 @@ function showAppAfterActivation(){
     var haveLocal=getStock().length>0 || getPurch().length>0;
     var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
     if(cloudEmpty && haveLocal) return;
+    // FIX BRO - don't wipe local stock/purchase if cloud one is empty bro!
+    if((!d.stock||!d.stock.length) && getStock().length>0) d.stock=JSON.parse(JSON.stringify(getStock()));
+    if((!d.purchaseLog||!d.purchaseLog.length) && getPurch().length>0) d.purchaseLog=JSON.parse(JSON.stringify(getPurch()));
     if(d.notes&&d.notes.length) window._lastGoodNotes=JSON.parse(JSON.stringify(d.notes));
     if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
     if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
@@ -2417,7 +2419,9 @@ function showAppAfterActivation(){
       window._v29Listener=true;
       try{ _c.off('value'); }catch(e){}
       _c.on('value',function(snap){
-        var d=snap.val(); if(!d) return;
+        var d=snap.val();
+        // FIX BRO - if cloud empty first time, allow save bro, don't stay locked bro!
+        if(!d){ window._cloudLoaded=true; return; }
         if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
         try{ if(d.updatedAt&&(Date.now()-d.updatedAt<3000)) return; }catch(e){}
         try{ if(d.updatedAt&&typeof lastCloudSave!=='undefined'&&(d.updatedAt-lastCloudSave<3000)) return; }catch(e){}
@@ -2446,6 +2450,8 @@ function showAppAfterActivation(){
   setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500);
   var _saving=false;
   function saveNowBro(){
+    // FIX BRO - REAL FIX BRO - don't save until cloud loaded bro!
+    if(!window._cloudLoaded) return;
     if(_saving) return; _saving=true; setTimeout(function(){ _saving=false; },1000);
     try{
       if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
@@ -2468,6 +2474,8 @@ function showAppAfterActivation(){
       var _oSet=cloudRef.set.bind(cloudRef);
       cloudRef.set=function(d){
         try{
+          // FIX BRO - never let empty overwrite bro!
+          if(!window._cloudLoaded && d && (!d.stock||!d.stock.length) && (!d.purchaseLog||!d.purchaseLog.length)) return Promise.resolve();
           var haveLog=getPurch().length>0;
           if(haveLog && d && (!d.purchaseLog||!d.purchaseLog.length)) d.purchaseLog=JSON.parse(JSON.stringify(getPurch()));
           var synced=buildFullData();
@@ -2635,7 +2643,7 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V29-FINAL-FIX BRO - FIXED - wraps window.save bro, not saveNowBro bro!
+// V29-FINAL-FIX BRO - SAME AS BEFORE BRO, NO CHANGE BRO!
 (function(){
   if(window._finalFixDone) return; window._finalFixDone=true;
   function findOrig(){
@@ -2648,7 +2656,6 @@ function showAppAfterActivation(){
     }
     return null;
   }
-  // FIXED BRO - hook BOTH save names bro!
   ['save','saveNowBro'].forEach(function(k){
     var orig=window[k];
     if(typeof orig==='function' && !orig.__fixBar){
@@ -2691,65 +2698,25 @@ function showAppAfterActivation(){
 })();
 </script>
 <script>
-// V29-PURCHASE-FIX BRO - FIXED BRO! OWN GREEN BOX BRO - NO SEARCH BRO!
+// V29-PURCHASE-FIX BRO - NO BOX BRO! ONLY DELETE OLD BOX + SYNC INSIDE BRO!
 (function(){
   if(window._purFixDone) return; window._purFixDone=true;
-  function getPur(){
-    try{ if(window.purchaseLog && window.purchaseLog.length) return window.purchaseLog; }catch(e){}
-    try{ if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) return purchaseLog; }catch(e){}
-    try{ var s=localStorage.getItem('v29_purchase_backup'); if(s) return JSON.parse(s); }catch(e){}
-    return [];
+  // DELETE my old extra box bro - back to your code bro!
+  ['v29_purList','v29_realPurBox','v29_ownPurBox','v29Bar'].forEach(function(id){ var el=document.getElementById(id); if(el) el.remove(); });
+  function syncPur(){
+    try{
+      var p=null;
+      if(window.purchaseLog && window.purchaseLog.length) p=window.purchaseLog;
+      else if(typeof purchaseLog!=='undefined' && purchaseLog && purchaseLog.length) p=purchaseLog;
+      if(p){ try{ window.purchaseLog=p; }catch(e){} try{ purchaseLog=p; }catch(e){} }
+    }catch(e){}
   }
-  function savePurBackup(){
-    try{ var p=getPur(); if(p.length) localStorage.setItem('v29_purchase_backup', JSON.stringify(p)); }catch(e){}
-  }
-  function showPur(){
-    var p=getPur();
-    if(p.length) savePurBackup();
-    var box=document.getElementById('v29_purList');
-    if(!box){
-      box=document.createElement('div');
-      box.id='v29_purList';
-      box.style.cssText='background:#e8f5e9;border:2px solid #2e7d32;border-radius:10px;padding:10px;margin:10px 0;';
-      var app=document.getElementById('mainApp')||document.body;
-      app.insertBefore(box, app.firstChild);
-    }
-    if(!p.length){
-      box.innerHTML='<b>📦 PURCHASE RECORD BRO (0)</b><br><span style="font-size:12px;">No purchase yet bro - Add 1 bro, it will show here bro!</span>';
-      return;
-    }
-    var html='<b>📦 PURCHASE RECORD BRO ('+p.length+')</b><br>';
-    p.slice(0,30).forEach(function(x){
-      var nm=x.name||x.item||'Item';
-      var q=x.qty||0;
-      var tot=x.total||((x.cost||0)*q);
-      var d=x.date||x.time||'';
-      html+='<div style="background:#fff;padding:8px;border:1px solid #ddd;border-radius:6px;margin:4px 0;font-size:13px;">'+q+' x '+nm+' = $'+parseFloat(tot||0).toFixed(2)+' | '+(x.supplier||'')+' <span style="color:#888;">'+d+'</span></div>';
-    });
-    html+='<div style="font-size:11px;color:#888;">Total Purchase Records: '+p.length+' bro</div>';
-    box.innerHTML=html;
-  }
-  window.showPur=showPur;
-  setTimeout(showPur,1000); setTimeout(showPur,2500); setTimeout(showPur,4000); setTimeout(showPur,6000);
-  var origAdd=window.addPurchase;
-  if(typeof origAdd==='function'){
-    window.addPurchase=function(){
-      var r=origAdd.apply(this, arguments);
-      setTimeout(function(){ savePurBackup(); showPur(); setTimeout(showPur,800); },500);
-      return r;
-    };
-  }
-  var origRender=window.render;
-  if(typeof origRender==='function' && !origRender.__purFix){
-    var nr=function(){ var r=origRender.apply(this, arguments); setTimeout(showPur,300); return r; };
-    nr.__purFix=true; window.render=nr;
-  }
+  syncPur(); setTimeout(syncPur,1000); setTimeout(syncPur,2500);
   var origApply=window.applyCloudData;
   if(typeof origApply==='function' && !origApply.__purFix){
-    var na=function(d){ var r=origApply.apply(this, arguments); if(d && d.purchaseLog && d.purchaseLog.length){ try{ window.purchaseLog=d.purchaseLog; purchaseLog=d.purchaseLog; }catch(e){} } setTimeout(showPur,500); return r; };
+    var na=function(d){ var r=origApply.apply(this, arguments); syncPur(); setTimeout(function(){ try{ if(typeof render==='function') render(); }catch(e){} },500); return r; };
     na.__purFix=true; window.applyCloudData=na;
   }
-  console.log('V29 PURCHASE FIX ON BRO!');
 })();
 </script>
 </body>
