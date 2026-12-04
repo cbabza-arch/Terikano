@@ -2829,5 +2829,58 @@ function showAppAfterActivation(){
   console.log('LEDGER RESTART FIX ON BRO!');
 })();
 </script>
+  <script>
+// FIX LEDGER = HISTORY BRO - PROTECT HISTORY LIKE STOCK BRO!
+(function(){
+  // 1. Keep last good history in phone bro!
+  try{
+    if(typeof history!=='undefined' && history.length){
+      localStorage.setItem('terikano_history', JSON.stringify(history));
+    }
+  }catch(e){}
+  setInterval(function(){
+    try{ if(typeof history!=='undefined' && history.length) localStorage.setItem('terikano_history', JSON.stringify(history)); }catch(e){}
+  }, 2000);
+
+  // 2. If Cloud gives EMPTY history but phone HAS history bro, KEEP PHONE bro!
+  var _oApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    if(d){
+      try{
+        var phoneHist = JSON.parse(localStorage.getItem('terikano_history')||'[]');
+        if((!d.history || !d.history.length) && phoneHist.length) d.history = phoneHist;
+        // Also if local history longer than cloud bro, keep local bro!
+        if(d.history && typeof history!=='undefined' && history.length > d.history.length) d.history = history;
+      }catch(e){}
+    }
+    var r = null;
+    if(typeof _oApply==='function') r = _oApply(d);
+    try{
+      var ph = JSON.parse(localStorage.getItem('terikano_history')||'[]');
+      if(ph.length && (!history || !history.length)){ history = ph; window.history = ph; }
+      if(typeof renderLedger==='function') renderLedger();
+      if(typeof renderHist==='function') renderHist();
+      if(typeof showPersonLedger==='function') showPersonLedger();
+    }catch(e){}
+    return r;
+  };
+
+  // 3. Block save that would wipe history bro!
+  var _oSave = window.save;
+  window.save = function(){
+    try{
+      if(typeof history!=='undefined' && !history.length){
+        var ph = JSON.parse(localStorage.getItem('terikano_history')||'[]');
+        if(ph.length){
+          history = ph; window.history = ph;
+          console.log('BLOCKED EMPTY HISTORY SAVE BRO - restored', ph.length);
+        }
+      }
+    }catch(e){}
+    if(typeof _oSave==='function') return _oSave();
+  };
+  console.log('LEDGER HISTORY FIX ON BRO!');
+})();
+</script>
 </body>
 </html>
