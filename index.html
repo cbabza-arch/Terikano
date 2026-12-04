@@ -2763,5 +2763,71 @@ function showAppAfterActivation(){
   console.log('LEDGER + DEBIT FIX ON BRO!');
 })();
 </script>
+  <script>
+// FIX LEDGER LOAD ON RESTART BRO!
+(function(){
+  // 1. Save Ledger to phone EVERY time bro, with credits + debits bro!
+  function saveLedgerPhone(){
+    try{
+      var b = {};
+      try{ b = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}'); }catch(e){ b={}; }
+      if(typeof credits!=='undefined') b.credits = credits;
+      if(typeof debits!=='undefined') b.debits = debits;
+      if(typeof stock!=='undefined') b.stock = stock;
+      if(typeof wallet!=='undefined') b.wallet = wallet;
+      if(typeof history!=='undefined') b.history = history;
+      localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(b));
+      localStorage.setItem('terikano_credits', JSON.stringify(credits||[]));
+      localStorage.setItem('terikano_debits', JSON.stringify(debits||[]));
+    }catch(e){}
+  }
+  setInterval(saveLedgerPhone, 2000);
+  document.addEventListener('click', function(){ setTimeout(saveLedgerPhone, 300); });
+
+  // 2. On restart, if Cloud gives EMPTY Ledger but phone HAS Ledger bro, KEEP PHONE bro!
+  var _oApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    if(d){
+      try{
+        var phone = JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
+        var pc = phone.credits || JSON.parse(localStorage.getItem('terikano_credits')||'[]');
+        var pd = phone.debits || JSON.parse(localStorage.getItem('terikano_debits')||'[]');
+        if((!d.credits || !d.credits.length) && pc && pc.length) d.credits = pc;
+        if((!d.debits || !d.debits.length) && pd && pd.length) d.debits = pd;
+      }catch(e){}
+    }
+    var r = null;
+    if(typeof _oApply==='function') r = _oApply(d);
+    // 3. After Cloud load, if Ledger still empty bro, put phone Ledger back bro!
+    try{
+      if((!credits || !credits.length)){
+        var pc2 = JSON.parse(localStorage.getItem('terikano_credits')||'[]');
+        if(pc2.length){ credits = pc2; window.credits = pc2; }
+      }
+      if((!debits || !debits.length)){
+        var pd2 = JSON.parse(localStorage.getItem('terikano_debits')||'[]');
+        if(pd2.length){ debits = pd2; window.debits = pd2; }
+      }
+      if(typeof renderLedger==='function') renderLedger();
+      if(typeof fillPersonList==='function') fillPersonList();
+    }catch(e){}
+    return r;
+  };
+
+  // 4. On open, restore Ledger from phone BEFORE Cloud wipes it bro!
+  setTimeout(function(){
+    try{
+      var pc = JSON.parse(localStorage.getItem('terikano_credits')||'[]');
+      var pd = JSON.parse(localStorage.getItem('terikano_debits')||'[]');
+      if(pc.length && (!credits || !credits.length)){ credits = pc; window.credits = pc; }
+      if(pd.length && (!debits || !debits.length)){ debits = pd; window.debits = pd; }
+      if(typeof renderLedger==='function') renderLedger();
+      if(typeof fillPersonList==='function') fillPersonList();
+    }catch(e){}
+  }, 1000);
+
+  console.log('LEDGER RESTART FIX ON BRO!');
+})();
+</script>
 </body>
 </html>
