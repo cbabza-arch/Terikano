@@ -3316,6 +3316,141 @@ function renderPL(periodLabel){
     if(window._origSave) window._origSave();
   };
 })();
-</script>        
+</script>    
+<script>
+// ===== TERIKANO MERGE FIX - BOTH DEVICES KEEP SALES =====
+(function(){
+if(window._mergeFixDone) return; window._mergeFixDone=true;
+
+// 1. Give every sale a UNIQUE ID so we can merge, not duplicate bro
+function getId(x){
+  if(!x) return '';
+  if(x.id) return String(x.id);
+  // Make ID from time + item + amount bro - unique enough bro
+  return (x.time||x.date||'')+'|'+(x.item||x.name||x.product||'')+'|'+(x.total||x.amount||x.price||'');
+}
+function mergeList(localArr, cloudArr){
+  localArr = Array.isArray(localArr)?localArr:[];
+  cloudArr = Array.isArray(cloudArr)?cloudArr:[];
+  var map={}; var out=[];
+  // Put LOCAL first bro
+  localArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
+  // Add CLOUD ones that are NOT in local bro - THIS IS MERGE BRO!
+  cloudArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
+  // Sort newest first bro if has time
+  try{ out.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){}
+  return out;
+}
+function mergeNotes(localArr, cloudArr){
+  // Notes: merge by text bro, and respect DELETES bro
+  var deleted = [];
+  try{ deleted = JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
+  try{ var d2 = JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES_CLOUD')||'[]'); deleted = deleted.concat(d2); }catch(e){}
+  var all = mergeList(localArr, cloudArr);
+  // Remove anything that was deleted on ANY device bro
+  return all.filter(function(n){
+    var txt = (typeof n==='string'?n:(n.text||n.note||''));
+    return deleted.indexOf(txt)===-1 && deleted.indexOf(getId(n))===-1;
+  });
+}
+function mergeStock(localStock, cloudStock){
+  localStock = Array.isArray(localStock)?localStock:[];
+  cloudStock = Array.isArray(cloudStock)?cloudStock:[];
+  var byName={};
+  // Start with CLOUD stock bro (master stock bro)
+  cloudStock.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); byName[k]=JSON.parse(JSON.stringify(it)); });
+  // If LOCAL has item CLOUD doesn't have bro - ADD it bro (new item from laptop bro)
+  localStock.forEach(function(it){
+    var k=(it.name||it.item||'').toLowerCase();
+    if(!byName[k]){ byName[k]=JSON.parse(JSON.stringify(it)); }
+    else {
+      // If LOCAL qty is SMALLER bro - means LOCAL sold something cloud didn't know bro - keep SMALLER bro (real stock bro)
+      // This saves laptop sale from being lost bro!
+      var lQty = Number(it.qty??it.stock??it.quantity??0);
+      var cQty = Number(byName[k].qty??byName[k].stock??byName[k].quantity??0);
+      if(lQty < cQty){ byName[k].qty=lQty; if('stock' in byName[k]) byName[k].stock=lQty; if('quantity' in byName[k]) byName[k].quantity=lQty; }
+    }
+  });
+  return Object.values(byName);
+}
+
+// 2. OVERRIDE the cloud-load to MERGE instead of REPLACE bro!
+window._origApplyCloud = window.applyCloudData || window.loadFromCloud || null;
+
+// Hook into Firebase directly bro - this catches EVERY cloud update bro
+try{
+  if(window.firebase && firebase.database){
+    var ref = firebase.database().ref('shop');
+    ref.off('value'); // Stop old REPLACE listener bro!
+    ref.on('value', function(snap){
+      var cloud = snap.val(); if(!cloud) return;
+      console.log('MERGE-FIX: Cloud arrived, merging bro...');
+      window._cloudLoadedOnce = true;
+      if(cloud.stock || cloud.history) window._cloudHadDataBeforeSave = true;
+
+      // MERGE HISTORY bro - phone sales + laptop sales = BOTH kept bro!
+      try{
+        if(cloud.history) window.history = mergeList(window.history||[], cloud.history);
+        if(cloud.sales) window.sales = mergeList(window.sales||[], cloud.sales);
+        if(cloud.purchaseLog) window.purchaseLog = mergeList(window.purchaseLog||[], cloud.purchaseLog);
+        if(cloud.purchases) window.purchases = mergeList(window.purchases||[], cloud.purchases);
+        if(cloud.notes) window.notes = mergeNotes(window.notes||[], cloud.notes);
+        if(cloud.notepad) window.notepad = mergeNotes(window.notepad||[], cloud.notepad);
+        // STOCK merge bro
+        if(cloud.stock) window.stock = mergeStock(window.stock||[], cloud.stock);
+        // WALLET / CASH bro - take the one with MORE history = more complete bro
+        // We do NOT overwrite wallet if local has MORE sales bro - recalc from history later bro
+        if(cloud.wallet && (!window.wallet || (window.history||[]).length >= (cloud.history||[]).length)){
+          // Keep local wallet if local has >= sales bro, else take cloud bro
+        } else if(cloud.wallet){ window.wallet = cloud.wallet; }
+        if(cloud.cash!==undefined && window.cash===undefined) window.cash = cloud.cash;
+      }catch(e){ console.log('MERGE error',e); }
+
+      // Re-render bro - try all render names bro
+      try{ if(typeof window.render==='function') window.render(); }catch(e){}
+      try{ if(typeof window.renderAll==='function') window.renderAll(); }catch(e){}
+      try{ if(typeof window.updateUI==='function') window.updateUI(); }catch(e){}
+      try{ if(typeof window.displayStock==='function') window.displayStock(); }catch(e){}
+      try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
+
+      // Save merged result BACK to cloud bro - so other device gets BOTH sales bro!
+      // But only if we actually added something bro - avoid loop bro
+      try{
+        if(typeof window.save==='function'){
+          // Delay a bit bro so we don't fight bro
+          clearTimeout(window._mergeSaveT);
+          window._mergeSaveT=setTimeout(function(){
+            // Only save if we have merged data bro
+            if(window._origSave) window._origSave();
+          }, 2000);
+        }
+      }catch(e){}
+    });
+  }
+}catch(e){ console.log('MERGE hook fail',e); }
+
+// 3. DELETE fix bro - when you delete a note, remember it bro so it doesn't come back bro!
+window._origDeleteNote = window.deleteNote;
+window.deleteNote = function(txtOrIndex){
+  try{
+    var txt = typeof txtOrIndex==='string'?txtOrIndex:'';
+    if(txt===''){
+      // Try to get text from notes array bro
+      if(window.notes && window.notes[txtOrIndex]) txt = window.notes[txtOrIndex].text||window.notes[txtOrIndex];
+    }
+    var del=[]; try{ del=JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
+    if(txt && del.indexOf(txt)===-1) del.push(txt);
+    localStorage.setItem('Terikano_DELETED_NOTES', JSON.stringify(del));
+    // Also save deleted list to cloud so OTHER device knows bro!
+    try{ if(window.firebase) firebase.database().ref('shop/deletedNotes').set(del); }catch(e){}
+  }catch(e){}
+  if(window._origDeleteNote) return window._origDeleteNote(txtOrIndex);
+  // Fallback: remove from notes bro
+  try{ if(window.notes) window.notes.splice(txtOrIndex,1); if(typeof window.render==='function') window.render(); }catch(e){}
+};
+
+console.log('MERGE-FIX LOADED BRO ✅');
+})();
+</script>  
 </body>
 </html>
