@@ -3174,5 +3174,109 @@ function renderPL(periodLabel){
   document.getElementById('plMyob').innerHTML=`<div class="myob"><div style="text-align:center"><b style="font-size:18px">${storeName}</b><br><span style="color:#1a5fb4;font-weight:bold">Profit & Loss Statement & Balance Sheet (MYOB Style)</span><br><span style="font-size:12px">Period: ${label} | Generated: ${gen}</span></div><div class="myob-head" style="margin-top:10px">PROFIT & LOSS STATEMENT - ${label}</div><div class="myob-sec">INCOME</div><div class="myob-row"><b>Sales - Store</b><span>$${d.salesStore.toFixed(2)}</span></div><div class="myob-row"><b>Coco Interest (Mills Cash $${d.millsCash.toFixed(2)} - Coco Cost $${d.millsCost.toFixed(2)})</b><span>$${d.cocoInterest.toFixed(2)}</span></div><div class="myob-row"><b>Tips Income</b><span>$${d.tips.toFixed(2)}</span></div>${d.returns>0?`<div class="myob-row"><b>Less: Sales Returns</b><span>($${d.returns.toFixed(2)})</span></div>`:''}<div class="myob-total"><span>Total Income</span><span>$${d.totalIncome.toFixed(2)}</span></div><div class="myob-sec">LESS: COST OF GOODS SOLD</div><div class="myob-row"><b>Opening Stock</b><span>$${d.opening.toFixed(2)}</span></div><div class="myob-row"><b>Add: Purchases (Store $${d.purchStore.toFixed(2)} + Coco $${d.purchCoco.toFixed(2)})</b><span>$${d.purchasesTotal.toFixed(2)}</span></div><div class="myob-row"><b>Less: Closing Stock (Store $${d.closingStore.toFixed(2)} + Coco Unsold $${d.closingCoco.toFixed(2)} - ${d.cocoUnsoldQty} coco x $${d.perCoco.toFixed(4)})</b><span>($${d.closingTotal.toFixed(2)})</span></div><div class="myob-total"><span>Cost of Goods Sold</span><span>$${d.cogs.toFixed(2)}</span></div><div class="myob-total"><span>GROSS PROFIT</span><span>$${d.gross.toFixed(2)}</span></div><div class="myob-sec">LESS: OPERATING EXPENSES</div><div class="myob-row"><b>Shop Expenses</b><span>$${d.expenses.toFixed(2)}</span></div><div class="myob-row"><b>Bad Debts</b><span>$${d.bad.toFixed(2)}</span></div><div class="myob-total"><span>Total Expenses</span><span>$${d.totalExp.toFixed(2)}</span></div><div class="myob-total-green"><span>NET PROFIT</span><span>$${d.net.toFixed(2)}</span></div></div>`;
 }
 </script>
+  <script>
+// ===== FIX-2PHONES v1 - 1 LISTENER + SMART AUTH RETRY + NO 3-SEC BLOCK =====
+(function(){
+  if(window._fix2PhonesDone) return; window._fix2PhonesDone=true;
+  // 1. Device ID - so we know if update came from ME or OTHER phone
+  try{ if(!localStorage.getItem('terikano_deviceId')) localStorage.setItem('terikano_deviceId','dev-'+Date.now()+'-'+Math.floor(Math.random()*99999)); }catch(e){}
+  try{ window._deviceId = localStorage.getItem('terikano_deviceId')||'dev-unknown'; }catch(e){ window._deviceId='dev-unknown'; }
+  // 2. SMART AUTH RETRY - works OFFLINE too, no spam
+  var retryDelay=5000, retryTimer=null;
+  function tryLogin(){
+    try{
+      if(!window.firebase || !firebase.auth) return;
+      if(firebase.auth().currentUser) return;
+      if(!navigator.onLine){ updateCloudStatus('🟠 OFFLINE - Saved to phone, will sync when internet back'); return; }
+      firebase.auth().signInAnonymously().then(function(){ retryDelay=5000; }).catch(function(e){
+        console.log('auth retry', e && e.message);
+        updateCloudStatus('⚠️ Cloud Login Failed: '+e.message+' - Retrying in '+(retryDelay/1000)+'s...');
+        clearTimeout(retryTimer);
+        retryTimer=setTimeout(tryLogin, retryDelay);
+        retryDelay=Math.min(retryDelay*2, 30000);
+      });
+    }catch(e){}
+  }
+  window.tryLogin=tryLogin;
+  window.addEventListener('online', function(){ try{ if(window.firebase&&firebase.database) firebase.database().goOnline(); }catch(e){} retryDelay=5000; setTimeout(tryLogin, 1000); });
+  window.addEventListener('offline', function(){ updateCloudStatus('🟠 OFFLINE - Saved to phone, will sync when internet back'); });
+  setTimeout(function(){ try{ if(!firebase.auth().currentUser) tryLogin(); }catch(e){} }, 8000);
+  // 3. ONE LISTENER ONLY - kill the 3 fighting listeners
+  var listenerInstalled=false, lastAppliedHash='', lastSentHash='';
+  function hashOf(d){ try{ return JSON.stringify(d); }catch(e){ return ''; } }
+  function installListener(){
+    try{
+      if(listenerInstalled) return;
+      var ref=null;
+      try{ if(typeof cloudRef!=='undefined'&&cloudRef) ref=cloudRef; else if(window.firebase&&firebase.database) ref=firebase.database().ref('shop'); }catch(e){}
+      if(!ref||!ref.off||!ref.on) { setTimeout(installListener, 2000); return; }
+      try{ ref.off('value'); }catch(e){}
+      listenerInstalled=true;
+      ref.on('value', function(snap){
+        try{
+          var d=snap.val(); if(!d) return;
+          var h=hashOf(d);
+          if(h===lastSentHash) return;
+          if(h===lastAppliedHash) return;
+          var ae=document.activeElement;
+          var typing = ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT');
+          if(typing){
+            clearTimeout(window._deferApply);
+            window._deferApply=setTimeout(function(){ lastAppliedHash=''; ref.once('value').then(function(s2){ var d2=s2.val(); if(d2) applyCloudData(d2); }); }, 1500);
+            return;
+          }
+          lastAppliedHash=h;
+          if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
+          if(typeof applyCloudData==='function') applyCloudData(d);
+          updateCloudStatus('☁️ Cloud: Auto-Updated from other phone ✅ '+new Date().toLocaleTimeString());
+        }catch(e){ console.log('listener err', e); }
+      });
+      console.log('FIX-2PHONES: 1 listener installed');
+    }catch(e){}
+  }
+  try{ if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ if(u){ setTimeout(installListener, 500); } }); }catch(e){}
+  setTimeout(installListener, 3000); setTimeout(installListener, 8000);
+  // 4. ONE SAVE - debounce 600ms, includes purchaseLog + deviceId, never empty-overwrite
+  var saveTimer=null;
+  function buildSaveData(){
+    var d={};
+    try{ d = (typeof getAllData==='function') ? getAllData() : {}; }catch(e){}
+    try{ if(window.purchaseLog) d.purchaseLog=window.purchaseLog; }catch(e){}
+    try{ if(typeof purchaseLog!=='undefined'&&purchaseLog) d.purchaseLog=purchaseLog; }catch(e){}
+    try{ if(window.cart) d.cart=window.cart; }catch(e){}
+    d.updatedAt=Date.now(); d._fromDevice=window._deviceId;
+    return d;
+  }
+  function unifiedSave(){
+    try{
+      clearTimeout(saveTimer);
+      saveTimer=setTimeout(function(){
+        try{
+          var d=buildSaveData();
+          var isEmpty = d && d.wallet && d.wallet.cash===0 && d.wallet.bank===0 && (!d.stock||!d.stock.length) && (!d.history||!d.history.length) && (!d.purchaseLog||!d.purchaseLog.length);
+          if(isEmpty && window._cloudHadData){ console.log('FIX: blocked empty overwrite'); return; }
+          if(d.stock && d.stock.length) window._cloudHadData=true;
+          if(d.history && d.history.length) window._cloudHadData=true;
+          try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
+          var ref=null;
+          try{ if(typeof cloudRef!=='undefined'&&cloudRef) ref=cloudRef; else if(window.firebase&&firebase.database) ref=firebase.database().ref('shop'); }catch(e){}
+          if(ref && navigator.onLine!==false){
+            lastSentHash=hashOf(d);
+            lastAppliedHash=lastSentHash;
+            try{ lastCloudSave=Date.now(); }catch(e){}
+            ref.set(d).then(function(){ updateCloudStatus('☁️ Cloud: Synced ✅ '+new Date().toLocaleTimeString()); }).catch(function(){});
+          } else {
+            updateCloudStatus('🟠 OFFLINE - Saved to phone, will sync when internet back');
+          }
+          try{ if(d.notes && d.notes.length && window.firebase && firebase.database) firebase.database().ref('shop_notes_backup').set({notes:d.notes, updatedAt:Date.now()}); }catch(e){}
+        }catch(e){ console.log('unifiedSave err', e); }
+      }, 600);
+    }catch(e){}
+  }
+  window.save=unifiedSave; window.saveNowBro=unifiedSave; window.saveToCloud=function(){ unifiedSave(); return Promise.resolve(true); }; window.saveNow=unifiedSave;
+  setTimeout(function(){ try{ if(window.stock&&window.stock.length) window._cloudHadData=true; if(window.history&&window.history.length) window._cloudHadData=true; }catch(e){} }, 4000);
+  console.log('FIX-2PHONES LOADED - 1 listener + smart retry + 1 save');
+})();
+</script>
 </body>
 </html>
