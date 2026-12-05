@@ -3278,5 +3278,44 @@ function renderPL(periodLabel){
   console.log('FIX-2PHONES LOADED - 1 listener + smart retry + 1 save');
 })();
 </script>
+<script>
+// ===== FIX-FRESH-DEVICE-NEVER-WIPE-CLOUD =====
+(function(){
+  if(window._fixFreshDone) return; window._fixFreshDone=true;
+  window._cloudLoadedOnce=false;
+  window._cloudHadDataBeforeSave=false;
+  // Watch: if cloud EVER had data, remember it
+  try{
+    if(window.firebase && firebase.database){
+      firebase.database().ref('shop').once('value').then(function(s){
+        var d=s.val();
+        window._cloudLoadedOnce=true;
+        if(d && ((d.stock&&d.stock.length)||(d.history&&d.history.length))) window._cloudHadDataBeforeSave=true;
+        console.log('FRESH-FIX: cloud loaded, hadData=', window._cloudHadDataBeforeSave);
+      });
+    }
+  }catch(e){}
+  // Block ANY save until we checked cloud first
+  var _origSave = window.save;
+  window.save = function(){
+    if(!window._cloudLoadedOnce){
+      console.log('FRESH-FIX: BLOCKED save - cloud not checked yet, waiting...');
+      setTimeout(function(){ if(window._origSave) window._origSave(); }, 3000);
+      return;
+    }
+    // If cloud HAD data, but my phone is EMPTY -> NEVER save empty!
+    try{
+      var myEmpty = (!window.stock || !window.stock.length) && (!window.history || !window.history.length);
+      if(window._cloudHadDataBeforeSave && myEmpty){
+        console.log('FRESH-FIX: BLOCKED EMPTY WIPE!');
+        // Instead, LOAD from cloud!
+        if(typeof window.loadFromCloud==='function') window.loadFromCloud();
+        return;
+      }
+    }catch(e){}
+    if(window._origSave) window._origSave();
+  };
+})();
+</script>        
 </body>
 </html>
