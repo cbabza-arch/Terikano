@@ -3451,6 +3451,148 @@ window.deleteNote = function(txtOrIndex){
 
 console.log('MERGE-FIX LOADED BRO ✅');
 })();
+</script>
+<script>
+// ===== TERIKANO MERGE + CLEAR FIX - PASTE BEFORE </body> =====
+(function(){
+if(window._terikanoMergeClearDone) return; window._terikanoMergeClearDone=true;
+
+// ---------- PART 1: MERGE FIX - BOTH DEVICES KEEP SALES ----------
+function getId(x){
+  if(!x) return '';
+  if(x.id) return String(x.id);
+  return (x.time||x.date||'')+'|'+(x.item||x.name||x.product||'')+'|'+(x.total||x.amount||x.price||'');
+}
+function mergeList(localArr, cloudArr){
+  localArr = Array.isArray(localArr)?localArr:[];
+  cloudArr = Array.isArray(cloudArr)?cloudArr:[];
+  var map={}; var out=[];
+  localArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
+  cloudArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
+  try{ out.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){}
+  return out;
+}
+function mergeNotes(localArr, cloudArr){
+  var deleted = [];
+  try{ deleted = JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
+  var all = mergeList(localArr, cloudArr);
+  return all.filter(function(n){
+    var txt = (typeof n==='string'?n:(n.text||n.note||''));
+    return deleted.indexOf(txt)===-1 && deleted.indexOf(getId(n))===-1;
+  });
+}
+function mergeStock(localStock, cloudStock){
+  localStock = Array.isArray(localStock)?localStock:[];
+  cloudStock = Array.isArray(cloudStock)?cloudStock:[];
+  var byName={};
+  cloudStock.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); byName[k]=JSON.parse(JSON.stringify(it)); });
+  localStock.forEach(function(it){
+    var k=(it.name||it.item||'').toLowerCase();
+    if(!byName[k]){ byName[k]=JSON.parse(JSON.stringify(it)); }
+    else {
+      var lQty = Number(it.qty??it.stock??it.quantity??0);
+      var cQty = Number(byName[k].qty??byName[k].stock??byName[k].quantity??0);
+      if(lQty < cQty){ byName[k].qty=lQty; if('stock' in byName[k]) byName[k].stock=lQty; if('quantity' in byName[k]) byName[k].quantity=lQty; }
+    }
+  });
+  return Object.values(byName);
+}
+
+// Hook Firebase - MERGE instead of REPLACE bro
+try{
+  if(window.firebase && firebase.database){
+    var ref = firebase.database().ref('shop');
+    ref.off('value');
+    ref.on('value', function(snap){
+      var cloud = snap.val(); if(!cloud) return;
+      window._cloudLoadedOnce = true;
+      if(cloud.stock || cloud.history) window._cloudHadDataBeforeSave = true;
+
+      // If cloud says someone CLEARED after my last clear bro - I must clear too bro
+      try{
+        var cloudClear = Number(cloud.clearedAt||0);
+        var myClear = Number(localStorage.getItem('Terikano_CLEARED_AT')||0);
+        if(cloudClear > 0 && cloudClear > myClear){
+          console.log('CLEAR-FIX: Other phone cleared - I clear too bro');
+          window._lastClearTime = cloudClear;
+          localStorage.setItem('Terikano_CLEARED_AT', String(cloudClear));
+          window.stock=[]; window.history=[]; window.sales=[]; window.purchaseLog=[]; window.notes=[];
+          // If cloud has NEW data AFTER clear bro - keep that new data bro
+          if(cloud.stock) window.stock = cloud.stock;
+          if(cloud.history) window.history = cloud.history;
+          if(cloud.notes) window.notes = cloud.notes;
+          if(typeof window.render==='function') window.render();
+          try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
+          return;
+        }
+      }catch(e){}
+
+      // Normal MERGE bro
+      try{
+        if(cloud.history) window.history = mergeList(window.history||[], cloud.history);
+        if(cloud.sales) window.sales = mergeList(window.sales||[], cloud.sales);
+        if(cloud.purchaseLog) window.purchaseLog = mergeList(window.purchaseLog||[], cloud.purchaseLog);
+        if(cloud.purchases) window.purchases = mergeList(window.purchases||[], cloud.purchases);
+        if(cloud.notes) window.notes = mergeNotes(window.notes||[], cloud.notes);
+        if(cloud.notepad) window.notepad = mergeNotes(window.notepad||[], cloud.notepad);
+        if(cloud.stock) window.stock = mergeStock(window.stock||[], cloud.stock);
+        if(cloud.wallet && (!window.wallet || (window.history||[]).length < (cloud.history||[]).length)){ window.wallet = cloud.wallet; }
+        if(cloud.cash!==undefined && window.cash===undefined) window.cash = cloud.cash;
+      }catch(e){ console.log('MERGE error',e); }
+
+      try{ if(typeof window.render==='function') window.render(); }catch(e){}
+      try{ if(typeof window.renderAll==='function') window.renderAll(); }catch(e){}
+      try{ if(typeof window.updateUI==='function') window.updateUI(); }catch(e){}
+      try{ if(typeof window.displayStock==='function') window.displayStock(); }catch(e){}
+      try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
+
+      // Save merged result back to cloud bro - so other device gets BOTH sales bro
+      try{
+        clearTimeout(window._mergeSaveT);
+        window._mergeSaveT=setTimeout(function(){
+          if(window._origSave) window._origSave();
+          else if(typeof window.save==='function') window.save();
+        }, 2000);
+      }catch(e){}
+    });
+  }
+}catch(e){ console.log('MERGE hook fail',e); }
+
+// ---------- PART 2: DELETE NOTE FIX - DELETE WINS ----------
+window._origDeleteNote = window.deleteNote;
+window.deleteNote = function(txtOrIndex){
+  try{
+    var txt = typeof txtOrIndex==='string'?txtOrIndex:'';
+    if(txt==='' && window.notes && window.notes[txtOrIndex]) txt = window.notes[txtOrIndex].text||window.notes[txtOrIndex];
+    var del=[]; try{ del=JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
+    if(txt && del.indexOf(txt)===-1) del.push(txt);
+    localStorage.setItem('Terikano_DELETED_NOTES', JSON.stringify(del));
+    try{ if(window.firebase) firebase.database().ref('shop/deletedNotes').set(del); }catch(e){}
+  }catch(e){}
+  if(window._origDeleteNote) return window._origDeleteNote(txtOrIndex);
+  try{ if(window.notes) window.notes.splice(txtOrIndex,1); if(typeof window.render==='function') window.render(); }catch(e){}
+};
+
+// ---------- PART 3: CLEAR ALL FIX - CLEAR WINS OVER OLD DATA ----------
+window._lastClearTime = 0;
+try{ window._lastClearTime = Number(localStorage.getItem('Terikano_CLEARED_AT')||0); }catch(e){}
+
+var _origClear = window.clearData || window.clearAll || window.resetData;
+if(_origClear){
+  window.clearData = window.clearAll = window.resetData = function(){
+    var now = Date.now();
+    window._lastClearTime = now;
+    try{ localStorage.setItem('Terikano_CLEARED_AT', String(now)); }catch(e){}
+    try{ if(window.firebase) firebase.database().ref('shop/clearedAt').set(now); }catch(e){}
+    try{ if(window.firebase) firebase.database().ref('shop/deletedNotes').set([]); }catch(e){}
+    try{ localStorage.setItem('Terikano_DELETED_NOTES', JSON.stringify([])); }catch(e){}
+    console.log('CLEAR-FIX: Cleared at', now);
+    return _origClear.apply(this, arguments);
+  };
+}
+
+console.log('MERGE + CLEAR FIX LOADED BRO ✅');
+})();
 </script>  
 </body>
 </html>
