@@ -3175,423 +3175,73 @@ function renderPL(periodLabel){
 }
 </script>
   <script>
-// ===== FIX-2PHONES v1 - 1 LISTENER + SMART AUTH RETRY + NO 3-SEC BLOCK =====
+// ===== TERIKANO ONE CLEAN FIX - REPLACES ALL 5 STACKED SCRIPTS =====
 (function(){
-  if(window._fix2PhonesDone) return; window._fix2PhonesDone=true;
-  // 1. Device ID - so we know if update came from ME or OTHER phone
-  try{ if(!localStorage.getItem('terikano_deviceId')) localStorage.setItem('terikano_deviceId','dev-'+Date.now()+'-'+Math.floor(Math.random()*99999)); }catch(e){}
-  try{ window._deviceId = localStorage.getItem('terikano_deviceId')||'dev-unknown'; }catch(e){ window._deviceId='dev-unknown'; }
-  // 2. SMART AUTH RETRY - works OFFLINE too, no spam
-  var retryDelay=5000, retryTimer=null;
-  function tryLogin(){
-    try{
-      if(!window.firebase || !firebase.auth) return;
-      if(firebase.auth().currentUser) return;
-      if(!navigator.onLine){ updateCloudStatus('🟠 OFFLINE - Saved to phone, will sync when internet back'); return; }
-      firebase.auth().signInAnonymously().then(function(){ retryDelay=5000; }).catch(function(e){
-        console.log('auth retry', e && e.message);
-        updateCloudStatus('⚠️ Cloud Login Failed: '+e.message+' - Retrying in '+(retryDelay/1000)+'s...');
-        clearTimeout(retryTimer);
-        retryTimer=setTimeout(tryLogin, retryDelay);
-        retryDelay=Math.min(retryDelay*2, 30000);
-      });
-    }catch(e){}
-  }
-  window.tryLogin=tryLogin;
-  window.addEventListener('online', function(){ try{ if(window.firebase&&firebase.database) firebase.database().goOnline(); }catch(e){} retryDelay=5000; setTimeout(tryLogin, 1000); });
-  window.addEventListener('offline', function(){ updateCloudStatus('🟠 OFFLINE - Saved to phone, will sync when internet back'); });
-  setTimeout(function(){ try{ if(!firebase.auth().currentUser) tryLogin(); }catch(e){} }, 8000);
-  // 3. ONE LISTENER ONLY - kill the 3 fighting listeners
-  var listenerInstalled=false, lastAppliedHash='', lastSentHash='';
-  function hashOf(d){ try{ return JSON.stringify(d); }catch(e){ return ''; } }
-  function installListener(){
-    try{
-      if(listenerInstalled) return;
-      var ref=null;
-      try{ if(typeof cloudRef!=='undefined'&&cloudRef) ref=cloudRef; else if(window.firebase&&firebase.database) ref=firebase.database().ref('shop'); }catch(e){}
-      if(!ref||!ref.off||!ref.on) { setTimeout(installListener, 2000); return; }
-      try{ ref.off('value'); }catch(e){}
-      listenerInstalled=true;
-      ref.on('value', function(snap){
-        try{
-          var d=snap.val(); if(!d) return;
-          var h=hashOf(d);
-          if(h===lastSentHash) return;
-          if(h===lastAppliedHash) return;
-          var ae=document.activeElement;
-          var typing = ae && (ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT');
-          if(typing){
-            clearTimeout(window._deferApply);
-            window._deferApply=setTimeout(function(){ lastAppliedHash=''; ref.once('value').then(function(s2){ var d2=s2.val(); if(d2) applyCloudData(d2); }); }, 1500);
-            return;
-          }
-          lastAppliedHash=h;
-          if(typeof isApplyingCloud!=='undefined'&&isApplyingCloud) return;
-          if(typeof applyCloudData==='function') applyCloudData(d);
-          updateCloudStatus('☁️ Cloud: Auto-Updated from other phone ✅ '+new Date().toLocaleTimeString());
-        }catch(e){ console.log('listener err', e); }
-      });
-      console.log('FIX-2PHONES: 1 listener installed');
-    }catch(e){}
-  }
-  try{ if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ if(u){ setTimeout(installListener, 500); } }); }catch(e){}
-  setTimeout(installListener, 3000); setTimeout(installListener, 8000);
-  // 4. ONE SAVE - debounce 600ms, includes purchaseLog + deviceId, never empty-overwrite
-  var saveTimer=null;
-  function buildSaveData(){
-    var d={};
-    try{ d = (typeof getAllData==='function') ? getAllData() : {}; }catch(e){}
-    try{ if(window.purchaseLog) d.purchaseLog=window.purchaseLog; }catch(e){}
-    try{ if(typeof purchaseLog!=='undefined'&&purchaseLog) d.purchaseLog=purchaseLog; }catch(e){}
-    try{ if(window.cart) d.cart=window.cart; }catch(e){}
-    d.updatedAt=Date.now(); d._fromDevice=window._deviceId;
-    return d;
-  }
-  function unifiedSave(){
-    try{
-      clearTimeout(saveTimer);
-      saveTimer=setTimeout(function(){
-        try{
-          var d=buildSaveData();
-          var isEmpty = d && d.wallet && d.wallet.cash===0 && d.wallet.bank===0 && (!d.stock||!d.stock.length) && (!d.history||!d.history.length) && (!d.purchaseLog||!d.purchaseLog.length);
-          if(isEmpty && window._cloudHadData){ console.log('FIX: blocked empty overwrite'); return; }
-          if(d.stock && d.stock.length) window._cloudHadData=true;
-          if(d.history && d.history.length) window._cloudHadData=true;
-          try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
-          var ref=null;
-          try{ if(typeof cloudRef!=='undefined'&&cloudRef) ref=cloudRef; else if(window.firebase&&firebase.database) ref=firebase.database().ref('shop'); }catch(e){}
-          if(ref && navigator.onLine!==false){
-            lastSentHash=hashOf(d);
-            lastAppliedHash=lastSentHash;
-            try{ lastCloudSave=Date.now(); }catch(e){}
-            ref.set(d).then(function(){ updateCloudStatus('☁️ Cloud: Synced ✅ '+new Date().toLocaleTimeString()); }).catch(function(){});
-          } else {
-            updateCloudStatus('🟠 OFFLINE - Saved to phone, will sync when internet back');
-          }
-          try{ if(d.notes && d.notes.length && window.firebase && firebase.database) firebase.database().ref('shop_notes_backup').set({notes:d.notes, updatedAt:Date.now()}); }catch(e){}
-        }catch(e){ console.log('unifiedSave err', e); }
-      }, 600);
-    }catch(e){}
-  }
-  window.save=unifiedSave; window.saveNowBro=unifiedSave; window.saveToCloud=function(){ unifiedSave(); return Promise.resolve(true); }; window.saveNow=unifiedSave;
-  setTimeout(function(){ try{ if(window.stock&&window.stock.length) window._cloudHadData=true; if(window.history&&window.history.length) window._cloudHadData=true; }catch(e){} }, 4000);
-  console.log('FIX-2PHONES LOADED - 1 listener + smart retry + 1 save');
-})();
-</script>
-<script>
-// ===== FIX-FRESH-DEVICE-NEVER-WIPE-CLOUD =====
-(function(){
-  if(window._fixFreshDone) return; window._fixFreshDone=true;
-  window._cloudLoadedOnce=false;
-  window._cloudHadDataBeforeSave=false;
-  // Watch: if cloud EVER had data, remember it
-  try{
-    if(window.firebase && firebase.database){
-      firebase.database().ref('shop').once('value').then(function(s){
-        var d=s.val();
-        window._cloudLoadedOnce=true;
-        if(d && ((d.stock&&d.stock.length)||(d.history&&d.history.length))) window._cloudHadDataBeforeSave=true;
-        console.log('FRESH-FIX: cloud loaded, hadData=', window._cloudHadDataBeforeSave);
-      });
-    }
-  }catch(e){}
-  // Block ANY save until we checked cloud first
-  var _origSave = window.save;
-  window.save = function(){
-    if(!window._cloudLoadedOnce){
-      console.log('FRESH-FIX: BLOCKED save - cloud not checked yet, waiting...');
-      setTimeout(function(){ if(window._origSave) window._origSave(); }, 3000);
-      return;
-    }
-    // If cloud HAD data, but my phone is EMPTY -> NEVER save empty!
-    try{
-      var myEmpty = (!window.stock || !window.stock.length) && (!window.history || !window.history.length);
-      if(window._cloudHadDataBeforeSave && myEmpty){
-        console.log('FRESH-FIX: BLOCKED EMPTY WIPE!');
-        // Instead, LOAD from cloud!
-        if(typeof window.loadFromCloud==='function') window.loadFromCloud();
-        return;
-      }
-    }catch(e){}
-    if(window._origSave) window._origSave();
-  };
-})();
-</script>    
-<script>
-// ===== TERIKANO MERGE FIX - BOTH DEVICES KEEP SALES =====
-(function(){
-if(window._mergeFixDone) return; window._mergeFixDone=true;
+if(window._oneCleanDone) return; window._oneCleanDone=true;
+try{ if(!localStorage.getItem('terikano_deviceId')) localStorage.setItem('terikano_deviceId','dev-'+Date.now()+'-'+Math.random()); }catch(e){}
+window._deviceId = localStorage.getItem('terikano_deviceId')||'dev-unknown';
+window._cloudLoadedOnce=false; window._cloudHadData=false;
 
-// 1. Give every sale a UNIQUE ID so we can merge, not duplicate bro
-function getId(x){
-  if(!x) return '';
-  if(x.id) return String(x.id);
-  // Make ID from time + item + amount bro - unique enough bro
-  return (x.time||x.date||'')+'|'+(x.item||x.name||x.product||'')+'|'+(x.total||x.amount||x.price||'');
-}
-function mergeList(localArr, cloudArr){
-  localArr = Array.isArray(localArr)?localArr:[];
-  cloudArr = Array.isArray(cloudArr)?cloudArr:[];
-  var map={}; var out=[];
-  // Put LOCAL first bro
-  localArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
-  // Add CLOUD ones that are NOT in local bro - THIS IS MERGE BRO!
-  cloudArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
-  // Sort newest first bro if has time
-  try{ out.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){}
-  return out;
-}
-function mergeNotes(localArr, cloudArr){
-  // Notes: merge by text bro, and respect DELETES bro
-  var deleted = [];
-  try{ deleted = JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
-  try{ var d2 = JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES_CLOUD')||'[]'); deleted = deleted.concat(d2); }catch(e){}
-  var all = mergeList(localArr, cloudArr);
-  // Remove anything that was deleted on ANY device bro
-  return all.filter(function(n){
-    var txt = (typeof n==='string'?n:(n.text||n.note||''));
-    return deleted.indexOf(txt)===-1 && deleted.indexOf(getId(n))===-1;
+// --- Auth retry ---
+function tryLogin(){ try{ if(window.firebase&&firebase.auth&&!firebase.auth().currentUser&&navigator.onLine) firebase.auth().signInAnonymously().catch(function(){ setTimeout(tryLogin,8000); }); }catch(e){} }
+try{ if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ if(u) installListener(); }); }catch(e){}
+setTimeout(tryLogin,1000);
+
+// --- Helpers ---
+function idOf(x){ if(!x) return ''; if(x.id) return String(x.id); return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||''); }
+function getDel(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } }
+function addDel(k,id){ var a=getDel(k); if(a.indexOf(id)===-1) a.push(id); localStorage.setItem(k,JSON.stringify(a)); try{ if(window.firebase) firebase.database().ref('shop/'+k).set(a); }catch(e){} }
+function mergeList(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var m={},o=[]; l.concat(c).forEach(function(it){ var id=idOf(it)||JSON.stringify(it); if(!m[id]){m[id]=1;o.push(it);} }); try{ o.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){} return o; }
+function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); if(lq<cq){ by[k].qty=lq; if('stock' in by[k]) by[k].stock=lq; } } }); return Object.values(by); }
+
+// --- ONE listener only ---
+var _listenerOn=false, _saving=false, _saveT=null;
+function installListener(){
+  if(_listenerOn) return; if(!window.firebase||!firebase.database) return;
+  var ref=firebase.database().ref('shop'); try{ ref.off('value'); }catch(e){} _listenerOn=true;
+  ref.on('value', function(snap){
+    var cloud=snap.val(); if(!cloud) return;
+    window._cloudLoadedOnce=true;
+    if((cloud.stock&&cloud.stock.length)||(cloud.history&&cloud.history.length)) window._cloudHadData=true;
+    // Clear wins bro
+    try{ var cc=Number(cloud.clearedAt||0), mc=Number(localStorage.getItem('Terikano_CLEARED_AT')||0); if(cc>0&&cc>mc){ localStorage.setItem('Terikano_CLEARED_AT',String(cc)); window.stock=[]; window.history=[]; window.purchaseLog=[]; window.notes=[]; if(cloud.stock) window.stock=cloud.stock; if(cloud.history) window.history=cloud.history; if(typeof window.render==='function') window.render(); return; } }catch(e){}
+    // Merge + respect deletes bro
+    try{
+      var dn=getDel('Terikano_DELETED_NOTES'), dp=getDel('Terikano_DELETED_PURCHASES'), ds=getDel('Terikano_DELETED_SALES');
+      if(cloud.history) window.history=mergeList(window.history||[],cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1; });
+      if(cloud.purchaseLog) window.purchaseLog=mergeList(window.purchaseLog||[],cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1; });
+      if(cloud.notes) window.notes=mergeList(window.notes||[],cloud.notes).filter(function(n){ var t=typeof n==='string'?n:(n.text||n.note||''); return dn.indexOf(t)===-1&&dn.indexOf(idOf(n))===-1; });
+      if(cloud.stock) window.stock=mergeStock(window.stock||[],cloud.stock);
+      if(cloud.wallet&&(!window.wallet||(window.history||[]).length<(cloud.history||[]).length)) window.wallet=cloud.wallet;
+    }catch(e){}
+    try{ if(typeof window.render==='function') window.render(); }catch(e){}
+    try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
+    // Save merged back ONCE bro - no loop bro
+    clearTimeout(_saveT); _saveT=setTimeout(function(){ if(!_saving) doSave(); },2000);
   });
 }
-function mergeStock(localStock, cloudStock){
-  localStock = Array.isArray(localStock)?localStock:[];
-  cloudStock = Array.isArray(cloudStock)?cloudStock:[];
-  var byName={};
-  // Start with CLOUD stock bro (master stock bro)
-  cloudStock.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); byName[k]=JSON.parse(JSON.stringify(it)); });
-  // If LOCAL has item CLOUD doesn't have bro - ADD it bro (new item from laptop bro)
-  localStock.forEach(function(it){
-    var k=(it.name||it.item||'').toLowerCase();
-    if(!byName[k]){ byName[k]=JSON.parse(JSON.stringify(it)); }
-    else {
-      // If LOCAL qty is SMALLER bro - means LOCAL sold something cloud didn't know bro - keep SMALLER bro (real stock bro)
-      // This saves laptop sale from being lost bro!
-      var lQty = Number(it.qty??it.stock??it.quantity??0);
-      var cQty = Number(byName[k].qty??byName[k].stock??byName[k].quantity??0);
-      if(lQty < cQty){ byName[k].qty=lQty; if('stock' in byName[k]) byName[k].stock=lQty; if('quantity' in byName[k]) byName[k].quantity=lQty; }
-    }
-  });
-  return Object.values(byName);
+
+// --- ONE save only ---
+var _origSave = window.save;
+function doSave(){
+  if(!window._cloudLoadedOnce){ setTimeout(doSave,2000); return; }
+  try{ var myEmpty=(!window.stock||!window.stock.length)&&(!window.history||!window.history.length); if(window._cloudHadData&&myEmpty) return; }catch(e){}
+  _saving=true;
+  try{ if(_origSave) _origSave(); else if(typeof getAllData==='function'){ var d=getAllData(); d.purchaseLog=window.purchaseLog; d.updatedAt=Date.now(); firebase.database().ref('shop').set(d); } }catch(e){}
+  setTimeout(function(){ _saving=false; },1000);
 }
+var _deb=null;
+window.save=function(){ clearTimeout(_deb); _deb=setTimeout(doSave,600); };
 
-// 2. OVERRIDE the cloud-load to MERGE instead of REPLACE bro!
-window._origApplyCloud = window.applyCloudData || window.loadFromCloud || null;
+// --- ONE delete wrapper each bro - no triple wrap bro ---
+var _dn=window.deleteNote, _dp2=window.deletePurchase, _dh=window.deleteHistory;
+window.deleteNote=function(i){ try{ var n=(window.notes||[])[i]; if(n) addDel('Terikano_DELETED_NOTES', typeof n==='string'?n:idOf(n)); }catch(e){} return _dn?_dn(i):null; };
+window.deletePurchase=function(i){ try{ var p=(window.purchaseLog||[]).find(function(x){return String(x.id)===String(i)})||(window.purchaseLog||[])[i]; if(p) addDel('Terikano_DELETED_PURCHASES', String(p.id||idOf(p))); }catch(e){} return _dp2?_dp2(i):null; };
+window.deleteHistory=function(i){ try{ var h=(window.history||[])[i]; if(h) addDel('Terikano_DELETED_SALES', idOf(h)); }catch(e){} return _dh?_dh(i):null; };
+window.clearData=window.clearAll=window.resetData=(function(){ var _oc=window.clearData||window.clearAll||window.resetData; return function(){ var now=Date.now(); localStorage.setItem('Terikano_CLEARED_AT',String(now)); try{ firebase.database().ref('shop/clearedAt').set(now); }catch(e){} return _oc?_oc.apply(this,arguments):null; }; })();
 
-// Hook into Firebase directly bro - this catches EVERY cloud update bro
-try{
-  if(window.firebase && firebase.database){
-    var ref = firebase.database().ref('shop');
-    ref.off('value'); // Stop old REPLACE listener bro!
-    ref.on('value', function(snap){
-      var cloud = snap.val(); if(!cloud) return;
-      console.log('MERGE-FIX: Cloud arrived, merging bro...');
-      window._cloudLoadedOnce = true;
-      if(cloud.stock || cloud.history) window._cloudHadDataBeforeSave = true;
-
-      // MERGE HISTORY bro - phone sales + laptop sales = BOTH kept bro!
-      try{
-        if(cloud.history) window.history = mergeList(window.history||[], cloud.history);
-        if(cloud.sales) window.sales = mergeList(window.sales||[], cloud.sales);
-        if(cloud.purchaseLog) window.purchaseLog = mergeList(window.purchaseLog||[], cloud.purchaseLog);
-        if(cloud.purchases) window.purchases = mergeList(window.purchases||[], cloud.purchases);
-        if(cloud.notes) window.notes = mergeNotes(window.notes||[], cloud.notes);
-        if(cloud.notepad) window.notepad = mergeNotes(window.notepad||[], cloud.notepad);
-        // STOCK merge bro
-        if(cloud.stock) window.stock = mergeStock(window.stock||[], cloud.stock);
-        // WALLET / CASH bro - take the one with MORE history = more complete bro
-        // We do NOT overwrite wallet if local has MORE sales bro - recalc from history later bro
-        if(cloud.wallet && (!window.wallet || (window.history||[]).length >= (cloud.history||[]).length)){
-          // Keep local wallet if local has >= sales bro, else take cloud bro
-        } else if(cloud.wallet){ window.wallet = cloud.wallet; }
-        if(cloud.cash!==undefined && window.cash===undefined) window.cash = cloud.cash;
-      }catch(e){ console.log('MERGE error',e); }
-
-      // Re-render bro - try all render names bro
-      try{ if(typeof window.render==='function') window.render(); }catch(e){}
-      try{ if(typeof window.renderAll==='function') window.renderAll(); }catch(e){}
-      try{ if(typeof window.updateUI==='function') window.updateUI(); }catch(e){}
-      try{ if(typeof window.displayStock==='function') window.displayStock(); }catch(e){}
-      try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
-
-      // Save merged result BACK to cloud bro - so other device gets BOTH sales bro!
-      // But only if we actually added something bro - avoid loop bro
-      try{
-        if(typeof window.save==='function'){
-          // Delay a bit bro so we don't fight bro
-          clearTimeout(window._mergeSaveT);
-          window._mergeSaveT=setTimeout(function(){
-            // Only save if we have merged data bro
-            if(window._origSave) window._origSave();
-          }, 2000);
-        }
-      }catch(e){}
-    });
-  }
-}catch(e){ console.log('MERGE hook fail',e); }
-
-// 3. DELETE fix bro - when you delete a note, remember it bro so it doesn't come back bro!
-window._origDeleteNote = window.deleteNote;
-window.deleteNote = function(txtOrIndex){
-  try{
-    var txt = typeof txtOrIndex==='string'?txtOrIndex:'';
-    if(txt===''){
-      // Try to get text from notes array bro
-      if(window.notes && window.notes[txtOrIndex]) txt = window.notes[txtOrIndex].text||window.notes[txtOrIndex];
-    }
-    var del=[]; try{ del=JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
-    if(txt && del.indexOf(txt)===-1) del.push(txt);
-    localStorage.setItem('Terikano_DELETED_NOTES', JSON.stringify(del));
-    // Also save deleted list to cloud so OTHER device knows bro!
-    try{ if(window.firebase) firebase.database().ref('shop/deletedNotes').set(del); }catch(e){}
-  }catch(e){}
-  if(window._origDeleteNote) return window._origDeleteNote(txtOrIndex);
-  // Fallback: remove from notes bro
-  try{ if(window.notes) window.notes.splice(txtOrIndex,1); if(typeof window.render==='function') window.render(); }catch(e){}
-};
-
-console.log('MERGE-FIX LOADED BRO ✅');
-})();
-</script>
-<script>
-// ===== TERIKANO MERGE + CLEAR FIX - PASTE BEFORE </body> =====
-(function(){
-if(window._terikanoMergeClearDone) return; window._terikanoMergeClearDone=true;
-
-// ---------- PART 1: MERGE FIX - BOTH DEVICES KEEP SALES ----------
-function getId(x){
-  if(!x) return '';
-  if(x.id) return String(x.id);
-  return (x.time||x.date||'')+'|'+(x.item||x.name||x.product||'')+'|'+(x.total||x.amount||x.price||'');
-}
-function mergeList(localArr, cloudArr){
-  localArr = Array.isArray(localArr)?localArr:[];
-  cloudArr = Array.isArray(cloudArr)?cloudArr:[];
-  var map={}; var out=[];
-  localArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
-  cloudArr.forEach(function(it){ var id=getId(it)||JSON.stringify(it); if(!map[id]){map[id]=1; out.push(it);} });
-  try{ out.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){}
-  return out;
-}
-function mergeNotes(localArr, cloudArr){
-  var deleted = [];
-  try{ deleted = JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
-  var all = mergeList(localArr, cloudArr);
-  return all.filter(function(n){
-    var txt = (typeof n==='string'?n:(n.text||n.note||''));
-    return deleted.indexOf(txt)===-1 && deleted.indexOf(getId(n))===-1;
-  });
-}
-function mergeStock(localStock, cloudStock){
-  localStock = Array.isArray(localStock)?localStock:[];
-  cloudStock = Array.isArray(cloudStock)?cloudStock:[];
-  var byName={};
-  cloudStock.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); byName[k]=JSON.parse(JSON.stringify(it)); });
-  localStock.forEach(function(it){
-    var k=(it.name||it.item||'').toLowerCase();
-    if(!byName[k]){ byName[k]=JSON.parse(JSON.stringify(it)); }
-    else {
-      var lQty = Number(it.qty??it.stock??it.quantity??0);
-      var cQty = Number(byName[k].qty??byName[k].stock??byName[k].quantity??0);
-      if(lQty < cQty){ byName[k].qty=lQty; if('stock' in byName[k]) byName[k].stock=lQty; if('quantity' in byName[k]) byName[k].quantity=lQty; }
-    }
-  });
-  return Object.values(byName);
-}
-
-// Hook Firebase - MERGE instead of REPLACE bro
-try{
-  if(window.firebase && firebase.database){
-    var ref = firebase.database().ref('shop');
-    ref.off('value');
-    ref.on('value', function(snap){
-      var cloud = snap.val(); if(!cloud) return;
-      window._cloudLoadedOnce = true;
-      if(cloud.stock || cloud.history) window._cloudHadDataBeforeSave = true;
-
-      // If cloud says someone CLEARED after my last clear bro - I must clear too bro
-      try{
-        var cloudClear = Number(cloud.clearedAt||0);
-        var myClear = Number(localStorage.getItem('Terikano_CLEARED_AT')||0);
-        if(cloudClear > 0 && cloudClear > myClear){
-          console.log('CLEAR-FIX: Other phone cleared - I clear too bro');
-          window._lastClearTime = cloudClear;
-          localStorage.setItem('Terikano_CLEARED_AT', String(cloudClear));
-          window.stock=[]; window.history=[]; window.sales=[]; window.purchaseLog=[]; window.notes=[];
-          // If cloud has NEW data AFTER clear bro - keep that new data bro
-          if(cloud.stock) window.stock = cloud.stock;
-          if(cloud.history) window.history = cloud.history;
-          if(cloud.notes) window.notes = cloud.notes;
-          if(typeof window.render==='function') window.render();
-          try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
-          return;
-        }
-      }catch(e){}
-
-      // Normal MERGE bro
-      try{
-        if(cloud.history) window.history = mergeList(window.history||[], cloud.history);
-        if(cloud.sales) window.sales = mergeList(window.sales||[], cloud.sales);
-        if(cloud.purchaseLog) window.purchaseLog = mergeList(window.purchaseLog||[], cloud.purchaseLog);
-        if(cloud.purchases) window.purchases = mergeList(window.purchases||[], cloud.purchases);
-        if(cloud.notes) window.notes = mergeNotes(window.notes||[], cloud.notes);
-        if(cloud.notepad) window.notepad = mergeNotes(window.notepad||[], cloud.notepad);
-        if(cloud.stock) window.stock = mergeStock(window.stock||[], cloud.stock);
-        if(cloud.wallet && (!window.wallet || (window.history||[]).length < (cloud.history||[]).length)){ window.wallet = cloud.wallet; }
-        if(cloud.cash!==undefined && window.cash===undefined) window.cash = cloud.cash;
-      }catch(e){ console.log('MERGE error',e); }
-
-      try{ if(typeof window.render==='function') window.render(); }catch(e){}
-      try{ if(typeof window.renderAll==='function') window.renderAll(); }catch(e){}
-      try{ if(typeof window.updateUI==='function') window.updateUI(); }catch(e){}
-      try{ if(typeof window.displayStock==='function') window.displayStock(); }catch(e){}
-      try{ if(typeof window.saveLocal==='function') window.saveLocal(); }catch(e){}
-
-      // Save merged result back to cloud bro - so other device gets BOTH sales bro
-      try{
-        clearTimeout(window._mergeSaveT);
-        window._mergeSaveT=setTimeout(function(){
-          if(window._origSave) window._origSave();
-          else if(typeof window.save==='function') window.save();
-        }, 2000);
-      }catch(e){}
-    });
-  }
-}catch(e){ console.log('MERGE hook fail',e); }
-
-// ---------- PART 2: DELETE NOTE FIX - DELETE WINS ----------
-window._origDeleteNote = window.deleteNote;
-window.deleteNote = function(txtOrIndex){
-  try{
-    var txt = typeof txtOrIndex==='string'?txtOrIndex:'';
-    if(txt==='' && window.notes && window.notes[txtOrIndex]) txt = window.notes[txtOrIndex].text||window.notes[txtOrIndex];
-    var del=[]; try{ del=JSON.parse(localStorage.getItem('Terikano_DELETED_NOTES')||'[]'); }catch(e){}
-    if(txt && del.indexOf(txt)===-1) del.push(txt);
-    localStorage.setItem('Terikano_DELETED_NOTES', JSON.stringify(del));
-    try{ if(window.firebase) firebase.database().ref('shop/deletedNotes').set(del); }catch(e){}
-  }catch(e){}
-  if(window._origDeleteNote) return window._origDeleteNote(txtOrIndex);
-  try{ if(window.notes) window.notes.splice(txtOrIndex,1); if(typeof window.render==='function') window.render(); }catch(e){}
-};
-
-// ---------- PART 3: CLEAR ALL FIX - CLEAR WINS OVER OLD DATA ----------
-window._lastClearTime = 0;
-try{ window._lastClearTime = Number(localStorage.getItem('Terikano_CLEARED_AT')||0); }catch(e){}
-
-var _origClear = window.clearData || window.clearAll || window.resetData;
-if(_origClear){
-  window.clearData = window.clearAll = window.resetData = function(){
-    var now = Date.now();
-    window._lastClearTime = now;
-    try{ localStorage.setItem('Terikano_CLEARED_AT', String(now)); }catch(e){}
-    try{ if(window.firebase) firebase.database().ref('shop/clearedAt').set(now); }catch(e){}
-    try{ if(window.firebase) firebase.database().ref('shop/deletedNotes').set([]); }catch(e){}
-    try{ localStorage.setItem('Terikano_DELETED_NOTES', JSON.stringify([])); }catch(e){}
-    console.log('CLEAR-FIX: Cleared at', now);
-    return _origClear.apply(this, arguments);
-  };
-}
-
-console.log('MERGE + CLEAR FIX LOADED BRO ✅');
+setTimeout(installListener,3000);
+console.log('ONE CLEAN FIX LOADED BRO ✅');
 })();
 </script>  
 </body>
