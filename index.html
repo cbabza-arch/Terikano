@@ -2803,86 +2803,84 @@ console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
 })();
 </script>
   <script>
-// BRO-PATCH-STOCK-RESTORE - STOCK + PURCHASE MUST SURVIVE CLOSE TOO
+// BRO-PATCH-CLOUD-MERGE - CLOUD IS BOSS, MERGE BY LATEST TIME
 (function(){
-  if(window._stockRestore) return; window._stockRestore = true;
-
-  // 1. Save Stock + Purchase + Wallet to phone every 2 sec
-  setInterval(function(){
-    try{
-      if(window.stock && window.stock.length) localStorage.setItem('terikano_stock', JSON.stringify(window.stock));
-      if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog));
-      if(window.wallet) localStorage.setItem('terikano_wallet', JSON.stringify(window.wallet));
-    }catch(e){}
-  }, 2000);
-
-  // 2. Rebuild Stock from Ledger History if Stock is empty but Ledger has "Bought"
-  function rebuildFromLedger(){
-    try{
-      var hasStock = (window.stock && window.stock.length > 0);
-      var hasHist = (window.history && window.history.length > 0);
-      if(hasStock || !hasHist) return;
-
-      // A. Try phone backup first
-      var savedStock = JSON.parse(localStorage.getItem('terikano_stock') || '[]');
-      var savedPurch = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
-      var savedWallet = JSON.parse(localStorage.getItem('terikano_wallet') || 'null');
-      if(savedStock.length){
-        window.stock = savedStock; try{ stock = savedStock; }catch(e){}
-        if(savedPurch.length){ window.purchaseLog = savedPurch; try{ purchaseLog = savedPurch; }catch(e){} }
-        if(savedWallet){ window.wallet = savedWallet; try{ wallet = savedWallet; }catch(e){} }
-        console.log('RESTORED STOCK FROM PHONE BACKUP: ' + savedStock.length);
-      } else {
-        // B. No backup - rebuild from Ledger "Bought 600 x Bentin paid BANK"
-        var byName = {};
-        window.history.forEach(function(h){
-          var d = h.detail || '';
-          var m = d.match(/Bought (\d+) x (.+?) paid/i) || d.match(/Bought (\d+) x (.+?) on/i);
-          if(!m) return;
-          var qty = parseInt(m[1]) || 0;
-          var name = m[2].trim();
-          var k = name.toLowerCase();
-          if(!byName[k]) byName[k] = {name: name, qty: 0, cost: 0, sell: 0};
-          byName[k].qty += qty;
-          // Get cost from amount if possible: total / qty
-          if(h.amount && qty > 0){
-            var total = Math.abs(h.amount);
-            var per = total / qty;
-            byName[k].cost = per;
-            byName[k].sell = Math.ceil(((per * 1.15) - 0.0001) / 0.05) * 0.05;
-          }
-        });
-        var rebuilt = Object.values(byName);
-        if(rebuilt.length){
-          window.stock = rebuilt; try{ stock = rebuilt; }catch(e){}
-          window.purchaseLog = rebuilt.map(function(x){ return {name: x.name, item: x.name, cost: x.cost, sell: x.sell, qty: x.qty, total: x.cost * x.qty}; });
-          try{ purchaseLog = window.purchaseLog; }catch(e){}
-          console.log('REBUILT STOCK FROM LEDGER: ' + rebuilt.length);
-        }
-      }
-      if(window.stock && window.stock.length){
-        if(window.render) window.render();
-        if(window.updateWallet) window.updateWallet();
-        if(window.save) window.save();
-      }
-    }catch(e){}
+  if(window._cloudMerge) return; window._cloudMerge = true;
+  function idOf(x){
+    if(!x) return '';
+    if(x.id) return String(x.id);
+    return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||'');
   }
-  // Try rebuild after cloud loads
-  setTimeout(rebuildFromLedger, 3000);
-  setTimeout(rebuildFromLedger, 6000);
-  setTimeout(rebuildFromLedger, 10000);
-
-  // 3. Save immediately when you close / hide app
-  document.addEventListener('visibilitychange', function(){
-    if(document.hidden){
-      try{
-        if(window.stock) localStorage.setItem('terikano_stock', JSON.stringify(window.stock));
-        if(window.purchaseLog) localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog));
-        if(window.wallet) localStorage.setItem('terikano_wallet', JSON.stringify(window.wallet));
-      }catch(e){}
-    }
-  });
-  console.log('STOCK RESTORE ON');
+  function mergeUnion(localList, cloudList){
+    var map = {}, out = [];
+    (localList||[]).concat(cloudList||[]).forEach(function(it){
+      var id = idOf(it) || JSON.stringify(it);
+      if(!map[id]){ map[id]=1; out.push(it); }
+    });
+    try{ out.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){}
+    return out;
+  }
+  function mergeStock(localStock, cloudStock){
+    var by = {};
+    (cloudStock||[]).forEach(function(it){ var k=(it.name||'').toLowerCase(); if(k) by[k]=JSON.parse(JSON.stringify(it)); });
+    (localStock||[]).forEach(function(it){
+      var k=(it.name||'').toLowerCase(); if(!k) return;
+      if(!by[k]){ by[k]=JSON.parse(JSON.stringify(it)); }
+      else {
+        var lq = Number(it.qty||0), cq = Number(by[k].qty||0);
+        if(lq > cq){ by[k].qty = lq; by[k].cost = it.cost; by[k].sell = it.sell; if(it.exp) by[k].exp = it.exp; }
+        else if(cq > lq){ }
+        else { by[k].cost = it.cost || by[k].cost; by[k].sell = it.sell || by[k].sell; }
+      }
+    });
+    return Object.values(by);
+  }
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(cloud){
+    if(!cloud) return;
+    try{
+      var cloudTime = Number(cloud.updatedAt || 0);
+      var lastCloudTime = Number(localStorage.getItem('TERIKANO_LAST_CLOUD_TIME') || 0);
+      var merged = {};
+      merged.history = mergeUnion(window.history||[], cloud.history||[]);
+      merged.purchaseLog = mergeUnion(window.purchaseLog||[], cloud.purchaseLog||[]);
+      merged.credits = mergeUnion(window.credits||[], cloud.credits||[]);
+      merged.debits = mergeUnion(window.debits||[], cloud.debits||[]);
+      merged.notes = mergeUnion(window.notes||[], cloud.notes||[]);
+      merged.badDebts = mergeUnion(window.badDebts||[], cloud.badDebts||[]);
+      merged.stock = mergeStock(window.stock||[], cloud.stock||[]);
+      if(cloudTime >= lastCloudTime && cloud.wallet){
+        merged.wallet = cloud.wallet;
+      } else {
+        merged.wallet = window.wallet || cloud.wallet;
+      }
+      if(cloud.storeName) merged.storeName = cloud.storeName;
+      if(cloud.openingStockVal !== undefined) merged.openingStockVal = cloud.openingStockVal;
+      if(cloud.ownerPass) merged.ownerPass = cloud.ownerPass;
+      if(cloud.staffPass) merged.staffPass = cloud.staffPass;
+      merged.updatedAt = Math.max(cloudTime, Date.now());
+      localStorage.setItem('TERIKANO_LAST_CLOUD_TIME', String(merged.updatedAt));
+      var mergedCloud = Object.assign({}, cloud, merged);
+      if(_origApply) return _origApply(mergedCloud);
+      if(merged.stock) { window.stock = merged.stock; try{ stock = merged.stock; }catch(e){} }
+      if(merged.wallet) { window.wallet = merged.wallet; try{ wallet = merged.wallet; }catch(e){} }
+      if(merged.history) { window.history = merged.history; try{ history = merged.history; }catch(e){} }
+      if(merged.purchaseLog) { window.purchaseLog = merged.purchaseLog; try{ purchaseLog = merged.purchaseLog; }catch(e){} }
+      if(window.render) window.render();
+      if(window.renderHist) window.renderHist();
+      if(window.renderLedger) window.renderLedger();
+    }catch(e){ if(_origApply) return _origApply(cloud); }
+  };
+  var _origGetAll = window.getAllData;
+  if(typeof _origGetAll === 'function'){
+    window.getAllData = function(){
+      var d = _origGetAll();
+      d.updatedAt = Date.now();
+      localStorage.setItem('TERIKANO_LAST_CLOUD_TIME', String(d.updatedAt));
+      return d;
+    };
+  }
+  console.log('CLOUD MERGE ON - CLOUD IS BOSS, LATEST WINS');
 })();
 </script>
 </body>
