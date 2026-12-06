@@ -2802,5 +2802,88 @@ console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
   console.log('MANUAL DATE ONLY ON');
 })();
 </script>
+  <script>
+// BRO-PATCH-STOCK-RESTORE - STOCK + PURCHASE MUST SURVIVE CLOSE TOO
+(function(){
+  if(window._stockRestore) return; window._stockRestore = true;
+
+  // 1. Save Stock + Purchase + Wallet to phone every 2 sec
+  setInterval(function(){
+    try{
+      if(window.stock && window.stock.length) localStorage.setItem('terikano_stock', JSON.stringify(window.stock));
+      if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog));
+      if(window.wallet) localStorage.setItem('terikano_wallet', JSON.stringify(window.wallet));
+    }catch(e){}
+  }, 2000);
+
+  // 2. Rebuild Stock from Ledger History if Stock is empty but Ledger has "Bought"
+  function rebuildFromLedger(){
+    try{
+      var hasStock = (window.stock && window.stock.length > 0);
+      var hasHist = (window.history && window.history.length > 0);
+      if(hasStock || !hasHist) return;
+
+      // A. Try phone backup first
+      var savedStock = JSON.parse(localStorage.getItem('terikano_stock') || '[]');
+      var savedPurch = JSON.parse(localStorage.getItem('purchaseLog') || '[]');
+      var savedWallet = JSON.parse(localStorage.getItem('terikano_wallet') || 'null');
+      if(savedStock.length){
+        window.stock = savedStock; try{ stock = savedStock; }catch(e){}
+        if(savedPurch.length){ window.purchaseLog = savedPurch; try{ purchaseLog = savedPurch; }catch(e){} }
+        if(savedWallet){ window.wallet = savedWallet; try{ wallet = savedWallet; }catch(e){} }
+        console.log('RESTORED STOCK FROM PHONE BACKUP: ' + savedStock.length);
+      } else {
+        // B. No backup - rebuild from Ledger "Bought 600 x Bentin paid BANK"
+        var byName = {};
+        window.history.forEach(function(h){
+          var d = h.detail || '';
+          var m = d.match(/Bought (\d+) x (.+?) paid/i) || d.match(/Bought (\d+) x (.+?) on/i);
+          if(!m) return;
+          var qty = parseInt(m[1]) || 0;
+          var name = m[2].trim();
+          var k = name.toLowerCase();
+          if(!byName[k]) byName[k] = {name: name, qty: 0, cost: 0, sell: 0};
+          byName[k].qty += qty;
+          // Get cost from amount if possible: total / qty
+          if(h.amount && qty > 0){
+            var total = Math.abs(h.amount);
+            var per = total / qty;
+            byName[k].cost = per;
+            byName[k].sell = Math.ceil(((per * 1.15) - 0.0001) / 0.05) * 0.05;
+          }
+        });
+        var rebuilt = Object.values(byName);
+        if(rebuilt.length){
+          window.stock = rebuilt; try{ stock = rebuilt; }catch(e){}
+          window.purchaseLog = rebuilt.map(function(x){ return {name: x.name, item: x.name, cost: x.cost, sell: x.sell, qty: x.qty, total: x.cost * x.qty}; });
+          try{ purchaseLog = window.purchaseLog; }catch(e){}
+          console.log('REBUILT STOCK FROM LEDGER: ' + rebuilt.length);
+        }
+      }
+      if(window.stock && window.stock.length){
+        if(window.render) window.render();
+        if(window.updateWallet) window.updateWallet();
+        if(window.save) window.save();
+      }
+    }catch(e){}
+  }
+  // Try rebuild after cloud loads
+  setTimeout(rebuildFromLedger, 3000);
+  setTimeout(rebuildFromLedger, 6000);
+  setTimeout(rebuildFromLedger, 10000);
+
+  // 3. Save immediately when you close / hide app
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){
+      try{
+        if(window.stock) localStorage.setItem('terikano_stock', JSON.stringify(window.stock));
+        if(window.purchaseLog) localStorage.setItem('purchaseLog', JSON.stringify(window.purchaseLog));
+        if(window.wallet) localStorage.setItem('terikano_wallet', JSON.stringify(window.wallet));
+      }catch(e){}
+    }
+  });
+  console.log('STOCK RESTORE ON');
+})();
+</script>
 </body>
 </html>
