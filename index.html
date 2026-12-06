@@ -2370,13 +2370,11 @@ function buildFullData(){
     d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
     d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
     d.purchaseLog=p;
-    // RESTORE FROM PHONE BACKUP IF MEMORY EMPTY BUT PHONE HAS IT BRO - THIS FIXES YOUR $0 DASHBOARD
     try{
       if((!d.history||!d.history.length)){ var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]'); if(ph.length) d.history=ph; }
       if((!d.credits||!d.credits.length)){ var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]'); if(pc.length) d.credits=pc; }
       if((!d.debits||!d.debits.length)){ var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]'); if(pd.length) d.debits=pd; }
       if((!d.purchaseLog||!d.purchaseLog.length)){ var pp=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(pp.length) d.purchaseLog=pp; }
-      if((!d.stock||!d.stock.length)&&d.purchaseLog.length){ /* stock rebuilt below bro */ }
     }catch(e){}
     if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
     if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
@@ -2401,7 +2399,6 @@ window.applyCloudData=function(d){
   var localHist = (typeof history!=='undefined'?history:[]);
   var haveLocal = localStock.length>0 || localPurch.length>0 || localHist.length>0;
   var cloudEmpty = (!d.stock||!d.stock.length) && (!d.purchaseLog||!d.purchaseLog.length) && (!d.history||!d.history.length);
-  // FIX FOR YOUR SCREENSHOT BRO: if cloud empty but phone has data, DO NOT OVERWRITE, PUSH PHONE UP INSTEAD
   if(cloudEmpty && haveLocal){ setTimeout(function(){ doSave(); },500); if(typeof bandUpdate==='function') bandUpdate(); return; }
   if((d.stock&&d.stock.length)||(d.history&&d.history.length)) window._cloudHadData=true;
   try{ var cc=Number(d.clearedAt||0), mc=Number(localStorage.getItem('Terikano_CLEARED_AT')||0); if(cc>0&&cc>mc){ localStorage.setItem('Terikano_CLEARED_AT',String(cc)); } }catch(e){}
@@ -2496,7 +2493,7 @@ function tryLogin(){ try{ if(window.firebase&&firebase.auth&&!firebase.auth().cu
 try{ if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ window._fbAuthOk=!!u; if(u) installListener(); if(typeof bandUpdate==='function') bandUpdate(); }); }catch(e){}
 setTimeout(tryLogin,1000); setTimeout(installListener,3000);
 
-// ---------- 4. MERGE STOCK FROM PURCHASE - REBUILDS YOUR KARETIN / BENTIN STOCK BRO ----------
+// ---------- 4. MERGE STOCK FROM PURCHASE ----------
 function mergeStockFromPurchase(){
   try{
     var p=getPurch(); if(!p||!p.length) return false;
@@ -2731,126 +2728,78 @@ console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
 })();
 </script>
 <script>
-// BRO-FIX-ALL - ONE FIX FOR LEDGER + DAILY HISTORY + DASHBOARD + PURCHASE - CLOUD ONLY
-(function(){
-  if(window._broFixAll) return; window._broFixAll = true;
-
-  // 1. ONE true getAllData - includes EVERYTHING, nothing gets deleted
-  window.getAllData = function(){
-    return {
-      stock: (typeof stock!=='undefined'?stock:(window.stock||[])),
-      wallet: (typeof wallet!=='undefined'?wallet:(window.wallet||{cash:0,bank:0,g1:0,g2:0})),
-      credits: (typeof credits!=='undefined'?credits:(window.credits||[])),
-      debits: (typeof debits!=='undefined'?debits:(window.debits||[])),
-      history: (typeof history!=='undefined'?history:(window.history||[])),
-      notes: (typeof notes!=='undefined'?notes:(window.notes||[])),
-      badDebts: (typeof badDebts!=='undefined'?badDebts:(window.badDebts||[])),
-      purchaseLog: (window.purchaseLog||(typeof purchaseLog!=='undefined'?purchaseLog:[])),
-      storeName: (typeof storeName!=='undefined'?storeName:'TERIKANO STORE'),
-      openingStockVal: (typeof openingStockVal!=='undefined'?openingStockVal:0),
-      ownerPass: (typeof ownerPass!=='undefined'?ownerPass:'1234'),
-      staffPass: (typeof staffPass!=='undefined'?staffPass:'1111'),
-      updatedAt: Date.now()
-    };
-  };
-
-  // 2. ONE save - always saves FULL data to Firebase cloud, never partial
-  var _saving = false, _saveTimer = null;
-  function doSaveAll(){
-    if(_saving) return; _saving = true;
-    try{
-      var ref = null;
-      if(typeof cloudRef!=='undefined' && cloudRef) ref = cloudRef;
-      else if(typeof firebase!=='undefined' && firebase.database) ref = firebase.database().ref('shop');
-      if(!ref){ _saving = false; return; }
-      ref.set(window.getAllData()).then(function(){ _saving = false; }).catch(function(){ _saving = false; });
-    }catch(e){ _saving = false; }
-  }
-  window.save = function(){
-    clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(doSaveAll, 600);
-  };
-  window.saveToCloud = function(){ doSaveAll(); return true; };
-  window.manualCloudSync = function(){ doSaveAll(); alert('☁️ Uploaded FULL to Cloud bro!'); };
-
-  // 3. ONE applyCloudData - restores EVERYTHING + re-renders Ledger + History + Dashboard
-  var _origApply = window.applyCloudData;
-  window.applyCloudData = function(d){
-    if(!d) return;
-    try{
-      if(d.stock) { stock = d.stock; window.stock = d.stock; }
-      if(d.wallet) { wallet = d.wallet; window.wallet = d.wallet; }
-      if(d.credits) { credits = d.credits; window.credits = d.credits; }
-      if(d.debits) { debits = d.debits; window.debits = d.debits; }
-      if(d.history) { history = d.history; window.history = d.history; }
-      if(d.notes) { notes = d.notes; window.notes = d.notes; }
-      if(d.badDebts) { badDebts = d.badDebts; window.badDebts = d.badDebts; }
-      if(d.purchaseLog) { window.purchaseLog = d.purchaseLog; try{ purchaseLog = d.purchaseLog; }catch(e){} }
-      if(d.storeName) storeName = d.storeName;
-      if(d.openingStockVal!==undefined) openingStockVal = parseFloat(d.openingStockVal)||0;
-      if(d.ownerPass) ownerPass = d.ownerPass;
-      if(d.staffPass) staffPass = d.staffPass;
-    }catch(e){}
-    // Rebuild stock from purchaseLog if Karatin / Bentin missing
-    try{
-      var names = {}; (window.stock||[]).forEach(function(x){ if(x&&x.name) names[String(x.name).toLowerCase().trim()]=true; });
-      (window.purchaseLog||[]).forEach(function(x){
-        var nm = String(x.name||x.item||'').trim(); if(!nm||names[nm.toLowerCase()]) return;
-        var cc = parseFloat(x.cost)||0;
-        var ss = x.sell ? parseFloat(x.sell) : Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
-        window.stock.push({name:nm,cost:cc,sell:ss,qty:parseInt(x.qty)||0,exp:x.exp||'',clearPrice:0});
-        names[nm.toLowerCase()]=true;
-      });
-    }catch(e){}
-    // Re-render EVERYTHING related
-    try{ if(typeof window.render==='function') window.render(); }catch(e){}
-    try{ if(typeof window.updateWallet==='function') window.updateWallet(); }catch(e){}
-    try{ if(typeof window.renderHist==='function') window.renderHist(); }catch(e){}
-    try{ if(typeof window.renderLedger==='function') window.renderLedger(); }catch(e){}
-    try{ if(typeof window.fillPersonList==='function') window.fillPersonList(); }catch(e){}
-    try{ if(typeof window.renderPL==='function') window.renderPL(); }catch(e){}
-    try{ if(typeof window.renderDashboard==='function') window.renderDashboard(); }catch(e){}
-    try{ if(typeof window.renderBalanceSheet==='function') window.renderBalanceSheet(); }catch(e){}
-    try{ if(typeof window.bandUpdate==='function') window.bandUpdate(); }catch(e){}
-  };
-
-  // 4. Make sure addHist always saves FULL + re-renders Ledger
-  var _t = setTimeout(function(){
-    try{
-      if(typeof window.renderLedger==='function') window.renderLedger();
-      if(typeof window.renderHist==='function') window.renderHist();
-      if(typeof window.renderDashboard==='function') window.renderDashboard();
-    }catch(e){}
-  }, 3000);
-  console.log('BRO-FIX-ALL LOADED - FULL CLOUD SAVE');
-})();
-</script>
- <script>
 // FIXED - REMOVE LEDGER DEBIT POPUP BUT KEEP BUTTONS WORKING
 (function(){
   if(window._noLedgerPopup2) return; window._noLedgerPopup2 = true;
-
-  // 1. Remember when Ledger button is clicked - DO NOT stop the click
   document.addEventListener('click', function(e){
     var btn = e.target.closest('button');
     if(btn && btn.classList.contains('ledbtn')){
       window._ledgerClickAt = Date.now();
     }
   }, true);
-
-  // 2. Block ONLY the annoying prompt when it comes from Ledger click
   var _origPrompt = window.prompt;
   window.prompt = function(msg, def){
     try{
       var m = String(msg||'');
-      // If this prompt is the DEBIT one AND we just clicked a Ledger tab (within 1 sec)
       if(m.indexOf('Customer name for DEBIT') !== -1 && window._ledgerClickAt && (Date.now() - window._ledgerClickAt) < 1000){
-        return 'Walk-in'; // Return silently, NO popup shows, Ledger button still works
+        return 'Walk-in';
       }
     }catch(e){}
     return _origPrompt.apply(window, arguments);
   };
   console.log('LEDGER POPUP FIXED - BUTTONS WORK');
+})();
+</script>
+<script>
+// BRO-PATCH-MANUAL-DATE-ONLY - DOES NOT OVERRIDE SAVE
+(function(){
+  if(window._manualDateOnly) return; window._manualDateOnly = true;
+  function todayLocal(){
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  window.manualDate = localStorage.getItem('TERIKANO_MANUAL_DATE') || '';
+  function addDateBar(){
+    if(document.getElementById('manualDateBar')) return;
+    var app = document.getElementById('mainApp') || document.body;
+    var bar = document.createElement('div');
+    bar.id = 'manualDateBar';
+    bar.style.cssText = 'background:#fff3cd;border:2px solid #ff9800;padding:10px;border-radius:10px;margin:10px;text-align:center;font-weight:bold;';
+    bar.innerHTML = '📅 ENTRY DATE: <input type="date" id="manualDateInput" style="padding:8px;font-size:16px;font-weight:bold;"> <button id="manualDateBackBtn" style="padding:8px 12px;background:#4caf50;color:#fff;border:none;border-radius:8px;font-weight:bold;">Back to Today</button><div id="manualDateLabel" style="font-size:13px;margin-top:5px;"></div>';
+    app.insertBefore(bar, app.firstChild);
+    var inp = document.getElementById('manualDateInput');
+    inp.value = window.manualDate || todayLocal();
+    function updateLabel(){
+      var lab = document.getElementById('manualDateLabel');
+      if(window.manualDate && window.manualDate !== todayLocal()){ lab.innerHTML = '⚠️ Entering for <b style="color:red;">' + window.manualDate + '</b> (NOT today)'; lab.style.color = 'red'; }
+      else { lab.innerHTML = '✅ Entering for TODAY: ' + todayLocal(); lab.style.color = 'green'; }
+    }
+    updateLabel();
+    inp.addEventListener('change', function(){
+      window.manualDate = inp.value || ''; localStorage.setItem('TERIKANO_MANUAL_DATE', window.manualDate); updateLabel();
+      alert('📅 Entry Date: ' + (window.manualDate || 'Today'));
+    });
+    document.getElementById('manualDateBackBtn').onclick = function(){
+      window.manualDate = ''; localStorage.removeItem('TERIKANO_MANUAL_DATE'); inp.value = todayLocal(); updateLabel();
+    };
+  }
+  setTimeout(addDateBar, 1000); setTimeout(addDateBar, 3000);
+  var _origAddHist = window.addHist;
+  if(typeof _origAddHist === 'function'){
+    window.addHist = function(t, d, a){
+      var r = _origAddHist(t, d, a);
+      try{
+        if(window.manualDate && window.history && window.history.length > 0){
+          window.history[0].date = window.manualDate;
+          if(window.save) window.save();
+          if(window.renderHist) window.renderHist();
+          if(window.renderLedger) window.renderLedger();
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+  console.log('MANUAL DATE ONLY ON');
 })();
 </script>
 </body>
