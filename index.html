@@ -2818,23 +2818,39 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
 <script>
-// BRO-PATCH-MANUAL-DATE-ONLY - DOES NOT OVERRIDE SAVE
+// BRO-PATCH-MANUAL-DATE-ONLY - HIDE BY DEFAULT + SHOW/HIDE BUTTON
 (function(){
   if(window._manualDateOnly) return; window._manualDateOnly = true;
   function todayLocal(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   window.manualDate = localStorage.getItem('TERIKANO_MANUAL_DATE') || '';
+  // Default = HIDE. Only show if you pressed Show last time.
+  var showBar = localStorage.getItem('TERIKANO_DATE_BAR_SHOW') === '1';
   function addDateBar(){
     if(document.getElementById('manualDateBar')) return;
     var app=document.getElementById('mainApp')||document.body;
+    // Small toggle button - always visible at top
+    var toggle = document.createElement('div');
+    toggle.id = 'manualDateToggle';
+    toggle.style.cssText = 'text-align:center;margin:6px;';
+    toggle.innerHTML = '<button id="manualDateToggleBtn" style="padding:6px 14px;background:#ff9800;color:#fff;border:none;border-radius:20px;font-weight:bold;font-size:13px;">📅 Show Entry Date</button>';
+    app.insertBefore(toggle, app.firstChild);
+    // The big bar - HIDDEN by default
     var bar=document.createElement('div'); bar.id='manualDateBar';
-    bar.style.cssText='background:#fff3cd;border:2px solid #ff9800;padding:10px;border-radius:10px;margin:10px;text-align:center;font-weight:bold;';
-    bar.innerHTML='📅 ENTRY DATE: <input type="date" id="manualDateInput" style="padding:8px;font-size:16px;font-weight:bold;"> <button id="manualDateBackBtn" style="padding:8px 12px;background:#4caf50;color:#fff;border:none;border-radius:8px;font-weight:bold;">Back to Today</button><div id="manualDateLabel" style="font-size:13px;margin-top:5px;"></div>';
-    app.insertBefore(bar, app.firstChild);
+    bar.style.cssText = 'background:#fff3cd;border:2px solid #ff9800;padding:10px;border-radius:10px;margin:10px;text-align:center;font-weight:bold;display:'+(showBar?'block':'none')+';';
+    bar.innerHTML = '📅 ENTRY DATE: <input type="date" id="manualDateInput" style="padding:8px;font-size:16px;font-weight:bold;"> <button id="manualDateBackBtn" style="padding:8px 12px;background:#4caf50;color:#fff;border:none;border-radius:8px;font-weight:bold;">Back to Today</button> <button id="manualDateHideBtn" style="padding:8px 12px;background:#999;color:#fff;border:none;border-radius:8px;font-weight:bold;">Hide ▲</button><div id="manualDateLabel" style="font-size:13px;margin-top:5px;"></div>';
+    app.insertBefore(bar, toggle.nextSibling);
     var inp=document.getElementById('manualDateInput'); inp.value=window.manualDate||todayLocal();
     function updateLabel(){ var lab=document.getElementById('manualDateLabel'); if(window.manualDate&&window.manualDate!==todayLocal()){ lab.innerHTML='⚠️ Entering for <b style="color:red;">'+window.manualDate+'</b> (NOT today)'; lab.style.color='red'; } else { lab.innerHTML='✅ Entering for TODAY: '+todayLocal(); lab.style.color='green'; } }
-    updateLabel();
+    function updateToggleBtn(){ var b=document.getElementById('manualDateToggleBtn'); if(b) b.innerText = (bar.style.display==='none' ? '📅 Show Entry Date' : '📅 Hide Entry Date'); }
+    updateLabel(); updateToggleBtn();
     inp.addEventListener('change', function(){ window.manualDate=inp.value||''; localStorage.setItem('TERIKANO_MANUAL_DATE', window.manualDate); updateLabel(); alert('📅 Entry Date: '+(window.manualDate||'Today')); });
     document.getElementById('manualDateBackBtn').onclick=function(){ window.manualDate=''; localStorage.removeItem('TERIKANO_MANUAL_DATE'); inp.value=todayLocal(); updateLabel(); };
+    document.getElementById('manualDateHideBtn').onclick=function(){ bar.style.display='none'; localStorage.setItem('TERIKANO_DATE_BAR_SHOW','0'); updateToggleBtn(); };
+    document.getElementById('manualDateToggleBtn').onclick=function(){
+      if(bar.style.display==='none'){ bar.style.display='block'; localStorage.setItem('TERIKANO_DATE_BAR_SHOW','1'); }
+      else { bar.style.display='none'; localStorage.setItem('TERIKANO_DATE_BAR_SHOW','0'); }
+      updateToggleBtn();
+    };
   }
   setTimeout(addDateBar,1000); setTimeout(addDateBar,3000);
   var _origAddHist=window.addHist;
@@ -2845,7 +2861,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       return r;
     };
   }
-  console.log('MANUAL DATE ONLY ON');
+  console.log('MANUAL DATE HIDE/SHOW ON - DEFAULT HIDE');
 })();
 </script>
 </body>
