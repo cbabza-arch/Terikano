@@ -2325,7 +2325,7 @@ function showAppAfterActivation(){
 </script>
 
 <script>
-// ===== TERIKANO ONE CLEAN - COMBINED FIX - TRUE ONLINE + NO WIPE BRO =====
+// ===== TERIKANO ONE CLEAN v2 - CLOUD IS BOSS + CLEAR SYNC + NO EMPTY WIPE =====
 (function(){
 if(window._terikanoOneClean) return; window._terikanoOneClean=true;
 
@@ -2338,10 +2338,10 @@ window._lastGoodCredits=window._lastGoodCredits||[];
 window._lastGoodBad=window._lastGoodBad||[];
 window._lastGoodStore=window._lastGoodStore||'';
 window._lastGoodDebits=window._lastGoodDebits||[];
-// TRUE ONLINE TRACKING - NOT navigator.onLine ONLY
 window._fbConnected=false;
 window._fbLastSyncAt=0;
 window._fbAuthOk=false;
+window._cloudHadStock=false;
 function idOf(x){ if(!x) return ''; if(x.id) return String(x.id); return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||''); }
 function getDel(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } }
 function addDel(k,id){ var a=getDel(k); if(a.indexOf(id)===-1) a.push(id); try{ localStorage.setItem(k,JSON.stringify(a)); }catch(e){} try{ if(window.firebase) firebase.database().ref('shop/'+k).set(a); }catch(e){} }
@@ -2350,10 +2350,32 @@ function setStock(s){ try{ stock=s; }catch(e){} try{ window.stock=s; }catch(e){}
 function getPurch(){ try{ if(window.purchaseLog&&window.purchaseLog.length) return window.purchaseLog; }catch(e){} try{ if(typeof purchaseLog!=='undefined'&&purchaseLog&&purchaseLog.length) return purchaseLog; }catch(e){} return []; }
 function setPurch(p){ try{ window.purchaseLog=p; }catch(e){} try{ purchaseLog=p; }catch(e){} }
 function getCloud(){ try{ if(typeof cloudRef!=='undefined'&&cloudRef) return cloudRef; if(typeof firebase!=='undefined'&&firebase.database) return firebase.database().ref('shop'); }catch(e){} return null; }
+function getClearedAt(){ try{ return Number(localStorage.getItem('Terikano_CLEARED_AT')||0); }catch(e){ return 0; } }
+// FIX CLEAR: drop items older than clear time
+function isOldItem(it, clearedAt){
+  if(!clearedAt) return false;
+  try{
+    var ts = it._ts ? Number(it._ts) : Date.parse(it.time||it.date||'');
+    if(isNaN(ts)) return false;
+    return ts < clearedAt;
+  }catch(e){ return false; }
+}
+function filterAfterClear(list, clearedAt){ if(!clearedAt||!list) return list; return list.filter(function(it){ return !isOldItem(it, clearedAt); }); }
 function mergeList(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var m={},o=[]; l.concat(c).forEach(function(it){ var id=idOf(it)||JSON.stringify(it); if(!m[id]){m[id]=1;o.push(it);} }); try{ o.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){} return o; }
-function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); if(lq<cq){ by[k].qty=lq; if('stock' in by[k]) by[k].stock=lq; } } }); return Object.values(by); }
+function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); if(lq>cq){ by[k].qty=lq; if('stock' in by[k]) by[k].stock=lq; by[k].cost=it.cost||by[k].cost; by[k].sell=it.sell||by[k].sell; if(it.exp) by[k].exp=it.exp; } } }); return Object.values(by); }
+function rebuildStockFromHistory(hist){
+  var byName={};
+  (hist||[]).forEach(function(h){
+    var d=h.detail||''; var m=d.match(/Bought (\d+) x (.+?) paid/i)||d.match(/Bought (\d+) x (.+?) on/i); if(!m) return;
+    var qty=parseInt(m[1])||0; var name=m[2].trim(); var k=name.toLowerCase();
+    if(!byName[k]) byName[k]={name:name,qty:0,cost:0,sell:0,exp:'',clearPrice:0};
+    byName[k].qty+=qty;
+    if(h.amount&&qty>0){ var per=Math.abs(h.amount)/qty; byName[k].cost=per; byName[k].sell=Math.ceil(((per*1.15)-0.0001)/0.05)*0.05; }
+  });
+  return Object.values(byName);
+}
 
-// ---------- 1. BUILD FULL DATA - WITH LOCAL BACKUP PROTECTION ----------
+// ---------- 1. BUILD FULL DATA ----------
 function buildFullData(){
   var d={};
   try{
@@ -2370,11 +2392,30 @@ function buildFullData(){
     d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
     d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
     d.purchaseLog=p;
+    d.clearedAt=getClearedAt();
+    // FIX CLEAR: never send old data before clear
+    if(d.clearedAt){
+      d.history=filterAfterClear(d.history,d.clearedAt);
+      d.purchaseLog=filterAfterClear(d.purchaseLog,d.clearedAt);
+      d.credits=filterAfterClear(d.credits,d.clearedAt);
+      d.debits=filterAfterClear(d.debits,d.clearedAt);
+      d.notes=filterAfterClear(d.notes,d.clearedAt);
+      d.badDebts=filterAfterClear(d.badDebts,d.clearedAt);
+      // If history is empty after clear, stock is old -> wipe it, do not resurrect
+      if(!d.history.length && !d.purchaseLog.length && d.stock.length) d.stock=[];
+    }
     try{
-      if((!d.history||!d.history.length)){ var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]'); if(ph.length) d.history=ph; }
+      if((!d.history||!d.history.length)){ var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]'); if(ph.length) d.history=filterAfterClear(ph,d.clearedAt); }
       if((!d.credits||!d.credits.length)){ var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]'); if(pc.length) d.credits=pc; }
       if((!d.debits||!d.debits.length)){ var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]'); if(pd.length) d.debits=pd; }
-      if((!d.purchaseLog||!d.purchaseLog.length)){ var pp=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(pp.length) d.purchaseLog=pp; }
+      if((!d.purchaseLog||!d.purchaseLog.length)){ var pp=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(pp.length) d.purchaseLog=filterAfterClear(pp,d.clearedAt); }
+      // FIX EMPTY STOCK: if stock empty but cloud had stock, try backup / rebuild from history, do NOT send empty
+      if((!d.stock||!d.stock.length) && window._cloudHadStock){
+        var bs=JSON.parse(localStorage.getItem('terikano_stock_backup')||'[]');
+        if(bs.length) d.stock=bs;
+        else { var rb=rebuildStockFromHistory(d.history); if(rb.length){ d.stock=rb; d.purchaseLog=rb.map(function(x){ return {name:x.name,item:x.name,cost:x.cost,sell:x.sell,qty:x.qty,total:x.cost*x.qty,_ts:Date.now()}; }); } }
+      }
+      if((!d.purchaseLog||!d.purchaseLog.length) && d.stock.length) d.purchaseLog=d.stock.map(function(x){ return {name:x.name,item:x.name,cost:x.cost,sell:x.sell,qty:x.qty,total:(x.cost||0)*(x.qty||0),_ts:Date.now()}; });
     }catch(e){}
     if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
     if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
@@ -2385,34 +2426,56 @@ function buildFullData(){
     if(d.storeName) window._lastGoodStore=d.storeName;
     if(d.debits&&d.debits.length) window._lastGoodDebits=JSON.parse(JSON.stringify(d.debits));
     d.updatedAt=Date.now();
+    try{ localStorage.setItem('TERIKANO_LAST_CLOUD_TIME',String(d.updatedAt)); }catch(e){}
   }catch(e){}
   return d;
 }
 window.getAllData=function(){ return buildFullData(); };
 
-// ---------- 2. APPLY CLOUD - NEVER LET EMPTY CLOUD WIPE LOCAL BRO ----------
+// ---------- 2. APPLY CLOUD - CLOUD IS BOSS + CLEAR SYNC + MERGE ----------
 window.applyCloudData=function(d){
   if(!d) return;
   window._cloudLoaded=true; window._cloudLoadedOnce=true;
   window._fbLastSyncAt=Date.now();
+  // FIX CLEAR SYNC: if Cloud cleared AFTER my phone, my phone is OLD - wipe old, take Cloud cleared state
+  var cloudCleared=Number(d.clearedAt||0), localCleared=getClearedAt();
+  if(cloudCleared>localCleared){
+    try{
+      localStorage.setItem('Terikano_CLEARED_AT',String(cloudCleared));
+      window.history=filterAfterClear(window.history||[],cloudCleared);
+      window.purchaseLog=filterAfterClear(window.purchaseLog||[],cloudCleared);
+      if(typeof credits!=='undefined') credits=filterAfterClear(credits,cloudCleared);
+      if(typeof debits!=='undefined') debits=filterAfterClear(debits,cloudCleared);
+      if(typeof notes!=='undefined') notes=filterAfterClear(notes,cloudCleared);
+      if((!d.stock||!d.stock.length)){ setStock([]); }
+      localStorage.removeItem('terikano_stock_backup'); localStorage.removeItem('purchaseLog'); localStorage.removeItem('terikano_history');
+    }catch(e){}
+  } else if(localCleared>cloudCleared){ d.clearedAt=localCleared; }
+  var clearedNow=Math.max(cloudCleared,localCleared);
+  // Filter cloud lists by clear too
+  if(clearedNow){ d.history=filterAfterClear(d.history||[],clearedNow); d.purchaseLog=filterAfterClear(d.purchaseLog||[],clearedNow); d.credits=filterAfterClear(d.credits||[],clearedNow); d.debits=filterAfterClear(d.debits||[],clearedNow); }
+  if(d.stock&&d.stock.length) window._cloudHadStock=true;
   var localStock=getStock(), localPurch=getPurch();
-  var localHist = (typeof history!=='undefined'?history:[]);
-  var haveLocal = localStock.length>0 || localPurch.length>0 || localHist.length>0;
-  var cloudEmpty = (!d.stock||!d.stock.length) && (!d.purchaseLog||!d.purchaseLog.length) && (!d.history||!d.history.length);
-  if(cloudEmpty && haveLocal){ setTimeout(function(){ doSave(); },500); if(typeof bandUpdate==='function') bandUpdate(); return; }
+  var localHist=(typeof history!=='undefined'?history:[]);
+  // FIX CLOUD MERGE: merge Cloud + Local, not Cloud alone, not Phone alone
+  if(d.history||localHist.length) d.history=mergeList(localHist,d.history||[]);
+  if(d.purchaseLog||localPurch.length) d.purchaseLog=mergeList(localPurch,d.purchaseLog||[]);
+  if(d.stock||localStock.length) d.stock=mergeStock(localStock,d.stock||[]);
+  if(clearedNow){ d.history=filterAfterClear(d.history,clearedNow); d.purchaseLog=filterAfterClear(d.purchaseLog,clearedNow); }
+  // If still empty stock but history has Bought, rebuild from Cloud History
+  if((!d.stock||!d.stock.length)&&d.history&&d.history.length){ var rb2=rebuildStockFromHistory(d.history); if(rb2.length) d.stock=rb2; }
+  var haveLocal=localStock.length>0||localPurch.length>0||localHist.length>0;
+  var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
+  if(cloudEmpty&&haveLocal&&!clearedNow){ setTimeout(function(){ doSave(); },500); if(typeof bandUpdate==='function') bandUpdate(); return; }
   if((d.stock&&d.stock.length)||(d.history&&d.history.length)) window._cloudHadData=true;
-  try{ var cc=Number(d.clearedAt||0), mc=Number(localStorage.getItem('Terikano_CLEARED_AT')||0); if(cc>0&&cc>mc){ localStorage.setItem('Terikano_CLEARED_AT',String(cc)); } }catch(e){}
   try{
     var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]');
     var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]');
     var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]');
     if((!d.credits||!d.credits.length)&&pc.length) d.credits=pc;
     if((!d.debits||!d.debits.length)&&pd.length) d.debits=pd;
-    if((!d.history||!d.history.length)&&ph.length) d.history=ph;
-    if(d.history&&typeof history!=='undefined'&&history.length>d.history.length) d.history=history;
+    if((!d.history||!d.history.length)&&ph.length) d.history=filterAfterClear(ph,clearedNow);
   }catch(e){}
-  if((!d.stock||!d.stock.length)&&localStock.length>0) d.stock=JSON.parse(JSON.stringify(localStock));
-  if((!d.purchaseLog||!d.purchaseLog.length)&&localPurch.length>0) d.purchaseLog=JSON.parse(JSON.stringify(localPurch));
   if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
   if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
   if(d.storeName) window._lastGoodStore=d.storeName;
@@ -2420,12 +2483,14 @@ window.applyCloudData=function(d){
   try{
     if(d.stock) setStock(JSON.parse(JSON.stringify(d.stock)));
     if(d.purchaseLog) setPurch(JSON.parse(JSON.stringify(d.purchaseLog)));
+    // Wallet: latest updatedAt wins
     if(d.wallet) try{ wallet=d.wallet; }catch(e){}
     if(d.credits) try{ credits=d.credits; }catch(e){}
     if(d.debits) try{ debits=d.debits; }catch(e){}
     if(d.history) try{ history=d.history; }catch(e){}
     if(d.notes!==undefined) try{ notes=d.notes; }catch(e){}
     if(d.purchaseLog) window.purchaseLog=d.purchaseLog;
+    try{ if(stock&&stock.length) localStorage.setItem('terikano_stock_backup',JSON.stringify(stock)); }catch(e){}
     try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); }catch(e){}
     try{ if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); }catch(e){}
     try{ if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); }catch(e){}
@@ -2438,18 +2503,20 @@ window.applyCloudData=function(d){
   if(typeof bandUpdate==='function') bandUpdate();
 };
 
-// ---------- 3. ONE LISTENER + ONE SAVE BRO ----------
+// ---------- 3. ONE LISTENER + ONE SAVE ----------
 var _saving=false, _saveT=null, _listenerOn=false;
 function doSave(){
   if(!window._cloudLoadedOnce){ setTimeout(doSave,2000); return; }
-  try{ var myEmpty=(!window.stock||!window.stock.length)&&(!window.history||!window.history.length); if(window._cloudHadData&&myEmpty) return; }catch(e){}
+  try{ var myEmpty=(!window.stock||!window.stock.length)&&(!window.history||!window.history.length); if(window._cloudHadData&&myEmpty&&!getClearedAt()) return; }catch(e){}
   _saving=true;
   try{
     var data=buildFullData();
-    if(!data.stock.length&&!data.purchaseLog.length&&!data.history.length) { _saving=false; return; }
+    // FIX NO EMPTY WIPE: if my stock empty but Cloud had stock and I did NOT clear, do NOT save empty
+    if((!data.stock.length)&&window._cloudHadStock&&!getClearedAt()){ _saving=false; return; }
+    if(!data.stock.length&&!data.purchaseLog.length&&!data.history.length&&!getClearedAt()) { _saving=false; return; }
     var ref=getCloud(); if(ref) ref.set(data).then(function(){ window._fbLastSyncAt=Date.now(); if(typeof bandUpdate==='function') bandUpdate(); }).catch(function(){ if(typeof bandUpdate==='function') bandUpdate(); });
     try{ if(data.notes&&data.notes.length&&typeof firebase!=='undefined'&&firebase.database){ firebase.database().ref('shop_notes_backup').set({notes:data.notes,updatedAt:Date.now()}); } }catch(e){}
-    console.log('ONE CLEAN SAVED BRO - Stock:'+data.stock.length+' Purch:'+data.purchaseLog.length+' Notes:'+data.notes.length);
+    console.log('ONE CLEAN v2 SAVED - Stock:'+data.stock.length+' Purch:'+data.purchaseLog.length+' Notes:'+data.notes.length+' ClearedAt:'+data.clearedAt);
   }catch(e){ console.log('save fail '+e); }
   setTimeout(function(){ _saving=false; },1000);
 }
@@ -2463,23 +2530,25 @@ function installListener(){
   try{ firebase.database().goOnline(); ref.keepSynced(true); }catch(e){}
   try{
     firebase.database().ref('.info/connected').on('value', function(snap){
-      window._fbConnected = (snap.val()===true);
-      if(window._fbConnected) window._fbLastSyncAt = window._fbLastSyncAt || Date.now();
+      window._fbConnected=(snap.val()===true);
+      if(window._fbConnected) window._fbLastSyncAt=window._fbLastSyncAt||Date.now();
       if(typeof bandUpdate==='function') bandUpdate();
     });
   }catch(e){}
   ref.on('value',function(snap){
-    var cloud=snap.val(); if(!cloud) { window._cloudLoaded=true; window._cloudLoadedOnce=true; return; }
+    var cloud=snap.val(); if(!cloud){ window._cloudLoaded=true; window._cloudLoadedOnce=true; return; }
     window._cloudLoaded=true; window._cloudLoadedOnce=true;
     window._fbLastSyncAt=Date.now();
     if((cloud.stock&&cloud.stock.length)||(cloud.history&&cloud.history.length)) window._cloudHadData=true;
+    if(cloud.stock&&cloud.stock.length) window._cloudHadStock=true;
     try{
       var dn=getDel('Terikano_DELETED_NOTES'), dp=getDel('Terikano_DELETED_PURCHASES'), ds=getDel('Terikano_DELETED_SALES');
-      if(cloud.history) cloud.history=mergeList([],cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1; });
-      if(cloud.purchaseLog) cloud.purchaseLog=mergeList([],cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1; });
+      var clearedNow=Math.max(Number(cloud.clearedAt||0),getClearedAt());
+      if(cloud.history) cloud.history=mergeList([],cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1 && !isOldItem(h,clearedNow); });
+      if(cloud.purchaseLog) cloud.purchaseLog=mergeList([],cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1 && !isOldItem(p,clearedNow); });
       if(cloud.notes) cloud.notes=mergeList([],cloud.notes).filter(function(n){ var t=typeof n==='string'?n:(n.text||n.note||''); return dn.indexOf(t)===-1&&dn.indexOf(idOf(n))===-1; });
-      if(window.history) cloud.history=mergeList(window.history,cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1; });
-      if(window.purchaseLog) cloud.purchaseLog=mergeList(window.purchaseLog,cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1; });
+      if(window.history) cloud.history=mergeList(window.history,cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1 && !isOldItem(h,clearedNow); });
+      if(window.purchaseLog) cloud.purchaseLog=mergeList(window.purchaseLog,cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1 && !isOldItem(p,clearedNow); });
       if(window.notes) cloud.notes=mergeList(window.notes,cloud.notes).filter(function(n){ var t=typeof n==='string'?n:(n.text||n.note||''); return dn.indexOf(t)===-1&&dn.indexOf(idOf(n))===-1; });
       if(window.stock&&cloud.stock) cloud.stock=mergeStock(window.stock,cloud.stock);
       if(cloud.wallet&&(!window.wallet||(window.history||[]).length<(cloud.history||[]).length)) window.wallet=cloud.wallet;
@@ -2511,7 +2580,7 @@ function mergeStockFromPurchase(){
 window.mergeStockFromPurchase=mergeStockFromPurchase; window.rebuildFromCloudPurchase=mergeStockFromPurchase;
 setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500); setTimeout(mergeStockFromPurchase,6000);
 
-// ---------- 5. DELETE WRAPPERS ----------
+// ---------- 5. DELETE WRAPPERS + CLEAR - CLEAREDAT IS BOSS ----------
 var _dn0=window.deleteNote, _dp0=window.deletePurchase, _dh0=window.deleteHistory;
 window.deleteNote=function(i){
   try{ var n=(window.notes||[])[i]; if(n){ addDel('Terikano_DELETED_NOTES', typeof n==='string'?n:idOf(n)); window._lastGoodNotes=[]; try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes:[], clearedAt: Date.now()}); }catch(e){} } }catch(e){}
@@ -2519,7 +2588,7 @@ window.deleteNote=function(i){
 };
 window.deletePurchase=function(i){ try{ var p=(window.purchaseLog||[]).find(function(x){return String(x.id)===String(i)})||(window.purchaseLog||[])[i]; if(p) addDel('Terikano_DELETED_PURCHASES', String(p.id||idOf(p))); }catch(e){} return _dp0?_dp0(i):null; };
 window.deleteHistory=function(i){ try{ var h=(window.history||[])[i]; if(h) addDel('Terikano_DELETED_SALES', idOf(h)); }catch(e){} return _dh0?_dh0(i):null; };
-window.clearData=window.clearAll=window.resetData=(function(){ var _oc=window.clearData||window.clearAll||window.resetData; return function(){ var now=Date.now(); try{ localStorage.setItem('Terikano_CLEARED_AT',String(now)); }catch(e){} try{ firebase.database().ref('shop/clearedAt').set(now); firebase.database().ref('shop_notes_backup').set({notes:[], clearedAt: now}); }catch(e){} return _oc?_oc.apply(this,arguments):null; }; })();
+window.clearData=window.clearAll=window.resetData=(function(){ var _oc=window.clearData||window.clearAll||window.resetData; return function(){ var now=Date.now(); try{ localStorage.setItem('Terikano_CLEARED_AT',String(now)); }catch(e){} try{ localStorage.removeItem('terikano_stock_backup'); localStorage.removeItem('terikano_history'); localStorage.removeItem('purchaseLog'); localStorage.removeItem('terikano_credits'); localStorage.removeItem('terikano_debits'); }catch(e){} try{ firebase.database().ref('shop/clearedAt').set(now); firebase.database().ref('shop_notes_backup').set({notes:[], clearedAt: now}); }catch(e){} window._cloudHadStock=false; return _oc?_oc.apply(this,arguments):null; }; })();
 
 // ---------- 6. IMPORT / EXPORT ----------
 window.importBackup=function(e){
@@ -2540,7 +2609,7 @@ window.importBackup=function(e){
 };
 
 // ---------- 7. NOTEPAD + PENDING OWE ----------
-window.addNoteAuto=function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
+window.addNoteAuto=function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase(),_ts:Date.now()}); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
 window.addNoteManual=function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
 function autoAddDraft(){ var el=document.getElementById('noteText'); if(!el) return; var t=(el.value||'').trim(); if(!t) return; var exists=false; try{ (notes||[]).forEach(function(n){ if((n.text||'')===t) exists=true; }); }catch(e){} if(exists){ el.value=''; return; } window.addNoteAuto(t); try{ el.value=''; }catch(e){} }
 document.addEventListener('focusout',function(e){ if(e.target&&e.target.id==='noteText') setTimeout(autoAddDraft,300); },true);
@@ -2564,7 +2633,7 @@ document.addEventListener('click',function(e){
   if(pendingOwe){ setTimeout(function(){ if(!pendingOwe) return; try{ var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; }); if(!exists) window.addNoteAuto(pendingOwe); if(typeof renderNotes==='function') renderNotes(); }catch(err){} pendingOwe=null; },1500); }
 },true);
 
-// ---------- 8. ADD PURCHASE ----------
+// ---------- 8. ADD PURCHASE - WITH _ts SO CLEAR CAN TELL OLD vs NEW ----------
 window.addPurchase=function(){
   var n=((document.getElementById('p_name')||{}).value||'').trim();
   var c=parseFloat((document.getElementById('p_cost')||{}).value)||0;
@@ -2577,13 +2646,15 @@ window.addPurchase=function(){
   var suppEl=document.getElementById('p_supplier')||document.getElementById('supplierName');
   var supp=(suppEl&&suppEl.value?suppEl.value.trim():'')||'Wholesaler';
   var curStock=getStock(); var curPurch=getPurch();
-  if(pay==='debit'){ if(typeof debits!=='undefined') debits.push({supplier:supp,item:n,amount:tot,qty:q,cost:c,date:new Date().toLocaleDateString(),time:new Date().toLocaleString()}); }
+  if(pay==='debit'){ if(typeof debits!=='undefined') debits.push({supplier:supp,item:n,amount:tot,qty:q,cost:c,date:new Date().toLocaleDateString(),time:new Date().toLocaleString(),_ts:Date.now()}); }
   else { if(typeof wallet!=='undefined'&&wallet[pay]!==undefined&&wallet[pay]<tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; } if(typeof wallet!=='undefined'&&wallet[pay]!==undefined) wallet[pay]-=tot; }
   var f=null; for(var i=0;i<curStock.length;i++){ if((curStock[i].name||'').toLowerCase()===n.toLowerCase()){ f=curStock[i]; break; } }
   if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; } else curStock.push({name:n,cost:c,sell:s,qty:q,exp:e,clearPrice:0});
-  curPurch.unshift({name:n,item:n,cost:c,sell:s,qty:q,exp:e,supplier:supp,pay:pay,total:tot,date:new Date().toLocaleDateString(),time:new Date().toLocaleString()});
+  curPurch.unshift({name:n,item:n,cost:c,sell:s,qty:q,exp:e,supplier:supp,pay:pay,total:tot,date:new Date().toLocaleDateString(),time:new Date().toLocaleString(),_ts:Date.now()});
   setStock(curStock); setPurch(curPurch);
   try{ if(typeof addHist==='function') addHist(pay==='debit'?'DEBIT':'PURCHASE','Bought '+q+' x '+n+(pay==='debit'?' on DEBIT from '+supp:' paid '+pay.toUpperCase()),pay==='debit'?tot:-tot); }catch(err){}
+  // Stamp _ts on the history just added so Clear can tell it is NEW
+  try{ if(window.history&&window.history.length) window.history[0]._ts=Date.now(); }catch(e){}
   saveNowBro();
   try{ if(typeof updateWallet==='function') updateWallet(); }catch(err){}
   try{ if(typeof render==='function') render(); }catch(err){}
@@ -2721,10 +2792,10 @@ window.renderBalanceSheet=function(){
 };
 
 // ---------- 12. LEDGER PHONE BACKUP LOOP ----------
-setInterval(function(){ try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); }catch(e){} },3000);
+setInterval(function(){ try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); if(stock&&stock.length) localStorage.setItem('terikano_stock_backup',JSON.stringify(stock)); }catch(e){} },3000);
 setInterval(function(){ window._lastGoodNotes=[]; },2000);
 
-console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
+console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No Empty Wipe');
 })();
 </script>
 <script>
@@ -2733,17 +2804,13 @@ console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
   if(window._noLedgerPopup2) return; window._noLedgerPopup2 = true;
   document.addEventListener('click', function(e){
     var btn = e.target.closest('button');
-    if(btn && btn.classList.contains('ledbtn')){
-      window._ledgerClickAt = Date.now();
-    }
+    if(btn && btn.classList.contains('ledbtn')){ window._ledgerClickAt = Date.now(); }
   }, true);
   var _origPrompt = window.prompt;
   window.prompt = function(msg, def){
     try{
       var m = String(msg||'');
-      if(m.indexOf('Customer name for DEBIT') !== -1 && window._ledgerClickAt && (Date.now() - window._ledgerClickAt) < 1000){
-        return 'Walk-in';
-      }
+      if(m.indexOf('Customer name for DEBIT') !== -1 && window._ledgerClickAt && (Date.now() - window._ledgerClickAt) < 1000){ return 'Walk-in'; }
     }catch(e){}
     return _origPrompt.apply(window, arguments);
   };
@@ -2754,133 +2821,31 @@ console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
 // BRO-PATCH-MANUAL-DATE-ONLY - DOES NOT OVERRIDE SAVE
 (function(){
   if(window._manualDateOnly) return; window._manualDateOnly = true;
-  function todayLocal(){
-    var d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
-  }
+  function todayLocal(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   window.manualDate = localStorage.getItem('TERIKANO_MANUAL_DATE') || '';
   function addDateBar(){
     if(document.getElementById('manualDateBar')) return;
-    var app = document.getElementById('mainApp') || document.body;
-    var bar = document.createElement('div');
-    bar.id = 'manualDateBar';
-    bar.style.cssText = 'background:#fff3cd;border:2px solid #ff9800;padding:10px;border-radius:10px;margin:10px;text-align:center;font-weight:bold;';
-    bar.innerHTML = '📅 ENTRY DATE: <input type="date" id="manualDateInput" style="padding:8px;font-size:16px;font-weight:bold;"> <button id="manualDateBackBtn" style="padding:8px 12px;background:#4caf50;color:#fff;border:none;border-radius:8px;font-weight:bold;">Back to Today</button><div id="manualDateLabel" style="font-size:13px;margin-top:5px;"></div>';
+    var app=document.getElementById('mainApp')||document.body;
+    var bar=document.createElement('div'); bar.id='manualDateBar';
+    bar.style.cssText='background:#fff3cd;border:2px solid #ff9800;padding:10px;border-radius:10px;margin:10px;text-align:center;font-weight:bold;';
+    bar.innerHTML='📅 ENTRY DATE: <input type="date" id="manualDateInput" style="padding:8px;font-size:16px;font-weight:bold;"> <button id="manualDateBackBtn" style="padding:8px 12px;background:#4caf50;color:#fff;border:none;border-radius:8px;font-weight:bold;">Back to Today</button><div id="manualDateLabel" style="font-size:13px;margin-top:5px;"></div>';
     app.insertBefore(bar, app.firstChild);
-    var inp = document.getElementById('manualDateInput');
-    inp.value = window.manualDate || todayLocal();
-    function updateLabel(){
-      var lab = document.getElementById('manualDateLabel');
-      if(window.manualDate && window.manualDate !== todayLocal()){ lab.innerHTML = '⚠️ Entering for <b style="color:red;">' + window.manualDate + '</b> (NOT today)'; lab.style.color = 'red'; }
-      else { lab.innerHTML = '✅ Entering for TODAY: ' + todayLocal(); lab.style.color = 'green'; }
-    }
+    var inp=document.getElementById('manualDateInput'); inp.value=window.manualDate||todayLocal();
+    function updateLabel(){ var lab=document.getElementById('manualDateLabel'); if(window.manualDate&&window.manualDate!==todayLocal()){ lab.innerHTML='⚠️ Entering for <b style="color:red;">'+window.manualDate+'</b> (NOT today)'; lab.style.color='red'; } else { lab.innerHTML='✅ Entering for TODAY: '+todayLocal(); lab.style.color='green'; } }
     updateLabel();
-    inp.addEventListener('change', function(){
-      window.manualDate = inp.value || ''; localStorage.setItem('TERIKANO_MANUAL_DATE', window.manualDate); updateLabel();
-      alert('📅 Entry Date: ' + (window.manualDate || 'Today'));
-    });
-    document.getElementById('manualDateBackBtn').onclick = function(){
-      window.manualDate = ''; localStorage.removeItem('TERIKANO_MANUAL_DATE'); inp.value = todayLocal(); updateLabel();
-    };
+    inp.addEventListener('change', function(){ window.manualDate=inp.value||''; localStorage.setItem('TERIKANO_MANUAL_DATE', window.manualDate); updateLabel(); alert('📅 Entry Date: '+(window.manualDate||'Today')); });
+    document.getElementById('manualDateBackBtn').onclick=function(){ window.manualDate=''; localStorage.removeItem('TERIKANO_MANUAL_DATE'); inp.value=todayLocal(); updateLabel(); };
   }
-  setTimeout(addDateBar, 1000); setTimeout(addDateBar, 3000);
-  var _origAddHist = window.addHist;
-  if(typeof _origAddHist === 'function'){
-    window.addHist = function(t, d, a){
-      var r = _origAddHist(t, d, a);
-      try{
-        if(window.manualDate && window.history && window.history.length > 0){
-          window.history[0].date = window.manualDate;
-          if(window.save) window.save();
-          if(window.renderHist) window.renderHist();
-          if(window.renderLedger) window.renderLedger();
-        }
-      }catch(e){}
+  setTimeout(addDateBar,1000); setTimeout(addDateBar,3000);
+  var _origAddHist=window.addHist;
+  if(typeof _origAddHist==='function'){
+    window.addHist=function(t,d,a){
+      var r=_origAddHist(t,d,a);
+      try{ if(window.manualDate&&window.history&&window.history.length>0){ window.history[0].date=window.manualDate; if(window.history[0]._ts) window.history[0]._ts=Date.now(); if(window.save) window.save(); if(window.renderHist) window.renderHist(); if(window.renderLedger) window.renderLedger(); } }catch(e){}
       return r;
     };
   }
   console.log('MANUAL DATE ONLY ON');
-})();
-</script>
-  <script>
-// BRO-PATCH-CLOUD-MERGE - CLOUD IS BOSS, MERGE BY LATEST TIME
-(function(){
-  if(window._cloudMerge) return; window._cloudMerge = true;
-  function idOf(x){
-    if(!x) return '';
-    if(x.id) return String(x.id);
-    return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||'');
-  }
-  function mergeUnion(localList, cloudList){
-    var map = {}, out = [];
-    (localList||[]).concat(cloudList||[]).forEach(function(it){
-      var id = idOf(it) || JSON.stringify(it);
-      if(!map[id]){ map[id]=1; out.push(it); }
-    });
-    try{ out.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){}
-    return out;
-  }
-  function mergeStock(localStock, cloudStock){
-    var by = {};
-    (cloudStock||[]).forEach(function(it){ var k=(it.name||'').toLowerCase(); if(k) by[k]=JSON.parse(JSON.stringify(it)); });
-    (localStock||[]).forEach(function(it){
-      var k=(it.name||'').toLowerCase(); if(!k) return;
-      if(!by[k]){ by[k]=JSON.parse(JSON.stringify(it)); }
-      else {
-        var lq = Number(it.qty||0), cq = Number(by[k].qty||0);
-        if(lq > cq){ by[k].qty = lq; by[k].cost = it.cost; by[k].sell = it.sell; if(it.exp) by[k].exp = it.exp; }
-        else if(cq > lq){ }
-        else { by[k].cost = it.cost || by[k].cost; by[k].sell = it.sell || by[k].sell; }
-      }
-    });
-    return Object.values(by);
-  }
-  var _origApply = window.applyCloudData;
-  window.applyCloudData = function(cloud){
-    if(!cloud) return;
-    try{
-      var cloudTime = Number(cloud.updatedAt || 0);
-      var lastCloudTime = Number(localStorage.getItem('TERIKANO_LAST_CLOUD_TIME') || 0);
-      var merged = {};
-      merged.history = mergeUnion(window.history||[], cloud.history||[]);
-      merged.purchaseLog = mergeUnion(window.purchaseLog||[], cloud.purchaseLog||[]);
-      merged.credits = mergeUnion(window.credits||[], cloud.credits||[]);
-      merged.debits = mergeUnion(window.debits||[], cloud.debits||[]);
-      merged.notes = mergeUnion(window.notes||[], cloud.notes||[]);
-      merged.badDebts = mergeUnion(window.badDebts||[], cloud.badDebts||[]);
-      merged.stock = mergeStock(window.stock||[], cloud.stock||[]);
-      if(cloudTime >= lastCloudTime && cloud.wallet){
-        merged.wallet = cloud.wallet;
-      } else {
-        merged.wallet = window.wallet || cloud.wallet;
-      }
-      if(cloud.storeName) merged.storeName = cloud.storeName;
-      if(cloud.openingStockVal !== undefined) merged.openingStockVal = cloud.openingStockVal;
-      if(cloud.ownerPass) merged.ownerPass = cloud.ownerPass;
-      if(cloud.staffPass) merged.staffPass = cloud.staffPass;
-      merged.updatedAt = Math.max(cloudTime, Date.now());
-      localStorage.setItem('TERIKANO_LAST_CLOUD_TIME', String(merged.updatedAt));
-      var mergedCloud = Object.assign({}, cloud, merged);
-      if(_origApply) return _origApply(mergedCloud);
-      if(merged.stock) { window.stock = merged.stock; try{ stock = merged.stock; }catch(e){} }
-      if(merged.wallet) { window.wallet = merged.wallet; try{ wallet = merged.wallet; }catch(e){} }
-      if(merged.history) { window.history = merged.history; try{ history = merged.history; }catch(e){} }
-      if(merged.purchaseLog) { window.purchaseLog = merged.purchaseLog; try{ purchaseLog = merged.purchaseLog; }catch(e){} }
-      if(window.render) window.render();
-      if(window.renderHist) window.renderHist();
-      if(window.renderLedger) window.renderLedger();
-    }catch(e){ if(_origApply) return _origApply(cloud); }
-  };
-  var _origGetAll = window.getAllData;
-  if(typeof _origGetAll === 'function'){
-    window.getAllData = function(){
-      var d = _origGetAll();
-      d.updatedAt = Date.now();
-      localStorage.setItem('TERIKANO_LAST_CLOUD_TIME', String(d.updatedAt));
-      return d;
-    };
-  }
-  console.log('CLOUD MERGE ON - CLOUD IS BOSS, LATEST WINS');
 })();
 </script>
 </body>
