@@ -2825,23 +2825,32 @@ console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
   console.log('BRO-FIX-ALL LOADED - FULL CLOUD SAVE');
 })();
 </script>
-  <script>
-// REMOVE LEDGER DEBIT POPUP ONLY - VIEWING LEDGER SHOULD NOT ASK NAME
+ <script>
+// FIXED - REMOVE LEDGER DEBIT POPUP BUT KEEP BUTTONS WORKING
 (function(){
-  if(window._noLedgerDebitPopup) return; window._noLedgerDebitPopup = true;
-  // Capture first, before the old v16.19 code runs
+  if(window._noLedgerPopup2) return; window._noLedgerPopup2 = true;
+
+  // 1. Remember when Ledger button is clicked - DO NOT stop the click
   document.addEventListener('click', function(e){
     var btn = e.target.closest('button');
-    if(!btn) return;
-    // Only for Ledger tabs: Cash / Bank / Coco / Credit / Debit / Profit
-    if(btn.classList.contains('ledbtn')){
-      // Stop the old code from seeing this click, so NO prompt appears
-      e.stopPropagation();
-      // Let the normal showLedger() run - it is in onclick, so it still works
-      return;
+    if(btn && btn.classList.contains('ledbtn')){
+      window._ledgerClickAt = Date.now();
     }
-  }, true); // true = capture, runs BEFORE old code
-  console.log('LEDGER DEBIT POPUP REMOVED');
+  }, true);
+
+  // 2. Block ONLY the annoying prompt when it comes from Ledger click
+  var _origPrompt = window.prompt;
+  window.prompt = function(msg, def){
+    try{
+      var m = String(msg||'');
+      // If this prompt is the DEBIT one AND we just clicked a Ledger tab (within 1 sec)
+      if(m.indexOf('Customer name for DEBIT') !== -1 && window._ledgerClickAt && (Date.now() - window._ledgerClickAt) < 1000){
+        return 'Walk-in'; // Return silently, NO popup shows, Ledger button still works
+      }
+    }catch(e){}
+    return _origPrompt.apply(window, arguments);
+  };
+  console.log('LEDGER POPUP FIXED - BUTTONS WORK');
 })();
 </script>
 </body>
