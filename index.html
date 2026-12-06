@@ -2338,6 +2338,9 @@ window._lastGoodCredits=window._lastGoodCredits||[];
 window._lastGoodBad=window._lastGoodBad||[];
 window._lastGoodStore=window._lastGoodStore||'';
 window._lastGoodDebits=window._lastGoodDebits||[];
+// TRUE ONLINE STATUS BRO - navigator.onLine is FAKE, Firebase .info/connected is TRUE
+window._firebaseConnected=false;
+window._firebaseLastSeen=0;
 function idOf(x){ if(!x) return ''; if(x.id) return String(x.id); return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||''); }
 function getDel(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } }
 function addDel(k,id){ var a=getDel(k); if(a.indexOf(id)===-1) a.push(id); try{ localStorage.setItem(k,JSON.stringify(a)); }catch(e){} try{ if(window.firebase) firebase.database().ref('shop/'+k).set(a); }catch(e){} }
@@ -2359,14 +2362,13 @@ function buildFullData(){
     d.credits=(typeof credits!=='undefined'?JSON.parse(JSON.stringify(credits)):[]);
     d.debits=(typeof debits!=='undefined'?debits:[]);
     d.history=(typeof history!=='undefined'?history:[]);
-    d.notes=(typeof notes!=='undefined'?JSON.parse(JSON.stringify(notes)):[]; // NO _lastGoodNotes here bro!
+    d.notes=(typeof notes!=='undefined'?JSON.parse(JSON.stringify(notes)):[]);
     d.badDebts=(typeof badDebts!=='undefined'?JSON.parse(JSON.stringify(badDebts)):[]);
     d.storeName=(typeof storeName!=='undefined'?storeName:'TERIKANO STORE');
     d.openingStockVal=(typeof openingStockVal!=='undefined'?openingStockVal:0);
     d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
     d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
     d.purchaseLog=p;
-    // Protect credits / debits / bad only bro - NOT notes bro
     if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
     if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
     if((!d.storeName)&&window._lastGoodStore) d.storeName=window._lastGoodStore;
@@ -2390,9 +2392,7 @@ window.applyCloudData=function(d){
   var haveLocal=localStock.length>0||localPurch.length>0;
   var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
   if(cloudEmpty&&haveLocal) return;
-  // Clear wins bro
   try{ var cc=Number(d.clearedAt||0), mc=Number(localStorage.getItem('Terikano_CLEARED_AT')||0); if(cc>0&&cc>mc){ localStorage.setItem('Terikano_CLEARED_AT',String(cc)); } }catch(e){}
-  // Phone backup protects Ledger / History if cloud empty bro
   try{
     var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]');
     var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]');
@@ -2408,7 +2408,6 @@ window.applyCloudData=function(d){
   if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
   if(d.storeName) window._lastGoodStore=d.storeName;
   if(d.debits&&d.debits.length) window._lastGoodDebits=JSON.parse(JSON.stringify(d.debits));
-  // NO notes resurrection bro! If cloud notes empty, notes stay empty bro!
   try{
     if(d.stock) setStock(JSON.parse(JSON.stringify(d.stock)));
     if(d.purchaseLog) setPurch(JSON.parse(JSON.stringify(d.purchaseLog)));
@@ -2418,7 +2417,6 @@ window.applyCloudData=function(d){
     if(d.history) try{ history=d.history; }catch(e){}
     if(d.notes!==undefined) try{ notes=d.notes; }catch(e){}
     if(d.purchaseLog) window.purchaseLog=d.purchaseLog;
-    // Save phone backups bro
     try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); }catch(e){}
     try{ if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); }catch(e){}
     try{ if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); }catch(e){}
@@ -2434,13 +2432,14 @@ window.applyCloudData=function(d){
 var _saving=false, _saveT=null, _listenerOn=false;
 function doSave(){
   if(!window._cloudLoadedOnce){ setTimeout(doSave,2000); return; }
+  // FIXED BRO: Don't save if Firebase is REALLY offline, not just navigator.onLine
+  if(!window._firebaseConnected){ console.log('NOT SAVED - Firebase REALLY offline bro, keeping on phone'); setTimeout(doSave,5000); return; }
   try{ var myEmpty=(!window.stock||!window.stock.length)&&(!window.history||!window.history.length); if(window._cloudHadData&&myEmpty) return; }catch(e){}
   _saving=true;
   try{
     var data=buildFullData();
     if(!data.stock.length&&!data.purchaseLog.length&&!data.history.length) { _saving=false; return; }
     var ref=getCloud(); if(ref) ref.set(data);
-    // Backup notes separately bro - but only if notes exist bro, never resurrect bro
     try{ if(data.notes&&data.notes.length&&typeof firebase!=='undefined'&&firebase.database){ firebase.database().ref('shop_notes_backup').set({notes:data.notes,updatedAt:Date.now()}); } }catch(e){}
     console.log('ONE CLEAN SAVED BRO - Stock:'+data.stock.length+' Purch:'+data.purchaseLog.length+' Notes:'+data.notes.length);
   }catch(e){ console.log('save fail '+e); }
@@ -2454,17 +2453,39 @@ function installListener(){
   if(_listenerOn) return; if(!window.firebase||!firebase.database) return;
   var ref=firebase.database().ref('shop'); try{ ref.off('value'); }catch(e){} _listenerOn=true;
   try{ firebase.database().goOnline(); ref.keepSynced(true); }catch(e){}
+  // ===== TRUE ONLINE CHECK BRO - .info/connected =====
+  try{
+    var connRef=firebase.database().ref('.info/connected');
+    connRef.on('value',function(snap){
+      window._firebaseConnected = (snap.val()===true);
+      if(window._firebaseConnected){
+        window._firebaseLastSeen=Date.now();
+        // Heartbeat so other phones see TRUE online bro
+        try{
+          var presRef=firebase.database().ref('presence/'+window._deviceId);
+          presRef.onDisconnect().set({online:false,lastSeen:firebase.database.ServerValue.TIMESTAMP,device:window._deviceId});
+          presRef.set({online:true,lastSeen:firebase.database.ServerValue.TIMESTAMP,device:window._deviceId});
+        }catch(e){}
+        // If we were offline, retry save now bro
+        saveNowBro();
+      }
+      bandUpdate();
+    });
+    // Heartbeat every 20 sec while connected bro
+    setInterval(function(){
+      if(!window._firebaseConnected) return;
+      try{ firebase.database().ref('presence/'+window._deviceId).set({online:true,lastSeen:firebase.database.ServerValue.TIMESTAMP,device:window._deviceId}); }catch(e){}
+    },20000);
+  }catch(e){}
   ref.on('value',function(snap){
     var cloud=snap.val(); if(!cloud) { window._cloudLoaded=true; return; }
     window._cloudLoaded=true; window._cloudLoadedOnce=true;
     if((cloud.stock&&cloud.stock.length)||(cloud.history&&cloud.history.length)) window._cloudHadData=true;
     try{
-      // Merge + respect deletes bro
       var dn=getDel('Terikano_DELETED_NOTES'), dp=getDel('Terikano_DELETED_PURCHASES'), ds=getDel('Terikano_DELETED_SALES');
       if(cloud.history) cloud.history=mergeList([],cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1; });
       if(cloud.purchaseLog) cloud.purchaseLog=mergeList([],cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1; });
       if(cloud.notes) cloud.notes=mergeList([],cloud.notes).filter(function(n){ var t=typeof n==='string'?n:(n.text||n.note||''); return dn.indexOf(t)===-1&&dn.indexOf(idOf(n))===-1; });
-      // Merge with local bro so no loss bro
       if(window.history) cloud.history=mergeList(window.history,cloud.history).filter(function(h){ return ds.indexOf(idOf(h))===-1; });
       if(window.purchaseLog) cloud.purchaseLog=mergeList(window.purchaseLog,cloud.purchaseLog).filter(function(p){ return dp.indexOf(String(p.id))===-1&&dp.indexOf(idOf(p))===-1; });
       if(window.notes) cloud.notes=mergeList(window.notes,cloud.notes).filter(function(n){ var t=typeof n==='string'?n:(n.text||n.note||''); return dn.indexOf(t)===-1&&dn.indexOf(idOf(n))===-1; });
@@ -2593,7 +2614,22 @@ window.renderAlerts=function(){
   var expEl=document.getElementById('expiryAlertArea'); if(expEl) expEl.innerHTML=box('🚨 EXPIRY URGENT (7d)','#fff','#d32f2f',exp7,function(x){ var d=daysToExpiry(x.exp); return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left'); })+box('🟠 EXPIRY WARNING (14d)','#fff','#ff9800',exp14,function(x){ return x.name+' - '+daysToExpiry(x.exp)+'d left'; })+box('🟡 EXPIRY SOON (30d)','#856404','#fff3cd',exp30,function(x){ return x.name+' - '+daysToExpiry(x.exp)+'d left'; });
   var clEl=document.getElementById('clearanceAlertArea'); if(clEl) clEl.innerHTML=box('🏷️ CLEARANCE','#000','#e3f2fd',cl,function(x){ return x.name+' NOW $'+x.clearPrice.toFixed(2); });
 };
-function bandUpdate(){ var el=document.getElementById('v52_band'); if(!el){ el=document.createElement('div'); el.id='v52_band'; el.style.cssText='text-align:center;padding:6px;font-weight:bold;font-size:13px;border-radius:8px;margin:6px 0;'; var app=document.getElementById('mainApp')||document.body; app.insertBefore(el,app.firstChild); } if(navigator.onLine){ el.innerText='🟢 ONLINE - Cloud: Synced'; el.style.background='#e3f2fd'; el.style.color='#0d47a1'; } else { el.innerText='🟠 OFFLINE - Saved to phone, will sync when internet back'; el.style.background='#ff9800'; el.style.color='#fff'; } }
+// ===== FIXED BAND BRO - TRUE FIREBASE STATUS, NOT navigator.onLine =====
+function bandUpdate(){
+  var el=document.getElementById('v52_band');
+  if(!el){ el=document.createElement('div'); el.id='v52_band'; el.style.cssText='text-align:center;padding:6px;font-weight:bold;font-size:13px;border-radius:8px;margin:6px 0;'; var app=document.getElementById('mainApp')||document.body; app.insertBefore(el,app.firstChild); }
+  if(window._firebaseConnected){
+    el.innerText='🟢 ONLINE - Cloud: Connected';
+    el.style.background='#c8e6c9'; el.style.color='#1b5e20';
+  } else if(navigator.onLine){
+    el.innerText='🟡 CONNECTING... - WiFi on but Cloud NOT connected yet';
+    el.style.background='#fff3cd'; el.style.color='#856404';
+  } else {
+    el.innerText='🔴 OFFLINE - Saved to phone, will sync when internet back';
+    el.style.background='#ff9800'; el.style.color='#fff';
+  }
+}
+window.bandUpdate=bandUpdate;
 window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate); setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
 window.getSaleTotal=function(){ return (parseFloat((document.getElementById('s_price')||{}).value)||0)*(parseFloat((document.getElementById('s_qty')||{}).value)||0); };
 var _lastPqty='1',_pWasTyping=false;
@@ -2689,7 +2725,7 @@ window.renderBalanceSheet=function(){
 setInterval(function(){ try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); }catch(e){} },3000);
 setInterval(function(){ window._lastGoodNotes=[]; },2000);
 
-console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - No more fighting bro!');
+console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - TRUE Online Status bro!');
 })();
 </script>
 </body>
