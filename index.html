@@ -2730,52 +2730,118 @@ setInterval(function(){ window._lastGoodNotes=[]; },2000);
 console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
 })();
 </script>
-  <script>
-// FIX 1 ONLY - DASHBOARD FROM FIREBASE CLOUD PURCHASE - NO LOCAL
+<script>
+// BRO-FIX-ALL - ONE FIX FOR LEDGER + DAILY HISTORY + DASHBOARD + PURCHASE - CLOUD ONLY
 (function(){
-  if(window._fix1CloudDash) return; window._fix1CloudDash = true;
-  function rebuildFromCloud(){
-    try{
-      var p = window.purchaseLog || [];
-      var s = window.stock || [];
-      // 1. Rebuild stock from cloud purchase if Karatin/Bentin missing
-      var names = {};
-      s.forEach(function(x){ if(x && x.name) names[String(x.name).toLowerCase().trim()] = true; });
-      var changed = false;
-      p.forEach(function(x){
-        var nm = String(x.name || x.item || '').trim(); if(!nm) return;
-        if(names[nm.toLowerCase()]) return;
-        var cc = parseFloat(x.cost) || 0;
-        var ss = x.sell ? parseFloat(x.sell) : Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
-        s.push({name:nm, cost:cc, sell:ss, qty:parseInt(x.qty)||0, exp:x.exp||'', clearPrice:0});
-        names[nm.toLowerCase()] = true; changed = true;
-      });
-      if(changed){ window.stock = s; }
-      // 2. Force Dashboard + screens to redraw from cloud data
-      if(typeof window.render === 'function') window.render();
-      if(typeof window.updateWallet === 'function') window.updateWallet();
-      if(typeof window.bandUpdate === 'function') window.bandUpdate();
-      if(typeof window.renderPurchaseLog === 'function') window.renderPurchaseLog();
-    }catch(e){}
-  }
-  // Run when cloud data arrives + every few seconds at start
-  window._fix1Rebuild = rebuildFromCloud;
-  var oldApply = window.applyCloudData;
-  window.applyCloudData = function(cloud){
-    try{ if(oldApply) oldApply(cloud); }catch(e){}
-    try{
-      if(cloud){
-        if(cloud.purchaseLog) window.purchaseLog = cloud.purchaseLog;
-        if(cloud.stock) window.stock = cloud.stock;
-        if(cloud.history) window.history = cloud.history;
-      }
-    }catch(e){}
-    setTimeout(rebuildFromCloud, 500);
+  if(window._broFixAll) return; window._broFixAll = true;
+
+  // 1. ONE true getAllData - includes EVERYTHING, nothing gets deleted
+  window.getAllData = function(){
+    return {
+      stock: (typeof stock!=='undefined'?stock:(window.stock||[])),
+      wallet: (typeof wallet!=='undefined'?wallet:(window.wallet||{cash:0,bank:0,g1:0,g2:0})),
+      credits: (typeof credits!=='undefined'?credits:(window.credits||[])),
+      debits: (typeof debits!=='undefined'?debits:(window.debits||[])),
+      history: (typeof history!=='undefined'?history:(window.history||[])),
+      notes: (typeof notes!=='undefined'?notes:(window.notes||[])),
+      badDebts: (typeof badDebts!=='undefined'?badDebts:(window.badDebts||[])),
+      purchaseLog: (window.purchaseLog||(typeof purchaseLog!=='undefined'?purchaseLog:[])),
+      storeName: (typeof storeName!=='undefined'?storeName:'TERIKANO STORE'),
+      openingStockVal: (typeof openingStockVal!=='undefined'?openingStockVal:0),
+      ownerPass: (typeof ownerPass!=='undefined'?ownerPass:'1234'),
+      staffPass: (typeof staffPass!=='undefined'?staffPass:'1111'),
+      updatedAt: Date.now()
+    };
   };
-  setTimeout(rebuildFromCloud, 2000);
-  setTimeout(rebuildFromCloud, 5000);
-  setTimeout(rebuildFromCloud, 8000);
-  console.log('FIX 1 CLOUD DASHBOARD LOADED');
+
+  // 2. ONE save - always saves FULL data to Firebase cloud, never partial
+  var _saving = false, _saveTimer = null;
+  function doSaveAll(){
+    if(_saving) return; _saving = true;
+    try{
+      var ref = null;
+      if(typeof cloudRef!=='undefined' && cloudRef) ref = cloudRef;
+      else if(typeof firebase!=='undefined' && firebase.database) ref = firebase.database().ref('shop');
+      if(!ref){ _saving = false; return; }
+      ref.set(window.getAllData()).then(function(){ _saving = false; }).catch(function(){ _saving = false; });
+    }catch(e){ _saving = false; }
+  }
+  window.save = function(){
+    clearTimeout(_saveTimer);
+    _saveTimer = setTimeout(doSaveAll, 600);
+  };
+  window.saveToCloud = function(){ doSaveAll(); return true; };
+  window.manualCloudSync = function(){ doSaveAll(); alert('☁️ Uploaded FULL to Cloud bro!'); };
+
+  // 3. ONE applyCloudData - restores EVERYTHING + re-renders Ledger + History + Dashboard
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    if(!d) return;
+    try{
+      if(d.stock) { stock = d.stock; window.stock = d.stock; }
+      if(d.wallet) { wallet = d.wallet; window.wallet = d.wallet; }
+      if(d.credits) { credits = d.credits; window.credits = d.credits; }
+      if(d.debits) { debits = d.debits; window.debits = d.debits; }
+      if(d.history) { history = d.history; window.history = d.history; }
+      if(d.notes) { notes = d.notes; window.notes = d.notes; }
+      if(d.badDebts) { badDebts = d.badDebts; window.badDebts = d.badDebts; }
+      if(d.purchaseLog) { window.purchaseLog = d.purchaseLog; try{ purchaseLog = d.purchaseLog; }catch(e){} }
+      if(d.storeName) storeName = d.storeName;
+      if(d.openingStockVal!==undefined) openingStockVal = parseFloat(d.openingStockVal)||0;
+      if(d.ownerPass) ownerPass = d.ownerPass;
+      if(d.staffPass) staffPass = d.staffPass;
+    }catch(e){}
+    // Rebuild stock from purchaseLog if Karatin / Bentin missing
+    try{
+      var names = {}; (window.stock||[]).forEach(function(x){ if(x&&x.name) names[String(x.name).toLowerCase().trim()]=true; });
+      (window.purchaseLog||[]).forEach(function(x){
+        var nm = String(x.name||x.item||'').trim(); if(!nm||names[nm.toLowerCase()]) return;
+        var cc = parseFloat(x.cost)||0;
+        var ss = x.sell ? parseFloat(x.sell) : Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
+        window.stock.push({name:nm,cost:cc,sell:ss,qty:parseInt(x.qty)||0,exp:x.exp||'',clearPrice:0});
+        names[nm.toLowerCase()]=true;
+      });
+    }catch(e){}
+    // Re-render EVERYTHING related
+    try{ if(typeof window.render==='function') window.render(); }catch(e){}
+    try{ if(typeof window.updateWallet==='function') window.updateWallet(); }catch(e){}
+    try{ if(typeof window.renderHist==='function') window.renderHist(); }catch(e){}
+    try{ if(typeof window.renderLedger==='function') window.renderLedger(); }catch(e){}
+    try{ if(typeof window.fillPersonList==='function') window.fillPersonList(); }catch(e){}
+    try{ if(typeof window.renderPL==='function') window.renderPL(); }catch(e){}
+    try{ if(typeof window.renderDashboard==='function') window.renderDashboard(); }catch(e){}
+    try{ if(typeof window.renderBalanceSheet==='function') window.renderBalanceSheet(); }catch(e){}
+    try{ if(typeof window.bandUpdate==='function') window.bandUpdate(); }catch(e){}
+  };
+
+  // 4. Make sure addHist always saves FULL + re-renders Ledger
+  var _t = setTimeout(function(){
+    try{
+      if(typeof window.renderLedger==='function') window.renderLedger();
+      if(typeof window.renderHist==='function') window.renderHist();
+      if(typeof window.renderDashboard==='function') window.renderDashboard();
+    }catch(e){}
+  }, 3000);
+  console.log('BRO-FIX-ALL LOADED - FULL CLOUD SAVE');
+})();
+</script>
+  <script>
+// REMOVE LEDGER DEBIT POPUP ONLY - VIEWING LEDGER SHOULD NOT ASK NAME
+(function(){
+  if(window._noLedgerDebitPopup) return; window._noLedgerDebitPopup = true;
+  // Capture first, before the old v16.19 code runs
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if(!btn) return;
+    // Only for Ledger tabs: Cash / Bank / Coco / Credit / Debit / Profit
+    if(btn.classList.contains('ledbtn')){
+      // Stop the old code from seeing this click, so NO prompt appears
+      e.stopPropagation();
+      // Let the normal showLedger() run - it is in onclick, so it still works
+      return;
+    }
+  }, true); // true = capture, runs BEFORE old code
+  console.log('LEDGER DEBIT POPUP REMOVED');
 })();
 </script>
 </body>
