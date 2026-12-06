@@ -3243,6 +3243,36 @@ window.clearData=window.clearAll=window.resetData=(function(){ var _oc=window.cl
 setTimeout(installListener,3000);
 console.log('ONE CLEAN FIX LOADED BRO ✅');
 })();
+</script>
+<script>
+// ===== KILL NOTEPAD ZOMBIE BRO =====
+(function(){
+if(window._killNoteZombie) return; window._killNoteZombie=true;
+
+// 1. When you delete notes bro - also wipe backup bro!
+var _oldClear = window.clearData;
+window.clearData = function(){
+  try{ if(window.firebase && firebase.database){ 
+    firebase.database().ref('shop_notes_backup').set({notes:[], deletedNotes:[], clearedAt: Date.now()}); 
+  }}catch(e){}
+  if(_oldClear) return _oldClear.apply(this, arguments);
+};
+
+// 2. Watch notes bro - if notes become EMPTY bro - push EMPTY to backup too bro!
+setInterval(function(){
+  try{
+    var n = window.notes || [];
+    if(n.length===0 && window.firebase && firebase.database){
+      // Only push empty if we already cleared before bro - to not wipe on first load bro
+      var cleared = localStorage.getItem('Terikano_CLEARED_AT');
+      if(cleared){
+        firebase.database().ref('shop_notes_backup').set({notes:[], deletedNotes:[], clearedAt: Number(cleared)});
+      }
+    }
+  }catch(e){}
+}, 5000);
+console.log('NOTEPAD ZOMBIE KILLER LOADED BRO ✅');
+})();
 </script>  
 </body>
 </html>
