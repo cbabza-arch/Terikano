@@ -2730,5 +2730,53 @@ setInterval(function(){ window._lastGoodNotes=[]; },2000);
 console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
 })();
 </script>
+  <script>
+// FIX 1 ONLY - DASHBOARD FROM FIREBASE CLOUD PURCHASE - NO LOCAL
+(function(){
+  if(window._fix1CloudDash) return; window._fix1CloudDash = true;
+  function rebuildFromCloud(){
+    try{
+      var p = window.purchaseLog || [];
+      var s = window.stock || [];
+      // 1. Rebuild stock from cloud purchase if Karatin/Bentin missing
+      var names = {};
+      s.forEach(function(x){ if(x && x.name) names[String(x.name).toLowerCase().trim()] = true; });
+      var changed = false;
+      p.forEach(function(x){
+        var nm = String(x.name || x.item || '').trim(); if(!nm) return;
+        if(names[nm.toLowerCase()]) return;
+        var cc = parseFloat(x.cost) || 0;
+        var ss = x.sell ? parseFloat(x.sell) : Math.ceil(((cc*1.15)-0.0001)/0.05)*0.05;
+        s.push({name:nm, cost:cc, sell:ss, qty:parseInt(x.qty)||0, exp:x.exp||'', clearPrice:0});
+        names[nm.toLowerCase()] = true; changed = true;
+      });
+      if(changed){ window.stock = s; }
+      // 2. Force Dashboard + screens to redraw from cloud data
+      if(typeof window.render === 'function') window.render();
+      if(typeof window.updateWallet === 'function') window.updateWallet();
+      if(typeof window.bandUpdate === 'function') window.bandUpdate();
+      if(typeof window.renderPurchaseLog === 'function') window.renderPurchaseLog();
+    }catch(e){}
+  }
+  // Run when cloud data arrives + every few seconds at start
+  window._fix1Rebuild = rebuildFromCloud;
+  var oldApply = window.applyCloudData;
+  window.applyCloudData = function(cloud){
+    try{ if(oldApply) oldApply(cloud); }catch(e){}
+    try{
+      if(cloud){
+        if(cloud.purchaseLog) window.purchaseLog = cloud.purchaseLog;
+        if(cloud.stock) window.stock = cloud.stock;
+        if(cloud.history) window.history = cloud.history;
+      }
+    }catch(e){}
+    setTimeout(rebuildFromCloud, 500);
+  };
+  setTimeout(rebuildFromCloud, 2000);
+  setTimeout(rebuildFromCloud, 5000);
+  setTimeout(rebuildFromCloud, 8000);
+  console.log('FIX 1 CLOUD DASHBOARD LOADED');
+})();
+</script>
 </body>
 </html>
