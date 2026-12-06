@@ -2325,7 +2325,7 @@ function showAppAfterActivation(){
 </script>
 
 <script>
-// ===== TERIKANO ONE CLEAN - ALL IN ONE BRO - PASTE BEFORE </body> =====
+// ===== TERIKANO ONE CLEAN - COMBINED FIX - TRUE ONLINE + NO WIPE BRO =====
 (function(){
 if(window._terikanoOneClean) return; window._terikanoOneClean=true;
 
@@ -2333,14 +2333,15 @@ if(window._terikanoOneClean) return; window._terikanoOneClean=true;
 try{ if(!localStorage.getItem('terikano_deviceId')) localStorage.setItem('terikano_deviceId','dev-'+Date.now()+'-'+Math.random()); }catch(e){}
 window._deviceId = localStorage.getItem('terikano_deviceId')||'dev-unknown';
 window._cloudLoaded=false; window._cloudLoadedOnce=false; window._cloudHadData=false;
-window._lastGoodNotes=[]; // NEVER resurrect notes bro - zombie dead bro
+window._lastGoodNotes=[];
 window._lastGoodCredits=window._lastGoodCredits||[];
 window._lastGoodBad=window._lastGoodBad||[];
 window._lastGoodStore=window._lastGoodStore||'';
 window._lastGoodDebits=window._lastGoodDebits||[];
-// TRUE ONLINE STATUS BRO - navigator.onLine is FAKE, Firebase .info/connected is TRUE
-window._firebaseConnected=false;
-window._firebaseLastSeen=0;
+// TRUE ONLINE TRACKING - NOT navigator.onLine ONLY
+window._fbConnected=false;
+window._fbLastSyncAt=0;
+window._fbAuthOk=false;
 function idOf(x){ if(!x) return ''; if(x.id) return String(x.id); return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||''); }
 function getDel(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } }
 function addDel(k,id){ var a=getDel(k); if(a.indexOf(id)===-1) a.push(id); try{ localStorage.setItem(k,JSON.stringify(a)); }catch(e){} try{ if(window.firebase) firebase.database().ref('shop/'+k).set(a); }catch(e){} }
@@ -2352,7 +2353,7 @@ function getCloud(){ try{ if(typeof cloudRef!=='undefined'&&cloudRef) return clo
 function mergeList(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var m={},o=[]; l.concat(c).forEach(function(it){ var id=idOf(it)||JSON.stringify(it); if(!m[id]){m[id]=1;o.push(it);} }); try{ o.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){} return o; }
 function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); if(lq<cq){ by[k].qty=lq; if('stock' in by[k]) by[k].stock=lq; } } }); return Object.values(by); }
 
-// ---------- 1. BUILD FULL DATA - ONE ONLY BRO ----------
+// ---------- 1. BUILD FULL DATA - WITH LOCAL BACKUP PROTECTION ----------
 function buildFullData(){
   var d={};
   try{
@@ -2369,6 +2370,14 @@ function buildFullData(){
     d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
     d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
     d.purchaseLog=p;
+    // RESTORE FROM PHONE BACKUP IF MEMORY EMPTY BUT PHONE HAS IT BRO - THIS FIXES YOUR $0 DASHBOARD
+    try{
+      if((!d.history||!d.history.length)){ var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]'); if(ph.length) d.history=ph; }
+      if((!d.credits||!d.credits.length)){ var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]'); if(pc.length) d.credits=pc; }
+      if((!d.debits||!d.debits.length)){ var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]'); if(pd.length) d.debits=pd; }
+      if((!d.purchaseLog||!d.purchaseLog.length)){ var pp=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(pp.length) d.purchaseLog=pp; }
+      if((!d.stock||!d.stock.length)&&d.purchaseLog.length){ /* stock rebuilt below bro */ }
+    }catch(e){}
     if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
     if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
     if((!d.storeName)&&window._lastGoodStore) d.storeName=window._lastGoodStore;
@@ -2383,15 +2392,18 @@ function buildFullData(){
 }
 window.getAllData=function(){ return buildFullData(); };
 
-// ---------- 2. APPLY CLOUD - ONE ONLY BRO ----------
+// ---------- 2. APPLY CLOUD - NEVER LET EMPTY CLOUD WIPE LOCAL BRO ----------
 window.applyCloudData=function(d){
   if(!d) return;
   window._cloudLoaded=true; window._cloudLoadedOnce=true;
-  if((d.stock&&d.stock.length)||(d.history&&d.history.length)) window._cloudHadData=true;
+  window._fbLastSyncAt=Date.now();
   var localStock=getStock(), localPurch=getPurch();
-  var haveLocal=localStock.length>0||localPurch.length>0;
-  var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
-  if(cloudEmpty&&haveLocal) return;
+  var localHist = (typeof history!=='undefined'?history:[]);
+  var haveLocal = localStock.length>0 || localPurch.length>0 || localHist.length>0;
+  var cloudEmpty = (!d.stock||!d.stock.length) && (!d.purchaseLog||!d.purchaseLog.length) && (!d.history||!d.history.length);
+  // FIX FOR YOUR SCREENSHOT BRO: if cloud empty but phone has data, DO NOT OVERWRITE, PUSH PHONE UP INSTEAD
+  if(cloudEmpty && haveLocal){ setTimeout(function(){ doSave(); },500); if(typeof bandUpdate==='function') bandUpdate(); return; }
+  if((d.stock&&d.stock.length)||(d.history&&d.history.length)) window._cloudHadData=true;
   try{ var cc=Number(d.clearedAt||0), mc=Number(localStorage.getItem('Terikano_CLEARED_AT')||0); if(cc>0&&cc>mc){ localStorage.setItem('Terikano_CLEARED_AT',String(cc)); } }catch(e){}
   try{
     var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]');
@@ -2426,20 +2438,19 @@ window.applyCloudData=function(d){
     if(typeof render==='function') render();
   }catch(e){}
   setTimeout(mergeStockFromPurchase,800);
+  if(typeof bandUpdate==='function') bandUpdate();
 };
 
 // ---------- 3. ONE LISTENER + ONE SAVE BRO ----------
 var _saving=false, _saveT=null, _listenerOn=false;
 function doSave(){
   if(!window._cloudLoadedOnce){ setTimeout(doSave,2000); return; }
-  // FIXED BRO: Don't save if Firebase is REALLY offline, not just navigator.onLine
-  if(!window._firebaseConnected){ console.log('NOT SAVED - Firebase REALLY offline bro, keeping on phone'); setTimeout(doSave,5000); return; }
   try{ var myEmpty=(!window.stock||!window.stock.length)&&(!window.history||!window.history.length); if(window._cloudHadData&&myEmpty) return; }catch(e){}
   _saving=true;
   try{
     var data=buildFullData();
     if(!data.stock.length&&!data.purchaseLog.length&&!data.history.length) { _saving=false; return; }
-    var ref=getCloud(); if(ref) ref.set(data);
+    var ref=getCloud(); if(ref) ref.set(data).then(function(){ window._fbLastSyncAt=Date.now(); if(typeof bandUpdate==='function') bandUpdate(); }).catch(function(){ if(typeof bandUpdate==='function') bandUpdate(); });
     try{ if(data.notes&&data.notes.length&&typeof firebase!=='undefined'&&firebase.database){ firebase.database().ref('shop_notes_backup').set({notes:data.notes,updatedAt:Date.now()}); } }catch(e){}
     console.log('ONE CLEAN SAVED BRO - Stock:'+data.stock.length+' Purch:'+data.purchaseLog.length+' Notes:'+data.notes.length);
   }catch(e){ console.log('save fail '+e); }
@@ -2453,33 +2464,17 @@ function installListener(){
   if(_listenerOn) return; if(!window.firebase||!firebase.database) return;
   var ref=firebase.database().ref('shop'); try{ ref.off('value'); }catch(e){} _listenerOn=true;
   try{ firebase.database().goOnline(); ref.keepSynced(true); }catch(e){}
-  // ===== TRUE ONLINE CHECK BRO - .info/connected =====
   try{
-    var connRef=firebase.database().ref('.info/connected');
-    connRef.on('value',function(snap){
-      window._firebaseConnected = (snap.val()===true);
-      if(window._firebaseConnected){
-        window._firebaseLastSeen=Date.now();
-        // Heartbeat so other phones see TRUE online bro
-        try{
-          var presRef=firebase.database().ref('presence/'+window._deviceId);
-          presRef.onDisconnect().set({online:false,lastSeen:firebase.database.ServerValue.TIMESTAMP,device:window._deviceId});
-          presRef.set({online:true,lastSeen:firebase.database.ServerValue.TIMESTAMP,device:window._deviceId});
-        }catch(e){}
-        // If we were offline, retry save now bro
-        saveNowBro();
-      }
-      bandUpdate();
+    firebase.database().ref('.info/connected').on('value', function(snap){
+      window._fbConnected = (snap.val()===true);
+      if(window._fbConnected) window._fbLastSyncAt = window._fbLastSyncAt || Date.now();
+      if(typeof bandUpdate==='function') bandUpdate();
     });
-    // Heartbeat every 20 sec while connected bro
-    setInterval(function(){
-      if(!window._firebaseConnected) return;
-      try{ firebase.database().ref('presence/'+window._deviceId).set({online:true,lastSeen:firebase.database.ServerValue.TIMESTAMP,device:window._deviceId}); }catch(e){}
-    },20000);
   }catch(e){}
   ref.on('value',function(snap){
-    var cloud=snap.val(); if(!cloud) { window._cloudLoaded=true; return; }
+    var cloud=snap.val(); if(!cloud) { window._cloudLoaded=true; window._cloudLoadedOnce=true; return; }
     window._cloudLoaded=true; window._cloudLoadedOnce=true;
+    window._fbLastSyncAt=Date.now();
     if((cloud.stock&&cloud.stock.length)||(cloud.history&&cloud.history.length)) window._cloudHadData=true;
     try{
       var dn=getDel('Terikano_DELETED_NOTES'), dp=getDel('Terikano_DELETED_PURCHASES'), ds=getDel('Terikano_DELETED_SALES');
@@ -2493,14 +2488,15 @@ function installListener(){
       if(cloud.wallet&&(!window.wallet||(window.history||[]).length<(cloud.history||[]).length)) window.wallet=cloud.wallet;
     }catch(e){}
     try{ window.applyCloudData(cloud); }catch(e){}
+    if(typeof bandUpdate==='function') bandUpdate();
     clearTimeout(_saveT); _saveT=setTimeout(function(){ if(!_saving) doSave(); },2000);
   });
 }
 function tryLogin(){ try{ if(window.firebase&&firebase.auth&&!firebase.auth().currentUser&&navigator.onLine) firebase.auth().signInAnonymously().catch(function(){ setTimeout(tryLogin,8000); }); }catch(e){} }
-try{ if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ if(u) installListener(); }); }catch(e){}
+try{ if(window.firebase&&firebase.auth) firebase.auth().onAuthStateChanged(function(u){ window._fbAuthOk=!!u; if(u) installListener(); if(typeof bandUpdate==='function') bandUpdate(); }); }catch(e){}
 setTimeout(tryLogin,1000); setTimeout(installListener,3000);
 
-// ---------- 4. MERGE STOCK FROM PURCHASE BRO ----------
+// ---------- 4. MERGE STOCK FROM PURCHASE - REBUILDS YOUR KARETIN / BENTIN STOCK BRO ----------
 function mergeStockFromPurchase(){
   try{
     var p=getPurch(); if(!p||!p.length) return false;
@@ -2516,9 +2512,9 @@ function mergeStockFromPurchase(){
   }catch(e){ return false; }
 }
 window.mergeStockFromPurchase=mergeStockFromPurchase; window.rebuildFromCloudPurchase=mergeStockFromPurchase;
-setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500);
+setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500); setTimeout(mergeStockFromPurchase,6000);
 
-// ---------- 5. DELETE WRAPPERS - ONE ONLY BRO ----------
+// ---------- 5. DELETE WRAPPERS ----------
 var _dn0=window.deleteNote, _dp0=window.deletePurchase, _dh0=window.deleteHistory;
 window.deleteNote=function(i){
   try{ var n=(window.notes||[])[i]; if(n){ addDel('Terikano_DELETED_NOTES', typeof n==='string'?n:idOf(n)); window._lastGoodNotes=[]; try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes:[], clearedAt: Date.now()}); }catch(e){} } }catch(e){}
@@ -2528,7 +2524,7 @@ window.deletePurchase=function(i){ try{ var p=(window.purchaseLog||[]).find(func
 window.deleteHistory=function(i){ try{ var h=(window.history||[])[i]; if(h) addDel('Terikano_DELETED_SALES', idOf(h)); }catch(e){} return _dh0?_dh0(i):null; };
 window.clearData=window.clearAll=window.resetData=(function(){ var _oc=window.clearData||window.clearAll||window.resetData; return function(){ var now=Date.now(); try{ localStorage.setItem('Terikano_CLEARED_AT',String(now)); }catch(e){} try{ firebase.database().ref('shop/clearedAt').set(now); firebase.database().ref('shop_notes_backup').set({notes:[], clearedAt: now}); }catch(e){} return _oc?_oc.apply(this,arguments):null; }; })();
 
-// ---------- 6. IMPORT / EXPORT BRO ----------
+// ---------- 6. IMPORT / EXPORT ----------
 window.importBackup=function(e){
   var f=e.target.files[0]; if(!f) return; var r=new FileReader();
   r.onload=function(){
@@ -2546,7 +2542,7 @@ window.importBackup=function(e){
   }; r.readAsText(f); e.target.value='';
 };
 
-// ---------- 7. NOTEPAD + PENDING OWE BRO ----------
+// ---------- 7. NOTEPAD + PENDING OWE ----------
 window.addNoteAuto=function(t){ var txt=(t||'').trim(); if(!txt) return; try{ notes.unshift({text:txt,time:nowStr(),by:currentRole.toUpperCase()}); }catch(e){} try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){} saveNowBro(); };
 window.addNoteManual=function(){ var el=document.getElementById('noteText'); var t=(el?el.value:'')||''; t=t.trim(); if(!t){ alert('Write note'); return; } window.addNoteAuto(t); try{ if(el) el.value=''; }catch(e){} };
 function autoAddDraft(){ var el=document.getElementById('noteText'); if(!el) return; var t=(el.value||'').trim(); if(!t) return; var exists=false; try{ (notes||[]).forEach(function(n){ if((n.text||'')===t) exists=true; }); }catch(e){} if(exists){ el.value=''; return; } window.addNoteAuto(t); try{ el.value=''; }catch(e){} }
@@ -2571,7 +2567,7 @@ document.addEventListener('click',function(e){
   if(pendingOwe){ setTimeout(function(){ if(!pendingOwe) return; try{ var exists=false; (notes||[]).forEach(function(n){ if(n.text===pendingOwe) exists=true; }); if(!exists) window.addNoteAuto(pendingOwe); if(typeof renderNotes==='function') renderNotes(); }catch(err){} pendingOwe=null; },1500); }
 },true);
 
-// ---------- 8. ADD PURCHASE BRO ----------
+// ---------- 8. ADD PURCHASE ----------
 window.addPurchase=function(){
   var n=((document.getElementById('p_name')||{}).value||'').trim();
   var c=parseFloat((document.getElementById('p_cost')||{}).value)||0;
@@ -2597,7 +2593,7 @@ window.addPurchase=function(){
   alert('Added to CLOUD bro!\nStock + Items Bought + Ledger together bro!\n'+q+' x '+n+' = $'+tot.toFixed(2));
 };
 
-// ---------- 9. PERSON LOCK + STAFF + ALERTS + BAND BRO ----------
+// ---------- 9. PERSON LOCK + STAFF + ALERTS + TRUE BAND ----------
 window._lockedPerson=null;
 function getPersonSection(){ var divs=document.querySelectorAll('div'); for(var i=0;i<divs.length;i++){ var t=divs[i].innerText||''; if(t.includes('PERSON LEDGER')&&t.includes('Type')&&divs[i].querySelectorAll('select').length>=2){ if(t.length<3000) return divs[i]; } } return null; }
 function getPersonSelect(){ var sec=getPersonSection(); if(sec){ var sels=sec.querySelectorAll('select'); if(sels.length>=2) return sels[sels.length-1]; } var all=document.querySelectorAll('select'); for(var i=0;i<all.length;i++){ var opts=Array.from(all[i].options||[]).map(function(o){ return (o.text||'').toLowerCase(); }).join(' '); if(opts.includes('tooti')||opts.includes('meere')||opts.includes('rebecca')) return all[i]; } return null; }
@@ -2614,23 +2610,29 @@ window.renderAlerts=function(){
   var expEl=document.getElementById('expiryAlertArea'); if(expEl) expEl.innerHTML=box('🚨 EXPIRY URGENT (7d)','#fff','#d32f2f',exp7,function(x){ var d=daysToExpiry(x.exp); return x.name+' - '+(d<0?'EXPIRED':d===0?'TODAY!':d+'d left'); })+box('🟠 EXPIRY WARNING (14d)','#fff','#ff9800',exp14,function(x){ return x.name+' - '+daysToExpiry(x.exp)+'d left'; })+box('🟡 EXPIRY SOON (30d)','#856404','#fff3cd',exp30,function(x){ return x.name+' - '+daysToExpiry(x.exp)+'d left'; });
   var clEl=document.getElementById('clearanceAlertArea'); if(clEl) clEl.innerHTML=box('🏷️ CLEARANCE','#000','#e3f2fd',cl,function(x){ return x.name+' NOW $'+x.clearPrice.toFixed(2); });
 };
-// ===== FIXED BAND BRO - TRUE FIREBASE STATUS, NOT navigator.onLine =====
 function bandUpdate(){
   var el=document.getElementById('v52_band');
   if(!el){ el=document.createElement('div'); el.id='v52_band'; el.style.cssText='text-align:center;padding:6px;font-weight:bold;font-size:13px;border-radius:8px;margin:6px 0;'; var app=document.getElementById('mainApp')||document.body; app.insertBefore(el,app.firstChild); }
-  if(window._firebaseConnected){
-    el.innerText='🟢 ONLINE - Cloud: Connected';
-    el.style.background='#c8e6c9'; el.style.color='#1b5e20';
-  } else if(navigator.onLine){
-    el.innerText='🟡 CONNECTING... - WiFi on but Cloud NOT connected yet';
-    el.style.background='#fff3cd'; el.style.color='#856404';
-  } else {
+  var ago = window._fbLastSyncAt ? Math.round((Date.now()-window._fbLastSyncAt)/1000) : 9999;
+  var agoTxt = ago<60 ? ago+'s ago' : Math.round(ago/60)+'m ago';
+  if(!navigator.onLine || !window._fbConnected){
     el.innerText='🔴 OFFLINE - Saved to phone, will sync when internet back';
+    el.style.background='#d32f2f'; el.style.color='#fff';
+  } else if(!window._fbAuthOk){
+    el.innerText='🟠 CONNECTING - Internet OK, logging in to Cloud...';
     el.style.background='#ff9800'; el.style.color='#fff';
+  } else if(window._fbLastSyncAt && ago < 120){
+    el.innerText='🟢 ONLINE - Cloud: Synced '+agoTxt;
+    el.style.background='#e3f2fd'; el.style.color='#0d47a1';
+  } else {
+    el.innerText='🟡 ONLINE - Internet OK, waiting for Cloud sync...';
+    el.style.background='#fff3cd'; el.style.color='#856404';
   }
 }
 window.bandUpdate=bandUpdate;
-window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate); setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
+window.addEventListener('online',bandUpdate); window.addEventListener('offline',bandUpdate);
+setInterval(bandUpdate,5000);
+setTimeout(bandUpdate,500); setTimeout(bandUpdate,2000);
 window.getSaleTotal=function(){ return (parseFloat((document.getElementById('s_price')||{}).value)||0)*(parseFloat((document.getElementById('s_qty')||{}).value)||0); };
 var _lastPqty='1',_pWasTyping=false;
 document.addEventListener('input',function(e){ if(e.target&&e.target.id==='p_qty'){_lastPqty=e.target.value;_pWasTyping=true;} },true);
@@ -2686,7 +2688,7 @@ setInterval(function(){ var p=document.getElementById('p_qty'); if(!p) return; i
   window.sellToMills=window.sellMillsByCoco;
 })();
 
-// ---------- 11. COCO V2 + P&L + BALANCE - ONE ONLY BRO ----------
+// ---------- 11. COCO V2 + P&L + BALANCE ----------
 window.calcCocoNumbers=function(list){
   var perCoco=0,totalCocoIn=0,totalCocoVal=0;
   try{ var all=(typeof history!=='undefined'?history:[]); for(var i=0;i<all.length;i++){ var h=all[i]; if(h.type==='SALE'&&h.detail&&h.detail.indexOf('COCO')>=0){ var m=h.detail.match(/COCO G1:(\d+) G2:(\d+)/); if(m){ totalCocoIn+=(parseInt(m[1])||0)+(parseInt(m[2])||0); totalCocoVal+=h.amount||0; } } } if(totalCocoIn>0) perCoco=totalCocoVal/totalCocoIn; }catch(e){}
@@ -2717,14 +2719,15 @@ window.renderBalanceSheet=function(){
   var _cnBS=calcCocoNumbers(history); var cocoVal=_cnBS.closingCocoCost; var cocoQtyBS=_cnBS.unsoldCoco; var cocoPerBS=_cnBS.perCoco;
   var cap=0,draw=0; history.forEach(function(h){if(h.type==='CAPITAL')cap+=h.amount;if(h.type==='DRAWINGS')draw+=Math.abs(h.amount);});
   var netAll=calcPLData(history).net; var totalAssets=cash+bank+credTot+stockCost+cocoVal; var totalEquity=cap+netAll-draw; var liabEq=debitTot+totalEquity; var diff=totalAssets-liabEq; var dateStr=new Date().toLocaleDateString('en-US');
-  document.getElementById('bsMyob').innerHTML='<div class="myob"><div class="myob-head">BALANCE SHEET - as at '+dateStr+'</div><div class="myob-sec">ASSETS</div><div class="myob-sec" style="background:#fff">Current Assets</div><div class="myob-row"><b>Cash in Hand</b><span>$'+cash.toFixed(2)+'</span></div><div class="myob-row"><b>Cash at Bank</b><span>$'+bank.toFixed(2)+'</span></div><div class="myob-row"><b>Accounts Receivable</b><span>$'+credTot.toFixed(2)+'</span></div><div class="myob-row"><b>Inventory - Store ('+stockQty+' pcs)</b><span>$'+stockCost.toFixed(2)+'</span></div><div class="myob-row"><b>Inventory - Coco Stock (Unsold '+cocoQtyBS+' coco x $'+cocoPerBS.toFixed(4)+' at Cost)</b><span>$'+cocoVal.toFixed(2)+'</span></div><div class="myob-total"><span>Total Assets</span><span>$'+totalAssets.toFixed(2)+'</span></div>'+(debitTot>0?'<div class="myob-sec">LIABILITIES</div><div class="myob-row"><b>Accounts Payable (Debit)</b><span>$'+debitTot.toFixed(2)+'</span></div>':'')+'<div class="myob-sec">EQUITY</div><div class="myob-row"><b>Capital Introduced</b><span>$'+cap.toFixed(2)+'</span></div><div class="myob-row"><b>Current Year Earnings (Net Profit)</b><span>$'+netAll.toFixed(2)+'</span></div><div class="myob-row"><b>Less: Drawings</b><span>($'+draw.toFixed(2)+')</span></div><div class="myob-total"><span>Total Equity</span><span>$'+totalEquity.toFixed(2)+'</span></div><div style="text-align:center;font-size:12px;margin-top:6px;color:'+(Math.abs(diff)<0.05?'green':'red')+';font-weight:bold">'+(Math.abs(diff)<0.05?'✅ BALANCED!':'⚠️ DIFF $'+diff.toFixed(2))+'</div><div class="myob-foot"><span>Prepared By<br><br>________________</span><span>STAMP HERE</span><span>Authorized<br><br>________________<br>'+dateStr+'</span></div><div style="font-size:12px;color:#666">'+storeName+'</div></div>';
+  document.getElementById('bsMyob').innerHTML='<div class="myob"><div class="myob-head">BALANCE SHEET - as at '+dateStr+'</div><div class="myob-sec">ASSETS</div><div class="myob-sec" style="background:#fff">Current Assets</div><div class="myob-row"><b>Cash in Hand</b><span>$'+cash.toFixed(2)+'</span></div><div class="myob-row"><b>Cash at Bank</b><span>$'+bank.toFixed(2)+'</span></div><div class="myob-row"><b>Accounts Receivable</b><span>$'+credTot.toFixed(2)+'</span></div><div class="myob-row"><b>Inventory - Store ('+stockQty+' pcs)</b><span>$'+stockCost.toFixed(2)+'</span></div><div class="myob-row"><b>Inventory - Coco Stock (Unsold '+cocoQtyBS+' coco x $'+cocoPerBS.toFixed(4)+' at Cost)</b><span>$'+cocoVal.toFixed(2)+'</span></div><div class="myob-total"><span>Total Assets</span><span>$'+totalAssets.toFixed(2)+'</span></div>'+(debitTot>0?'<div class="myob-sec">LIABILITIES</div><div class="myob-row"><b>Accounts Payable (Debit)</b><span>$'+debitTot.toFixed(2)+'</span></div>':'')+'<div class="myob-sec">EQUITY</div><div class="myob-row"><b>Capital Introduced</b><span>$'+cap.toFixed(2)+'</span></div><div class="myob-row"><b>Current Year Earnings (Net Profit)</b><span>$'+netAll.toFixed(2)+'</span></div><div class="myob-row"><b>Less: Drawings</b><span>($'+draw.toFixed(2)+'</span></div><div class="myob-total"><span>Total Equity</span><span>$'+totalEquity.toFixed(2)+'</span></div><div style="text-align:center;font-size:12px;margin-top:6px;color:'+(Math.abs(diff)<0.05?'green':'red')+';font-weight:bold">'+(Math.abs(diff)<0.05?'✅ BALANCED!':'⚠️ DIFF $'+diff.toFixed(2))+'</div><div class="myob-foot"><span>Prepared By<br><br>________________</span><span>STAMP HERE</span><span>Authorized<br><br>________________<br>'+dateStr+'</span></div><div style="font-size:12px;color:#666">'+storeName+'</div></div>';
   try{ renderPL(); }catch(e){}
 };
-// ---------- 12. LEDGER PHONE BACKUP LOOP - ONE ONLY BRO ----------
+
+// ---------- 12. LEDGER PHONE BACKUP LOOP ----------
 setInterval(function(){ try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); }catch(e){} },3000);
 setInterval(function(){ window._lastGoodNotes=[]; },2000);
 
-console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - TRUE Online Status bro!');
+console.log('TERIKANO ONE CLEAN LOADED BRO ✅ - Combined fix loaded!');
 })();
 </script>
 </body>
