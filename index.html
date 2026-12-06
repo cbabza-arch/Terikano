@@ -3274,5 +3274,37 @@ setInterval(function(){
 console.log('NOTEPAD ZOMBIE KILLER LOADED BRO ✅');
 })();
 </script>  
+  <script>
+// KILL F + KILL NOTEPAD ZOMBIE - FINAL BRO
+(function(){
+  // 1. Kill f - remove any stray 'f' text top-left bro
+  try{
+    document.querySelectorAll('*').forEach(function(el){
+      if(el.children.length===0 && (el.innerText||'').trim()==='f'){
+        var r=el.getBoundingClientRect();
+        if(r.top<40 && r.left<40) el.remove();
+      }
+    });
+  }catch(e){}
+  // 2. Kill zombie bro - NEVER resurrect notes bro
+  window._lastGoodNotes = [];
+  // 3. Fix Delete / Paid bro - also wipe backup bro
+  var _oldDel = window.deleteNote;
+  var _oldPay = window.payNote;
+  function wipeNote(i){
+    try{ window._lastGoodNotes = []; }catch(e){}
+    try{ localStorage.setItem('Terikano_CLEARED_AT', String(Date.now())); }catch(e){}
+    try{ if(window.firebase && firebase.database()){
+      firebase.database().ref('shop_notes_backup').set({notes:[], deletedNotes:[], clearedAt: Date.now()});
+      firebase.database().ref('shop/notes').set([]);
+    }}catch(e){}
+  }
+  window.deleteNote = function(i){ wipeNote(i); if(_oldDel) return _oldDel(i); };
+  window.payNote = function(i){ wipeNote(i); if(_oldPay) return _oldPay(i); };
+  // 4. Stop buildFullData from bringing it back bro
+  setInterval(function(){ window._lastGoodNotes = []; }, 2000);
+  console.log('F + ZOMBIE KILLED BRO ✅');
+})();
+</script>
 </body>
 </html>
