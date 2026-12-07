@@ -3652,69 +3652,123 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
   <script>
-// BRO-FIX-V3-AUTOCLEAR-SALES-CASH - ONLY THIS ONE BRO
+// BRO-FIX-V4-LOCK-CASH-CLEAR - NO WRAPPER, NO TIMEOUT BRO
 (function(){
-  if(window._fixV3) return; window._fixV3 = true;
+  if(window._fixV4) return; window._fixV4 = true;
 
-  // 1. Stop fillReturn refilling after clear bro
-  var _origFillReturn = window.fillReturn;
-  if(typeof _origFillReturn === 'function'){
-    window.fillReturn = function(){
-      if(Date.now() < (window._noFillUntil || 0)) return; // just cleared bro, don't refill bro
-      return _origFillReturn.apply(this, arguments);
-    };
-  }
-
-  // 2. Auto-clear V3 bro - clear to EMPTY, not to first item bro
-  var _origDoReturn = window.doReturn;
-  if(typeof _origDoReturn === 'function'){
-    window.doReturn = function(){
-      var r = _origDoReturn.apply(this, arguments);
-      setTimeout(function(){
+  // 1. LOCK Cloud for 5 sec after Return bro - Cloud cannot overwrite Cash bro
+  var _origApply = window.applyCloudData;
+  if(typeof _origApply === 'function'){
+    window.applyCloudData = function(cloud){
+      if(Date.now() < (window._returnLockUntil || 0) && cloud){
+        // Keep LOCAL wallet + stock + history bro, ignore Cloud wallet bro
         try{
-          if(!window.history || !window.history[0] || window.history[0].type !== 'RETURN') return;
-          window._noFillUntil = Date.now() + 5000; // block fillReturn for 5 sec bro
-          window._freezeUntil = 0; // allow render to run now bro, don't skip bro
-          var item = document.getElementById('r_item');
-          var price = document.getElementById('r_price');
-          var qty = document.getElementById('r_qty');
-          var pay = document.getElementById('r_pay');
-          var reason = document.getElementById('r_reason');
-          var credit = document.getElementById('r_creditName');
-          var g1 = document.getElementById('r_cocoG1');
-          var g2 = document.getElementById('r_cocoG2');
-          var total = document.getElementById('returnTotal');
-          // Add empty option bro, so list can be truly empty bro, not first item bro
-          if(item){
-            var hasEmpty = false;
-            for(var i = 0; i < item.options.length; i++){ if(item.options[i].value === '') hasEmpty = true; }
-            if(!hasEmpty){ var o = document.createElement('option'); o.value = ''; o.text = '-- Select Item --'; item.insertBefore(o, item.firstChild); }
-            item.value = '';
-          }
-          if(price) price.value = '';
-          if(qty) qty.value = '1';
-          if(pay) pay.value = 'cash';
-          if(reason) reason.value = '';
-          if(credit) credit.value = '';
-          if(g1) g1.value = '0';
-          if(g2) g2.value = '0';
-          if(total) total.innerText = 'Refund Total: $0.00';
-          if(typeof window.showReturnBox === 'function') window.showReturnBox();
-          if(typeof window.updateReturnTotal === 'function') window.updateReturnTotal();
-          // Force wallet + dashboard refresh NOW bro, not deferred bro
-          if(typeof window.updateWallet === 'function') window.updateWallet();
-          if(typeof window.renderDashboard === 'function') window.renderDashboard();
-          if(typeof window.save === 'function') window.save();
-          console.log('V3 AUTO-CLEAR DONE BRO');
+          if(window.wallet) cloud.wallet = JSON.parse(JSON.stringify(window.wallet));
+          if(window.stock) cloud.stock = JSON.parse(JSON.stringify(window.stock));
+          if(window.history) cloud.history = JSON.parse(JSON.stringify(window.history));
         }catch(e){}
-      }, 500);
-      return r;
+      }
+      return _origApply(cloud);
     };
   }
 
-  // 3. Sales deduct V3 bro - count SALE + CREDIT + TIPS - RETURN, same as original bro
+  // 2. Stop fillReturn refilling after clear bro
+  var _origFill = window.fillReturn;
+  if(typeof _origFill === 'function'){
+    window.fillReturn = function(){
+      if(Date.now() < (window._noFillUntil || 0)) return;
+      return _origFill.apply(this, arguments);
+    };
+  }
+
+  // 3. REPLACE doReturn completely bro - Cash + Clear INSIDE, before alert bro
+  window.doReturn = function(){
+    var itemEl = document.getElementById('r_item');
+    var item = itemEl ? (itemEl.value || '').trim() : '';
+    if(!item){ alert('Select Item'); return; }
+    var price = parseFloat(document.getElementById('r_price').value) || 0;
+    var qty = parseInt(document.getElementById('r_qty').value) || 0;
+    var tot = price * qty;
+    var pay = document.getElementById('r_pay').value;
+    var reason = (document.getElementById('r_reason').value || '').trim() || 'Return';
+    if(price <= 0 || qty <= 0){ alert('Wrong'); return; }
+    if(!confirm('RETURN ' + qty + ' x ' + item + ' Refund $' + tot.toFixed(2))) return;
+    if(pay === 'cash' && window.wallet.cash < tot){ alert('Not enough Cash'); return; }
+    if(pay === 'bank' && window.wallet.bank < tot){ alert('Not enough Bank'); return; }
+
+    // LOCK bro - 5 sec, Cloud cannot overwrite bro
+    window._returnLockUntil = Date.now() + 5000;
+    window._noFillUntil = Date.now() + 5000;
+    window._freezeUntil = 0;
+
+    if(pay === 'coco'){
+      var g1 = parseInt(document.getElementById('r_cocoG1').value) || 0;
+      var g2 = parseInt(document.getElementById('r_cocoG2').value) || 0;
+      var val = g1/3 + g2/4;
+      if(val + 0.001 < tot){ alert('Coco not enough'); return; }
+      window.wallet.g1 -= g1; window.wallet.g2 -= g2;
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - COCO G1:' + g1 + ' G2:' + g2, -val);
+    } else if(pay === 'cash'){
+      window.wallet.cash -= tot;
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CASH - ' + reason, -tot);
+    } else if(pay === 'bank'){
+      window.wallet.bank -= tot;
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - BANK - ' + reason, -tot);
+    } else if(pay === 'credit'){
+      var cn = (document.getElementById('r_creditName').value || '').trim();
+      if(!cn){ alert('Enter Name'); return; }
+      var idx = window.credits.findIndex(function(c){
+        return c.name.toLowerCase() === cn.toLowerCase() && (c.item||'').toLowerCase().indexOf(item.toLowerCase()) !== -1;
+      });
+      if(idx < 0){ alert(cn + ' has NO credit for ' + item); return; }
+      if(window.credits[idx].amount + 0.01 < tot){ alert('He only owes $' + window.credits[idx].amount.toFixed(2)); return; }
+      if(window.credits[idx].amount > tot + 0.01) window.credits[idx].amount -= tot;
+      else window.credits.splice(idx, 1);
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CREDIT for ' + cn, -tot);
+    }
+
+    var it = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === item.toLowerCase(); });
+    if(it){ it.qty += qty; }
+    else { window.stock.push({name:item, cost:price, sell:price, qty:qty, exp:'', clearPrice:0}); }
+
+    // FORCE save NOW bro, not debounced bro - upload new Cash immediately bro
+    try{
+      if(typeof window.getAllData === 'function' && typeof cloudRef !== 'undefined' && cloudRef){
+        cloudRef.set(window.getAllData());
+      } else if(window.save) window.save();
+    }catch(e){ if(window.save) window.save(); }
+
+    // UPDATE UI NOW bro
+    if(window.updateWallet) window.updateWallet();
+    if(window.render) window.render();
+    if(window.renderHist) window.renderHist();
+    if(window.renderLedger) window.renderLedger();
+    if(window.renderDashboard) window.renderDashboard();
+
+    // AUTO-CLEAR NOW bro - BEFORE alert, not in setTimeout bro
+    if(itemEl){
+      var hasEmpty = false;
+      for(var k = 0; k < itemEl.options.length; k++){ if(itemEl.options[k].value === '') hasEmpty = true; }
+      if(!hasEmpty){ var o = document.createElement('option'); o.value = ''; o.text = '-- Select Item --'; itemEl.insertBefore(o, itemEl.firstChild); }
+      itemEl.value = '';
+    }
+    var pe = document.getElementById('r_price'); if(pe) pe.value = '';
+    var qe = document.getElementById('r_qty'); if(qe) qe.value = '1';
+    var pa = document.getElementById('r_pay'); if(pa) pa.value = 'cash';
+    var re = document.getElementById('r_reason'); if(re) re.value = '';
+    var ce = document.getElementById('r_creditName'); if(ce) ce.value = '';
+    var gg1 = document.getElementById('r_cocoG1'); if(gg1) gg1.value = '0';
+    var gg2 = document.getElementById('r_cocoG2'); if(gg2) gg2.value = '0';
+    var tt = document.getElementById('returnTotal'); if(tt) tt.innerText = 'Refund Total: $0.00';
+    if(typeof window.showReturnBox === 'function') window.showReturnBox();
+
+    alert('RETURN DONE! Cash DOWN, Stock UP, Form Cleared bro');
+  };
+
+  // 4. Dashboard Sales = Net bro
   var _origDash = window.renderDashboard;
-  if(typeof _origDash === 'function'){
+  if(typeof _origDash === 'function' && !window._dashV4){
+    window._dashV4 = true;
     window.renderDashboard = function(){
       var r = _origDash.apply(this, arguments);
       try{
@@ -3737,7 +3791,7 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
     };
   }
 
-  console.log('V3 ON BRO');
+  console.log('V4 LOCK ON BRO');
 })();
 </script>
 </body>
