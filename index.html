@@ -3429,5 +3429,86 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('NOTEPAD V4 CLOUD ONLY ON');
 })();
 </script>
+  <script>
+// BRO-PATCH-HIDE-OLD-NOTEPAD-FORCE - HIDE ANY OLD NOTEPAD, KEEP ONLY NEW BLUE ONE
+(function(){
+  if(window._hideOldForce) return; window._hideOldForce = true;
+
+  function hideOldForce(){
+    try{
+      // 1. Find ALL Add Note / Save Note buttons that are NOT inside New Blue box
+      var btns = document.querySelectorAll('button');
+      btns.forEach(function(b){
+        if(b.closest && b.closest('#newNotepadBox')) return; // keep New one
+        var t = (b.innerText||'').trim().toLowerCase();
+        if(t==='add note' || t==='save note' || t.indexOf('add note')!==-1 || t.indexOf('+ add note')!==-1){
+          // Hide its container - go up 4 levels until we find a big box
+          var el = b;
+          for(var i=0;i<5;i++){
+            if(!el.parentElement) break;
+            el = el.parentElement;
+            // Stop at a div that looks like a card/box
+            if(el.tagName==='DIV' || el.tagName==='SECTION'){
+              // If this box contains a textarea or input for notes, this is Old Notepad box
+              var hasTextArea = el.querySelector('textarea');
+              var hasNoteInput = el.querySelector('input[placeholder*="note"], input[placeholder*="Note"]');
+              var hasNotesText = (el.innerText||'').toLowerCase().indexOf('notepad')!==-1 || (el.innerText||'').toLowerCase().indexOf('notes')!==-1;
+              if(hasTextArea || hasNoteInput || hasNotesText){
+                el.style.display = 'none';
+                el.style.visibility = 'hidden';
+                el.style.height = '0px';
+                el.style.overflow = 'hidden';
+                el.style.margin = '0';
+                el.style.padding = '0';
+                console.log('HID OLD NOTEPAD BOX:', el);
+                break;
+              }
+            }
+          }
+        }
+      });
+
+      // 2. Find ALL textareas that are NOT inside New Blue box - old notepad uses textarea
+      var areas = document.querySelectorAll('textarea');
+      areas.forEach(function(ta){
+        if(ta.closest && ta.closest('#newNotepadBox')) return;
+        var box = ta.closest('div, section');
+        if(box){
+          box.style.display = 'none';
+          box.style.visibility = 'hidden';
+          console.log('HID OLD TEXTAREA BOX');
+        } else {
+          ta.style.display = 'none';
+        }
+      });
+
+      // 3. Find any div with exact heading "Notes" or "Notepad" that is NOT New Blue
+      document.querySelectorAll('div, section, h2, h3, b').forEach(function(el){
+        if(el.closest && el.closest('#newNotepadBox')) return;
+        var txt = (el.innerText||'').trim();
+        // Old one often has list like "Notes" heading + notes below
+        if((txt==='Notes' || txt==='Notepad' || txt==='📝 Notes' || txt==='📝 Notepad') && el.children.length < 5){
+          var parent = el.parentElement;
+          if(parent){
+            // Don't hide mainApp itself
+            if(parent.id==='mainApp') return;
+            parent.style.display = 'none';
+            console.log('HID OLD NOTES HEADING PARENT');
+          }
+        }
+      });
+
+    }catch(e){}
+  }
+
+  // Run very often bro, so old one never shows even after render
+  setInterval(hideOldForce, 500);
+  setTimeout(hideOldForce, 1000);
+  setTimeout(hideOldForce, 3000);
+  // Also run after any click, because app re-renders on click
+  document.addEventListener('click', function(){ setTimeout(hideOldForce, 300); }, true);
+  console.log('HIDE OLD FORCE ON');
+})();
+</script>
 </body>
 </html>
