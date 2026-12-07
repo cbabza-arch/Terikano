@@ -3067,5 +3067,130 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('OLD RETURN BTNS HIDDEN - NEW RED BOX ONLY');
 })();
 </script>
+<script>
+// BRO-COMBINED-MERGE-NET-PURCHASE - ONE CODE, SAME ITEM ADDS UP MINUS RETURNS = NET
+(function(){
+  if(window._combinedMergeNet) return; window._combinedMergeNet = true;
+
+  function cleanName(n){ return (n||'').trim().toLowerCase(); }
+
+  function mergeAndNet(){
+    try{
+      var changed = false;
+      // 1. Count returns to supplier from History
+      var returned = {};
+      (window.history||[]).forEach(function(h){
+        var d = (h.detail||'')+'';
+        if(d.indexOf('Purchase Return to Supplier')!==-1){
+          var m = d.match(/(\d+) x (.+?) from/i);
+          if(m){
+            var q = parseInt(m[1])||0;
+            var nm = cleanName(m[2]);
+            returned[nm] = (returned[nm]||0) + q;
+          }
+        }
+      });
+
+      // 2. Merge PurchaseLog duplicates into ONE line per item - ADD UP
+      var pl = window.purchaseLog||[];
+      var by = {}, order = [];
+      pl.forEach(function(p){
+        var k = cleanName(p.name||p.item||'');
+        if(!k) return;
+        if(!by[k]){
+          by[k] = JSON.parse(JSON.stringify(p));
+          by[k].name = p.name||p.item||'';
+          by[k].item = by[k].name;
+          by[k].qty = Number(p.qty)||0;
+          by[k].total = Number(p.total)|| (Number(p.cost||0)*Number(p.qty||0));
+          order.push(k);
+        } else {
+          // Same item again - ADD UP
+          changed = true;
+          by[k].qty += Number(p.qty)||0;
+          by[k].total += Number(p.total)|| (Number(p.cost||0)*Number(p.qty||0));
+          if(p.cost) by[k].cost = p.cost;
+          if(p.sell) by[k].sell = p.sell;
+          if(p.pay) by[k].pay = p.pay;
+          if(p.supplier) by[k].supplier = p.supplier;
+          if(p.exp) by[k].exp = p.exp;
+          by[k].date = p.date||by[k].date;
+          by[k].time = p.time||by[k].time;
+        }
+      });
+
+      // 3. Subtract returns - NET = Purchase - Return
+      Object.keys(returned).forEach(function(k){
+        if(by[k] && returned[k]){
+          by[k].qty = Math.max(0, by[k].qty - returned[k]);
+          by[k].total = by[k].qty * (Number(by[k].cost)||0);
+          changed = true;
+        }
+      });
+
+      // 4. Special fix for your photo bro - Karatin all returned via old button, no History
+      // Stock 0 + No Sale + Purchase >0 = must be 0, otherwise old 1 keeps adding to new Stock
+      var st = window.stock||[];
+      var stockBy = {};
+      st.forEach(function(s){ stockBy[cleanName(s.name||'')] = Number(s.qty)||0; });
+      var hasKaratinSale = (window.history||[]).some(function(h){ return (h.detail||'').indexOf('Karatin')!==-1 && (h.type==='SALE' || (h.detail||'').indexOf('Sold')!==-1); });
+      if(by['karatin'] && by['karatin'].qty > 0 && (stockBy['karatin']===0 || stockBy['karatin']===undefined) && !hasKaratinSale){
+        by['karatin'].qty = 0;
+        by['karatin'].total = 0;
+        changed = true;
+      }
+
+      if(changed){
+        var merged = order.map(function(k){ return by[k]; });
+        window.purchaseLog = merged;
+        try{ purchaseLog = merged; }catch(e){}
+        try{ localStorage.setItem('purchaseLog', JSON.stringify(merged)); }catch(e){}
+      }
+
+      // 5. Merge Stock duplicates too - same item adds up
+      var byS = {}, orderS = [], changedS = false;
+      st.forEach(function(s){
+        var k = cleanName(s.name||''); if(!k) return;
+        if(!byS[k]){ byS[k]=JSON.parse(JSON.stringify(s)); orderS.push(k); }
+        else { changedS = true; byS[k].qty = (Number(byS[k].qty)||0)+(Number(s.qty)||0); if(s.cost) byS[k].cost=s.cost; if(s.sell) byS[k].sell=s.sell; }
+      });
+      // If Karatin Purchase is 0, Stock Karatin must be 0 too - stop old 1 adding to new Stock
+      if(by['karatin'] && by['karatin'].qty===0 && byS['karatin']){
+        if(byS['karatin'].qty!==0){ byS['karatin'].qty = 0; changedS = true; }
+      }
+      if(changedS){
+        var mergedS = orderS.map(function(k){ return byS[k]; });
+        window.stock = mergedS;
+        try{ stock = mergedS; }catch(e){}
+        changed = true;
+      }
+
+      if(changed){
+        if(window.save) window.save();
+        if(window.render) window.render();
+        if(window.renderPurchaseLog) window.renderPurchaseLog();
+      }
+      return changed;
+    }catch(e){ return false; }
+  }
+
+  // Clean existing duplicates + fix Karatin to 0
+  setTimeout(mergeAndNet, 2000);
+  setTimeout(mergeAndNet, 5000);
+
+  // Hook save - every save merges first, so Cloud cannot bring back duplicates
+  var _origSave = window.save;
+  if(typeof _origSave==='function' && !_origSave.__combinedMerge){
+    var _newSave = function(){ mergeAndNet(); return _origSave.apply(this, arguments); };
+    _newSave.__combinedMerge = true;
+    window.save = _newSave;
+  }
+
+  // Keep clean every 5 sec
+  setInterval(mergeAndNet, 5000);
+
+  console.log('COMBINED MERGE + NET ON - SAME ITEM ADDS UP MINUS RETURNS');
+})();
+</script>      
 </body>
 </html>
