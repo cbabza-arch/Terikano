@@ -3445,5 +3445,156 @@ function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); fo
 document.addEventListener('click',function(e){ var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return; if((btn.innerText||'').toLowerCase().indexOf('checkout')===-1) return; var cb=findNC(); if(!cb||!cb.checked) return; var bt=document.body.innerText||''; var tot=0,ch=0,giv=0,nm=''; var mt=bt.match(/Cart Total:\s*\$?([\d,]+\.\d{2})/); if(mt) tot=parseFloat(mt[1].replace(/,/g,'')); var mc=bt.match(/Change:\s*\$?([\d,]+\.\d{2})/); if(mc) ch=parseFloat(mc[1].replace(/,/g,'')); var ni=document.querySelector('input[placeholder*="Who owes"]'); if(ni) nm=ni.value; var ci=document.querySelector('input[placeholder*="10.00"]'); if(ci) giv=parseFloat(ci.value||'0')||0; if((!ch||ch===0)&&giv>0&&tot>0) ch=giv-tot; if(ch<=0) return; if(!nm.trim()){ var ask=prompt('No coins bro - Who do we owe $'+ch.toFixed(2)+' to?'); if(ask) nm=ask; } addOwe(ch,nm,tot,giv); },true);
 setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 </script>
+  <script>
+// BRO-FIX-RETURN-ONLY - SALES NOT TOUCHED BRO
+(function(){
+  if(window._fixReturnOnlyV1) return; window._fixReturnOnlyV1 = true;
+
+  // 1. TRANSLATE Purchase Return so it stops polluting Sales RETURN bro
+  var _origAddHist = window.addHist;
+  if(typeof _origAddHist === 'function' && !window._addHistReturnPatched){
+    window._addHistReturnPatched = true;
+    window.addHist = function(t,d,a){
+      // Purchase Return was using same RETURN bro, now separate bro
+      if(t === 'RETURN' && d && d.indexOf('Purchase Return to Supplier') !== -1){
+        t = 'PURCHASE_RETURN';
+      }
+      return _origAddHist(t,d,a);
+    };
+  }
+
+  // 2. NEW doReturn - ONLY Return fixed bro, Sale code untouched bro
+  window.doReturn = function(){
+    var itemEl = document.getElementById('r_item');
+    var item = itemEl ? itemEl.value : '';
+    if(!item){ alert('Select Item'); return; }
+    item = item.trim();
+    var price = parseFloat(document.getElementById('r_price').value) || 0;
+    var qty = parseInt(document.getElementById('r_qty').value) || 0;
+    var tot = price * qty;
+    var pay = document.getElementById('r_pay').value;
+    var reason = (document.getElementById('r_reason').value || '').trim() || 'Return';
+    if(price <= 0 || qty <= 0){ alert('Wrong'); return; }
+    if(!confirm('RETURN ' + qty + ' x ' + item + ' Refund $' + tot.toFixed(2))) return;
+    if(pay === 'cash' && window.wallet.cash < tot){ alert('Not enough Cash'); return; }
+    if(pay === 'bank' && window.wallet.bank < tot){ alert('Not enough Bank'); return; }
+
+    // CREDIT CHECK FIRST bro - no fake return if no credit bro
+    var cn = '';
+    var idx = -1;
+    if(pay === 'credit'){
+      cn = (document.getElementById('r_creditName').value || '').trim();
+      if(!cn){ alert('Enter Name'); return; }
+      idx = window.credits.findIndex(function(c){
+        return c.name.toLowerCase() === cn.toLowerCase() && c.item.trim().toLowerCase() === item.toLowerCase();
+      });
+      if(idx < 0){ alert(cn + ' has NO credit for ' + item + ' bro! No return done.'); return; }
+      if(window.credits[idx].amount + 0.01 < tot){ alert('He only owes $' + window.credits[idx].amount.toFixed(2)); return; }
+    }
+
+    if(pay === 'coco'){
+      var g1 = parseInt(document.getElementById('r_cocoG1').value) || 0;
+      var g2 = parseInt(document.getElementById('r_cocoG2').value) || 0;
+      var val = g1/3 + g2/4;
+      if(val + 0.001 < tot){ alert('Coco not enough'); return; }
+      window.wallet.g1 -= g1; window.wallet.g2 -= g2;
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - COCO G1:' + g1 + ' G2:' + g2, -val);
+    } else if(pay === 'cash'){
+      window.wallet.cash -= tot;
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CASH - ' + reason, -tot);
+    } else if(pay === 'bank'){
+      window.wallet.bank -= tot;
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - BANK - ' + reason, -tot);
+    } else if(pay === 'credit'){
+      if(window.credits[idx].amount > tot + 0.01) window.credits[idx].amount -= tot;
+      else window.credits.splice(idx, 1);
+      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CREDIT for ' + cn, -tot);
+    }
+
+    // STOCK UP bro - keep old cost if stock still there bro, NO GUESS bro
+    var it = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === item.toLowerCase(); });
+    if(it){
+      it.qty += qty; // cost NOT touched bro
+    } else {
+      // Stock gone bro - try real cost from purchaseLog bro, NOT /1.15 guess bro
+      var realCost = 0;
+      try{
+        for(var i = window.purchaseLog.length - 1; i >= 0; i--){
+          var p = window.purchaseLog[i];
+          var pn = p.name || '';
+          if(!pn && p.detail){ var m = p.detail.match(/(\d+)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(m) pn = m[2].trim(); }
+          if(pn.trim().toLowerCase() === item.toLowerCase() && p.cost){ realCost = parseFloat(p.cost); break; }
+        }
+      }catch(e){}
+      if(!realCost) realCost = price; // last resort bro, use sell price, not /1.15 bro
+      window.stock.push({name:item, cost:realCost, sell:price, qty:qty, exp:'', clearPrice:0});
+    }
+
+    if(window.save) window.save();
+    if(window.render) window.render();
+    if(window.updateWallet) window.updateWallet();
+    if(window.renderHist) window.renderHist();
+    if(window.renderLedger) window.renderLedger();
+    if(window.fillPersonList) window.fillPersonList();
+    if(window.updateReturnTotal) window.updateReturnTotal();
+    alert('RETURN DONE!');
+  };
+
+  // 3. Person Ledger - now sees Credit Return bro
+  var _origShowPerson = window.showPersonLedger;
+  window.showPersonLedger = function(){
+    var tEl = document.getElementById('personType');
+    var nEl = document.getElementById('personName');
+    var t = tEl ? tEl.value : '';
+    var n = nEl ? nEl.value : '';
+    if(!n || t !== 'customer'){ if(_origShowPerson) return _origShowPerson(); return; }
+    // Customer only - rebuild with RETURN included bro
+    var rows = [], owe = 0, paid = 0;
+    [...window.history].reverse().forEach(function(h){
+      var o = 0, p = 0, show = false;
+      if(h.type === 'CREDIT' && h.detail.includes(n)){ o = h.amount; show = true; }
+      if(h.type === 'CREDIT PAID' && h.detail.includes(n)){ p = h.amount; show = true; }
+      if(h.type === 'BAD DEBT' && h.detail.includes(n)){ p = Math.abs(h.amount); show = true; }
+      // NEW bro - Credit Return reduces what he owes bro
+      if(h.type === 'RETURN' && h.detail.includes('CREDIT') && h.detail.includes(n)){ p = Math.abs(h.amount); show = true; }
+      if(show){ rows.push({time:h.time, detail:h.detail, owe:o, paid:p}); owe += o; paid += p; }
+    });
+    document.getElementById('personSummary').innerHTML = '👤 ' + n + ' | Owe $' + owe.toFixed(2) + ' | Paid $' + paid.toFixed(2) + ' | STILL $' + (owe - paid).toFixed(2);
+    var tb = document.getElementById('personBody'); var run = 0; tb.innerHTML = '';
+    rows.forEach(function(r){ run += r.owe - r.paid; tb.innerHTML += '<tr><td>' + r.time + '</td><td>' + r.detail + '</td><td>' + (r.owe > 0 ? ' +$' + r.owe.toFixed(2) : '') + '</td><td>' + (r.paid > 0 ? ' -$' + r.paid.toFixed(2) : '') + '</td><td><b>$' + run.toFixed(2) + '</b></td></tr>'; });
+  };
+
+  // 4. Ledger + P&L - handle PURCHASE_RETURN correctly bro (money IN, not OUT)
+  // We patch renderLedger by wrapping: after normal render, if filter is cash/bank/profit/debit, PURCHASE_RETURN rows are already in history with new type.
+  // Simplest safe bro: make renderLedger treat PURCHASE_RETURN as IN for cash/bank/profit, OUT for debit.
+  var _oldRenderLedger = window.renderLedger;
+  window.renderLedger = function(){
+    // Temporarily map PURCHASE_RETURN -> fake types for old renderLedger? No bro, we call old then fix totals below is complex.
+    // Instead: if any PURCHASE_RETURN exists, old ledger will ignore it (good, no wrong OUT bro). We add it manually below.
+    var r = _oldRenderLedger ? _oldRenderLedger() : null;
+    try{
+      var f = window.ledFilter;
+      var extraIn = 0, extraOut = 0;
+      window.history.forEach(function(h){
+        if(h.type !== 'PURCHASE_RETURN') return;
+        if((f === 'cash' && h.detail.includes('CASH')) || (f === 'bank' && h.detail.includes('BANK'))) extraIn += Math.abs(h.amount);
+        if(f === 'debit' && h.detail.includes('DEBIT')) extraOut += Math.abs(h.amount);
+        if(f === 'profit') extraIn += Math.abs(h.amount); // refund = less purchase = profit up bro
+      });
+      if(extraIn || extraOut){
+        var el = document.getElementById('ledgerSummary');
+        if(el){
+          var txt = el.innerHTML;
+          // Just note bro, main ledger no longer shows Purchase Return as wrong OUT bro
+          el.innerHTML = txt + ' | + PurchReturn IN $' + extraIn.toFixed(2) + ' OUT $' + extraOut.toFixed(2);
+        }
+      }
+    }catch(e){}
+    return r;
+  };
+
+  console.log('FIX-RETURN-ONLY ON - SALES UNTOUCHED');
+})();
+</script>
 </body>
 </html>
