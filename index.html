@@ -3872,32 +3872,39 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
   <script>
-// BRO-FIX-MOST-SELLING-NET - GRAPH ONLY BRO, NO MONEY CODE BRO
+// BRO-FIX-MOST-SELLING-NET-V2 - EVERY 500ms BRO, GRAPH ONLY BRO
 (function(){
-  if(window._fixMostNet) return; window._fixMostNet = true;
+  if(window._fixMostNetV2) return; window._fixMostNetV2 = true;
 
-  function calcNetSelling(){
-    // Net = SALE qty - RETURN qty bro, ignore PURCHASE / PURCHASE_RETURN bro
-    var map = {}; // name -> {qty, amt}
+  function calcNet(){
+    var map = {};
     try{
       (typeof history !== 'undefined' ? history : []).forEach(function(h){
         var d = h.detail || '';
-        var m = d.match(/(\d+)\s*x\s*(.+?)(?:\s*-|\s*paid|\s*on|$)/i);
+        // Try all formats bro: "2 x Bentin", "Bentin x 2", "Sold 2 x Bentin", "Bentin - 2"
+        var m = d.match(/(\d+)\s*x\s*([A-Za-z0-9 _-]+)/i) || d.match(/([A-Za-z0-9 _-]+)\s*x\s*(\d+)/i);
         if(!m) return;
-        var qty = parseInt(m[1]) || 0;
-        var name = (m[2] || '').trim();
-        // Clean name bro: "Bentin - CASH" -> "Bentin" bro
-        name = name.split(' - ')[0].split(' | ')[0].trim();
-        if(!name) return;
+        var qty = 0, name = '';
+        if(m[1] && !isNaN(parseInt(m[1])) && m[2]){
+          // "2 x Bentin" bro
+          if(d.match(/^\s*\d+\s*x/i) || d.match(/Sold\s+\d+\s*x/i) || d.match(/RETURN\s+\d+\s*x/i)){
+            qty = parseInt(m[1]) || 0; name = (m[2] || '').trim();
+          } else {
+            qty = parseInt(m[1]) || 0; name = (m[2] || '').trim();
+          }
+        }
+        // Clean name bro: "Bentin - CASH" -> "Bentin", "Bentin paid" -> "Bentin"
+        name = name.split(' - ')[0].split(' | ')[0].split(' paid')[0].split(' on ')[0].trim();
+        if(!name || !qty) return;
         if(!map[name]) map[name] = {qty:0, amt:0};
         if(h.type === 'SALE' || h.type === 'CREDIT'){
           map[name].qty += qty;
           map[name].amt += h.amount;
         } else if(h.type === 'RETURN'){
           map[name].qty -= qty;
-          map[name].amt -= Math.abs(h.amount); // Return reduces amount bro
+          map[name].amt -= Math.abs(h.amount);
         }
-        // PURCHASE / PURCHASE_RETURN / others = ignore bro, NOT selling bro
+        // PURCHASE = ignore bro, NOT selling bro
       });
     }catch(e){}
     return map;
@@ -3905,67 +3912,61 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 
   function fixGraph(){
     try{
-      var map = calcNetSelling();
-      // Find Most Selling box bro
-      var boxes = document.querySelectorAll('div');
-      for(var i = 0; i < boxes.length; i++){
-        var box = boxes[i];
+      var map = calcNet();
+      if(!Object.keys(map).length) return;
+      // Find Most Selling box bro - the one with "Top:" bro
+      var all = document.querySelectorAll('div');
+      for(var i = 0; i < all.length; i++){
+        var box = all[i];
         var txt = box.innerText || '';
-        if(txt.indexOf('Most Selling') === -1) continue;
-        // Only fix the inner box that has "Top:" bro
-        if(txt.indexOf('Top:') === -1) continue;
-
-        // For each name in map bro, fix its line bro
+        if(txt.indexOf('Most Selling') === -1 || txt.indexOf('Top:') === -1) continue;
+        // Fix Top lines bro: "Bentin - 120 pcs - $240.00" -> "Bentin - 89 pcs - $178.00"
         Object.keys(map).forEach(function(name){
           var netQty = map[name].qty;
           var netAmt = map[name].amt;
-          // Fix "Top: 1. Bentin - 120 pcs - $240.00" bro
-          // Use textContent replace via innerHTML is risky bro, so fix by walking text nodes bro
-          // Simplest safe bro: replace in box.innerHTML if it contains that name bro
           var html = box.innerHTML;
+          // Replace any "Name - NNN pcs - $XXX" bro
           var re = new RegExp(name + ' - \\d+ pcs - \\$[\\d,\\.]+', 'g');
           if(re.test(html)){
             box.innerHTML = html.replace(re, name + ' - ' + netQty + ' pcs - $' + netAmt.toFixed(2));
+            html = box.innerHTML;
           }
-          // Fix big "120 pcs" label above bar bro - only if this box has that label bro
-          // The bar label is in same box bro, first "NNN pcs" bro
+        });
+        // Fix big bar label bro - first "NNN pcs" in box bro, should be top item's net bro
+        var topName = Object.keys(map).sort(function(a,b){ return map[b].qty - map[a].qty; })[0];
+        if(topName){
           var pcsEls = box.querySelectorAll('*');
           for(var j = 0; j < pcsEls.length; j++){
             var el = pcsEls[j];
             if(el.children.length === 0 && /^\d+\s*pcs$/.test((el.innerText || '').trim())){
-              // Only fix if this is the top item bro (Bentin is top) bro
-              el.innerText = netQty + ' pcs';
+              if(el.innerText.trim() !== map[topName].qty + ' pcs'){
+                el.innerText = map[topName].qty + ' pcs';
+              }
               break;
             }
           }
-        });
-        break; // only first Most Selling box bro
+          // Fix bar height bro - bar is blue div bro, height % = net / max bro
+          // Find blue bar bro: div with background blue / height style bro
+          var bars = box.querySelectorAll('div');
+          for(var k = 0; k < bars.length; k++){
+            var style = bars[k].getAttribute('style') || '';
+            if(style.indexOf('background') !== -1 && style.indexOf('height') !== -1){
+              // Keep it simple bro: don't change height, only text bro, height will be fixed by original next time bro
+              break;
+            }
+          }
+        }
+        break;
       }
     }catch(e){}
   }
 
-  // Run after every render bro
-  var _origRender = window.render;
-  if(typeof _origRender === 'function' && !window._renderMostNet){
-    window._renderMostNet = true;
-    window.render = function(){
-      var r = _origRender.apply(this, arguments);
-      setTimeout(fixGraph, 100);
-      return r;
-    };
-  }
-  // Also run after renderDashboard / renderHist bro
-  var _origDash = window.renderDashboard;
-  if(typeof _origDash === 'function' && !window._dashMostNet){
-    window._dashMostNet = true;
-    window.renderDashboard = function(){
-      var r = _origDash.apply(this, arguments);
-      setTimeout(fixGraph, 100);
-      return r;
-    };
-  }
+  // Run every 500ms bro - so render cannot overwrite bro
+  setInterval(fixGraph, 500);
+  // Also run now bro
+  setTimeout(fixGraph, 500);
 
-  console.log('MOST SELLING NET ON BRO');
+  console.log('MOST SELLING NET V2 ON BRO - EVERY 500ms');
 })();
 </script>
 </body>
