@@ -3652,102 +3652,92 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
   <script>
-// BRO-FIX-SALES-DEDUCT + AUTO-CLEAR V2 - SALES CODE NOT TOUCHED, ONLY DISPLAY BRO
+// BRO-FIX-V3-AUTOCLEAR-SALES-CASH - ONLY THIS ONE BRO
 (function(){
-  if(window._fixSalesDeductV2) return; window._fixSalesDeductV2 = true;
+  if(window._fixV3) return; window._fixV3 = true;
 
-  // 1. AUTO-CLEAR V2 bro - clear DIRECTLY after doReturn, no history check bro
+  // 1. Stop fillReturn refilling after clear bro
+  var _origFillReturn = window.fillReturn;
+  if(typeof _origFillReturn === 'function'){
+    window.fillReturn = function(){
+      if(Date.now() < (window._noFillUntil || 0)) return; // just cleared bro, don't refill bro
+      return _origFillReturn.apply(this, arguments);
+    };
+  }
+
+  // 2. Auto-clear V3 bro - clear to EMPTY, not to first item bro
   var _origDoReturn = window.doReturn;
   if(typeof _origDoReturn === 'function'){
     window.doReturn = function(){
-      // Remember wallet + stock before bro, to know if Return really happened bro
-      var beforeCash = 0, beforeBank = 0, beforeStock = 0;
-      try{
-        beforeCash = window.wallet.cash; beforeBank = window.wallet.bank;
-        var it0 = null;
-        var itemEl0 = document.getElementById('r_item');
-        if(itemEl0) it0 = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === itemEl0.value.trim().toLowerCase(); });
-        beforeStock = it0 ? it0.qty : -1;
-      }catch(e){}
-
       var r = _origDoReturn.apply(this, arguments);
-
-      // Check after alert closes bro - did wallet or stock change bro?
       setTimeout(function(){
         try{
-          var afterCash = window.wallet.cash, afterBank = window.wallet.bank;
-          var changed = (afterCash !== beforeCash) || (afterBank !== beforeBank);
-          // Coco / Credit return won't change cash/bank bro, so also check history[0] bro
-          if(!changed && window.history && window.history[0] && window.history[0].type === 'RETURN') changed = true;
-
-          if(changed){
-            var item = document.getElementById('r_item');
-            var price = document.getElementById('r_price');
-            var qty = document.getElementById('r_qty');
-            var pay = document.getElementById('r_pay');
-            var reason = document.getElementById('r_reason');
-            var credit = document.getElementById('r_creditName');
-            var g1 = document.getElementById('r_cocoG1');
-            var g2 = document.getElementById('r_cocoG2');
-            var total = document.getElementById('returnTotal');
-            if(item) item.selectedIndex = 0;
-            if(price) price.value = '';
-            if(qty) qty.value = '1';
-            if(pay) pay.value = 'cash';
-            if(reason) reason.value = '';
-            if(credit) credit.value = '';
-            if(g1) g1.value = '0';
-            if(g2) g2.value = '0';
-            if(total) total.innerText = 'Refund Total: $0.00';
-            if(typeof window.showReturnBox === 'function') window.showReturnBox();
-            if(typeof window.updateReturnTotal === 'function') window.updateReturnTotal();
-            console.log('RETURN AUTO-CLEARED V2 BRO');
+          if(!window.history || !window.history[0] || window.history[0].type !== 'RETURN') return;
+          window._noFillUntil = Date.now() + 5000; // block fillReturn for 5 sec bro
+          window._freezeUntil = 0; // allow render to run now bro, don't skip bro
+          var item = document.getElementById('r_item');
+          var price = document.getElementById('r_price');
+          var qty = document.getElementById('r_qty');
+          var pay = document.getElementById('r_pay');
+          var reason = document.getElementById('r_reason');
+          var credit = document.getElementById('r_creditName');
+          var g1 = document.getElementById('r_cocoG1');
+          var g2 = document.getElementById('r_cocoG2');
+          var total = document.getElementById('returnTotal');
+          // Add empty option bro, so list can be truly empty bro, not first item bro
+          if(item){
+            var hasEmpty = false;
+            for(var i = 0; i < item.options.length; i++){ if(item.options[i].value === '') hasEmpty = true; }
+            if(!hasEmpty){ var o = document.createElement('option'); o.value = ''; o.text = '-- Select Item --'; item.insertBefore(o, item.firstChild); }
+            item.value = '';
           }
+          if(price) price.value = '';
+          if(qty) qty.value = '1';
+          if(pay) pay.value = 'cash';
+          if(reason) reason.value = '';
+          if(credit) credit.value = '';
+          if(g1) g1.value = '0';
+          if(g2) g2.value = '0';
+          if(total) total.innerText = 'Refund Total: $0.00';
+          if(typeof window.showReturnBox === 'function') window.showReturnBox();
+          if(typeof window.updateReturnTotal === 'function') window.updateReturnTotal();
+          // Force wallet + dashboard refresh NOW bro, not deferred bro
+          if(typeof window.updateWallet === 'function') window.updateWallet();
+          if(typeof window.renderDashboard === 'function') window.renderDashboard();
+          if(typeof window.save === 'function') window.save();
+          console.log('V3 AUTO-CLEAR DONE BRO');
         }catch(e){}
-      }, 400);
+      }, 500);
       return r;
     };
   }
 
-  // 2. SALES DEDUCT bro - Dashboard Sales Today should be Net bro (Sales - Returns today)
+  // 3. Sales deduct V3 bro - count SALE + CREDIT + TIPS - RETURN, same as original bro
   var _origDash = window.renderDashboard;
   if(typeof _origDash === 'function'){
     window.renderDashboard = function(){
       var r = _origDash.apply(this, arguments);
       try{
-        // Find Sales Today tile bro and fix its number bro
-        var today = '';
-        try{ today = window.todayStr ? window.todayStr() : ''; }catch(e){}
-        var saleToday = 0, retToday = 0;
+        var today = window.todayStr ? window.todayStr() : '';
+        var sale = 0, ret = 0;
         (window.history || []).forEach(function(h){
           if(h.date !== today) return;
-          if(h.type === 'SALE') saleToday += h.amount;
-          if(h.type === 'RETURN') retToday += Math.abs(h.amount);
+          if(h.type === 'SALE' || h.type === 'CREDIT' || h.type === 'TIPS') sale += h.amount;
+          if(h.type === 'RETURN') ret += Math.abs(h.amount);
         });
-        var net = saleToday - retToday;
-        // Update any element that shows Sales Today bro
+        var net = sale - ret;
         document.querySelectorAll('.dcard').forEach(function(card){
-          var txt = card.innerText || '';
-          if(txt.indexOf('Sales Today') !== -1){
+          if((card.innerText || '').indexOf('Sales Today') !== -1){
             var b = card.querySelector('b');
-            if(b) b.innerText = '$' + net.toFixed(2) + (retToday > 0 ? ' (Net)' : '');
+            if(b) b.innerText = '$' + net.toFixed(2) + (ret > 0 ? ' (Net)' : '');
           }
         });
-        // Also fix staff summary if it exists bro
-        var staffEl = document.getElementById('staffSalesSummary');
-        if(staffEl && retToday > 0){
-          // Staff summary is built by renderStaffLedger bro, which runs inside renderDashboard bro
-          // We append Net bro, don't rebuild bro
-          if(staffEl.innerText.indexOf('Net') === -1){
-            staffEl.innerText += ' | Net (after Return) $' + net.toFixed(2);
-          }
-        }
       }catch(e){}
       return r;
     };
   }
 
-  console.log('SALES-DEDUCT + AUTO-CLEAR V2 ON');
+  console.log('V3 ON BRO');
 })();
 </script>
 </body>
