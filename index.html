@@ -3799,5 +3799,77 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('V5 BARE NAMES ON BRO');
 })();
 </script>
+    <script>
+// BRO-FIX-V5-1-AUTOCLEAR-KEEP - DISPLAY ONLY BRO, NO MONEY CODE BRO
+(function(){
+  if(window._fixV51) return; window._fixV51 = true;
+
+  // When user picks a new item bro, allow fill again bro
+  var sel = document.getElementById('r_item');
+  if(sel){
+    sel.addEventListener('change', function(){
+      if(sel.value !== '') window._returnCleared = false;
+    });
+  }
+
+  // 1. After doReturn bro, mark cleared bro - don't touch wallet bro
+  var _origDoReturn = window.doReturn;
+  if(typeof _origDoReturn === 'function'){
+    window.doReturn = function(){
+      var r = _origDoReturn.apply(this, arguments);
+      // Check bare history bro, NOT window.history bro
+      try{
+        if(typeof history !== 'undefined' && history[0] && history[0].type === 'RETURN'){
+          window._returnCleared = true;
+          window._noFillUntil = Date.now() + 10000; // 10 sec bro
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+
+  // 2. Stop fillReturn refilling while cleared bro
+  var _origFill = window.fillReturn;
+  if(typeof _origFill === 'function' && !window._fillV51){
+    window._fillV51 = true;
+    window.fillReturn = function(){
+      if(window._returnCleared) return; // stay empty bro
+      if(Date.now() < (window._noFillUntil || 0)) return;
+      return _origFill.apply(this, arguments);
+    };
+  }
+
+  // 3. After every render bro, re-add empty option + keep empty bro
+  // render() rebuilds r_item and deletes empty option bro - this puts it back bro
+  var _origRender = window.render;
+  if(typeof _origRender === 'function' && !window._renderV51){
+    window._renderV51 = true;
+    window.render = function(){
+      var r = _origRender.apply(this, arguments);
+      try{
+        if(window._returnCleared){
+          var itemEl = document.getElementById('r_item');
+          if(itemEl){
+            var hasEmpty = false;
+            for(var i = 0; i < itemEl.options.length; i++){ if(itemEl.options[i].value === '') hasEmpty = true; }
+            if(!hasEmpty){
+              var o = document.createElement('option');
+              o.value = ''; o.text = '-- Select Item --';
+              itemEl.insertBefore(o, itemEl.firstChild);
+            }
+            itemEl.value = '';
+          }
+          var pe = document.getElementById('r_price'); if(pe) pe.value = '';
+          var qe = document.getElementById('r_qty'); if(qe) qe.value = '1';
+          var tt = document.getElementById('returnTotal'); if(tt) tt.innerText = 'Refund Total: $0.00';
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+
+  console.log('V5.1 AUTOCLEAR KEEP ON BRO');
+})();
+</script>
 </body>
 </html>
