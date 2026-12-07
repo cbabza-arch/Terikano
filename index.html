@@ -3040,5 +3040,32 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('COMPILED NOTES + PURCHASE RETURN ON - Customer Return Later');
 })();
 </script>
+  <script>
+// BRO-PATCH-HIDE-OLD-RETURN-BTNS - HIDE OLD DELETE BTNS IN ITEMS BOUGHT, KEEP NEW RED BOX ONLY
+(function(){
+  if(window._hideOldReturnBtns) return; window._hideOldReturnBtns = true;
+  function hideOld(){
+    try{
+      document.querySelectorAll('button').forEach(function(b){
+        var t = (b.innerText||'').trim();
+        // Old ones in Items Bought: "RETURN - Karatin", "RETURN - Bentin"
+        // New one is "RETURN TO SUPPLIER" - DO NOT hide that one
+        if(t.indexOf('RETURN -')===0 || t.indexOf('🗑️ RETURN -')!==-1){
+          b.style.display = 'none';
+          // Also hide its parent card? No bro, keep card, just hide button
+          // So you can still SEE Items Bought, just cannot press wrong old button
+        }
+        // Also hide any button that says DELETE in Items Bought, if it is the old delete
+        if(t.toLowerCase()==='delete' && b.closest('div') && (b.closest('div').innerText||'').indexOf('Items Bought')!==-1){
+          b.style.display = 'none';
+        }
+      });
+    }catch(e){}
+  }
+  setInterval(hideOld, 1000);
+  setTimeout(hideOld, 1000);
+  console.log('OLD RETURN BTNS HIDDEN - NEW RED BOX ONLY');
+})();
+</script>
 </body>
 </html>
