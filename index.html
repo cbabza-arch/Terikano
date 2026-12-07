@@ -3193,128 +3193,112 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-PATCH-NOTES-FORCE-SAVE - NOTES SAVE LIKE STOCK, NEVER WIPE ON REOPEN
+// BRO-PATCH-COMBINED-NOTEPAD - NEW BLUE NOTEPAD (SAVES ALWAYS) + HIDE OLD BROKEN ONE - ONE PASTE
 (function(){
-  if(window._notesForceSave) return; window._notesForceSave = true;
+  if(window._combinedNotepad) return; window._combinedNotepad = true;
+  var KEY = 'terikano_new_notepad_v1';
 
-  var NOTE_KEY = 'terikano_notes_v3';
-  var NOTE_BACKUP_KEY = 'terikano_notes_backup';
+  function getList(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
+  function saveList(l){ try{ localStorage.setItem(KEY, JSON.stringify(l)); }catch(e){} }
 
-  function getNotes(){ try{ return window.notes||[]; }catch(e){ return []; } }
-  function saveNotesNow(){
+  // ========== PART 1: NEW NOTEPAD - INDEPENDENT, CLOUD CANNOT WIPE ==========
+  function build(){
+    if(document.getElementById('newNotepadBox')) return;
+    var box = document.createElement('div');
+    box.id = 'newNotepadBox';
+    box.style.cssText = 'border:2px solid #1565c0;border-radius:10px;padding:12px;margin:12px 0;background:#e3f2fd;text-align:center;';
+    box.innerHTML = '<b style="font-size:16px;">📝 NEW NOTEPAD - SAVES ALWAYS</b><br><span style="font-size:12px;color:#666;">Use THIS one bro, old Notepad is hidden. This one saves to phone, Cloud cannot wipe it.</span><br><br>'
+      + '<input id="np_input" placeholder="Type note here bro... e.g. Buy Karatin tomorrow" style="width:90%;padding:12px;font-size:16px;border:1px solid #90caf9;border-radius:8px;"><br><br>'
+      + '<button id="np_add" style="background:#1565c0;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">+ ADD NOTE</button><br>'
+      + '<span id="np_msg" style="font-size:12px;color:green;"></span><br><br>'
+      + '<div id="np_list" style="text-align:left;"></div>';
+    document.body.appendChild(box);
+    document.getElementById('np_add').onclick = addNoteNew;
+    document.getElementById('np_input').addEventListener('keypress', function(e){ if(e.key==='Enter'){ addNoteNew(); } });
+    renderList();
+  }
+  function addNoteNew(){
+    var inp = document.getElementById('np_input');
+    var msg = document.getElementById('np_msg');
+    var txt = inp ? inp.value.trim() : '';
+    if(!txt){ alert('Type note first bro'); return; }
+    var list = getList();
+    list.unshift({text: txt, date: new Date().toLocaleString()});
+    saveList(list);
+    if(inp) inp.value = '';
+    if(msg) msg.innerText = '✅ Saved bro: ' + txt;
+    setTimeout(function(){ if(msg) msg.innerText=''; }, 3000);
+    renderList();
+    try{ if(window.firebase) firebase.database().ref('shop_new_notepad').set({notes:list, updatedAt:Date.now()}); }catch(e){}
+    alert('NOTE SAVED bro!\n' + txt + '\nNow close app and reopen, it will still be there bro.');
+  }
+  function renderList(){
+    var div = document.getElementById('np_list'); if(!div) return;
+    var list = getList();
+    if(!list.length){ div.innerHTML = '<div style="color:#999;text-align:center;">No notes yet bro. Type above + ADD NOTE.</div>'; return; }
+    var html = '';
+    list.forEach(function(n, idx){
+      html += '<div style="background:#fff;border:1px solid #bbdefb;border-radius:8px;padding:10px;margin:6px 0;">'
+        + '<b>'+ (n.text||'') +'</b><br><span style="font-size:11px;color:#666;">'+ (n.date||'') +'</span><br>'
+        + '<button onclick="window._delNewNote('+idx+')" style="background:#d32f2f;color:#fff;border:none;padding:6px 12px;border-radius:6px;margin-top:4px;">🗑️ Delete</button>'
+        + '</div>';
+    });
+    div.innerHTML = html;
+  }
+  window._delNewNote = function(idx){
+    if(!confirm('Delete this note bro?')) return;
+    var list = getList();
+    list.splice(idx,1);
+    saveList(list);
+    renderList();
+  };
+
+  // ========== PART 2: HIDE OLD NOTEPAD ==========
+  function hideOld(){
     try{
-      var n = getNotes();
-      localStorage.setItem(NOTE_KEY, JSON.stringify(n));
-      localStorage.setItem(NOTE_BACKUP_KEY, JSON.stringify(n));
-      // Also save to Cloud - same place Cloud reads from, so reopen gets it
-      if(window.firebase){
-        try{ firebase.database().ref('shop_notes_backup').set({notes:n, updatedAt:Date.now()}); }catch(e){}
-        try{ firebase.database().ref('notes').set(n); }catch(e){}
-      }
-      console.log('NOTES SAVED bro:', n.length);
+      document.querySelectorAll('div, section').forEach(function(el){
+        if(el.id==='newNotepadBox') return;
+        if(el.closest && el.closest('#newNotepadBox')) return;
+        var txt = (el.innerText||'');
+        if(el.children.length < 10 && txt.length < 2000){
+          var lower = txt.toLowerCase();
+          if(lower.indexOf('📝 new notepad')!==-1) return;
+          if((el.tagName==='DIV' || el.tagName==='SECTION') && (txt.trim().startsWith('Notes') || txt.trim().startsWith('Notepad') || txt.trim().startsWith('📝 Notes'))){
+            var hasAdd = false;
+            el.querySelectorAll('button').forEach(function(b){
+              var bt = (b.innerText||'').toLowerCase();
+              if(bt.indexOf('add note')!==-1 || bt.indexOf('save note')!==-1) hasAdd = true;
+            });
+            if(hasAdd) el.style.display = 'none';
+          }
+        }
+      });
+      document.querySelectorAll('textarea, input').forEach(function(inp){
+        if(inp.id==='np_input') return;
+        if(inp.closest && inp.closest('#newNotepadBox')) return;
+        var ph = (inp.placeholder||'').toLowerCase();
+        if(ph.indexOf('note')!==-1 && ph.indexOf('type note here bro')===-1){
+          var parent = inp.closest('div');
+          if(parent && !parent.closest('#newNotepadBox')){
+            var btns = parent.querySelectorAll('button');
+            for(var i=0;i<btns.length;i++){
+              if((btns[i].innerText||'').toLowerCase().indexOf('add note')!==-1){ parent.style.display='none'; break; }
+            }
+          }
+        }
+      });
     }catch(e){}
   }
-  function loadNotesNow(){
-    try{
-      var saved = null;
-      // 1. Try local first - fastest, survives reopen
-      try{ saved = JSON.parse(localStorage.getItem(NOTE_KEY)||'null'); }catch(e){}
-      if(!saved || !saved.length){
-        try{ saved = JSON.parse(localStorage.getItem(NOTE_BACKUP_KEY)||'null'); }catch(e){}
-      }
-      // 2. If local has notes but window.notes is empty (Cloud wiped it), restore
-      if(saved && saved.length && (!window.notes || !window.notes.length)){
-        window.notes = JSON.parse(JSON.stringify(saved));
-        try{ notes = window.notes; }catch(e){}
-        if(window.renderNotes) window.renderNotes();
-        if(window.render) window.render();
-        console.log('NOTES RESTORED bro:', saved.length);
-        return true;
-      }
-      // 3. If window has notes, back them up immediately so they are not lost
-      if(window.notes && window.notes.length) saveNotesNow();
-      return false;
-    }catch(e){ return false; }
-  }
 
-  // A. Hook Add Note - every time you press Add / Save Note, force save
-  var _origAddNote = window.addNote;
-  if(typeof _origAddNote==='function'){
-    window.addNote = function(){
-      var r = _origAddNote.apply(this, arguments);
-      setTimeout(function(){ saveNotesNow(); if(window.renderNotes) window.renderNotes(); }, 300);
-      return r;
-    };
-  }
-  // B. Hook Delete Note - save after delete, so delete sticks, not reappear
-  var _origDelNote2 = window.deleteNote;
-  if(typeof _origDelNote2==='function' && !_origDelNote2.__forceSave){
-    var _newDel = function(i){
-      var r = _origDelNote2.apply(this, arguments);
-      setTimeout(saveNotesNow, 300);
-      return r;
-    };
-    _newDel.__forceSave = true;
-    window.deleteNote = _newDel;
-  }
-  // C. Hook Save - every save() also saves notes
-  var _origSave2 = window.save;
-  if(typeof _origSave2==='function' && !_origSave2.__notesForce){
-    var _newSave2 = function(){
-      var r = _origSave2.apply(this, arguments);
-      try{ saveNotesNow(); }catch(e){}
-      return r;
-    };
-    _newSave2.__notesForce = true;
-    window.save = _newSave2;
-  }
-  // D. Hook Cloud Apply - NEVER let Cloud empty wipe Notes
-  var _origApply2 = window.applyCloudData;
-  if(typeof _origApply2==='function' && !_origApply2.__notesForce){
-    var _newApply = function(cloud){
-      try{
-        // If Cloud notes empty but local has notes, keep local
-        var localN = null;
-        try{ localN = JSON.parse(localStorage.getItem(NOTE_KEY)||'null'); }catch(e){}
-        if((!cloud.notes || !cloud.notes.length) && localN && localN.length){
-          cloud.notes = JSON.parse(JSON.stringify(localN));
-        }
-        // If Cloud has notes, use Cloud, but also back it up
-        if(cloud.notes && cloud.notes.length){
-          try{ localStorage.setItem(NOTE_KEY, JSON.stringify(cloud.notes)); }catch(e){}
-        }
-      }catch(e){}
-      return _origApply2.apply(this, arguments);
-    };
-    _newApply.__notesForce = true;
-    window.applyCloudData = _newApply;
-  }
-
-  // E. Also catch typing - if you type in Notes input and press Add, save
-  document.addEventListener('click', function(e){
-    var b = e.target.closest ? e.target.closest('button') : null;
-    if(!b) return;
-    var t = (b.innerText||'').toLowerCase();
-    if(t.indexOf('add note')!==-1 || t.indexOf('save note')!==-1 || t.indexOf('+ note')!==-1){
-      setTimeout(saveNotesNow, 500);
-      setTimeout(saveNotesNow, 1500);
-    }
-  }, true);
-  // F. Auto backup every 3 sec, only if notes exist - NEVER backup empty over good notes
+  setTimeout(build, 1500);
+  setTimeout(build, 4000);
   setInterval(function(){
-    try{
-      var n = getNotes();
-      if(n && n.length) saveNotesNow();
-    }catch(e){}
-  }, 3000);
-
-  // G. Load on start - try now, and again after Cloud loads
-  setTimeout(loadNotesNow, 1000);
-  setTimeout(loadNotesNow, 3000);
-  setTimeout(loadNotesNow, 6000);
-  setTimeout(loadNotesNow, 10000);
-
-  console.log('NOTES FORCE SAVE ON');
+    var b = document.getElementById('newNotepadBox');
+    if(!b) build(); else renderList();
+    hideOld();
+  }, 2000);
+  setTimeout(hideOld, 1000);
+  console.log('COMBINED NOTEPAD ON - NEW BLUE ONLY, OLD HIDDEN');
 })();
 </script>
 </body>
