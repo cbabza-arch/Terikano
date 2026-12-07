@@ -3430,85 +3430,70 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-PATCH-HIDE-OLD-NOTEPAD-FORCE - HIDE ANY OLD NOTEPAD, KEEP ONLY NEW BLUE ONE
+// BRO-PATCH-NOTEPAD-V5-FINAL - ONE ONLY - NO STACKING - CLOUD + HIDE OLD REAL + NO COINS
 (function(){
-  if(window._hideOldForce) return; window._hideOldForce = true;
+  if(window._notepadV5Final) return; window._notepadV5Final = true;
+  var CLOUD_REF = 'shop_new_notepad';
 
-  function hideOldForce(){
+  function isLoggedIn(){
     try{
-      // 1. Find ALL Add Note / Save Note buttons that are NOT inside New Blue box
+      var pwd = document.querySelector('input[type="password"]');
+      if(pwd && pwd.offsetParent!==null) return false;
       var btns = document.querySelectorAll('button');
-      btns.forEach(function(b){
-        if(b.closest && b.closest('#newNotepadBox')) return; // keep New one
-        var t = (b.innerText||'').trim().toLowerCase();
-        if(t==='add note' || t==='save note' || t.indexOf('add note')!==-1 || t.indexOf('+ add note')!==-1){
-          // Hide its container - go up 4 levels until we find a big box
-          var el = b;
-          for(var i=0;i<5;i++){
-            if(!el.parentElement) break;
-            el = el.parentElement;
-            // Stop at a div that looks like a card/box
-            if(el.tagName==='DIV' || el.tagName==='SECTION'){
-              // If this box contains a textarea or input for notes, this is Old Notepad box
-              var hasTextArea = el.querySelector('textarea');
-              var hasNoteInput = el.querySelector('input[placeholder*="note"], input[placeholder*="Note"]');
-              var hasNotesText = (el.innerText||'').toLowerCase().indexOf('notepad')!==-1 || (el.innerText||'').toLowerCase().indexOf('notes')!==-1;
-              if(hasTextArea || hasNoteInput || hasNotesText){
-                el.style.display = 'none';
-                el.style.visibility = 'hidden';
-                el.style.height = '0px';
-                el.style.overflow = 'hidden';
-                el.style.margin = '0';
-                el.style.padding = '0';
-                console.log('HID OLD NOTEPAD BOX:', el);
-                break;
-              }
-            }
-          }
-        }
-      });
-
-      // 2. Find ALL textareas that are NOT inside New Blue box - old notepad uses textarea
-      var areas = document.querySelectorAll('textarea');
-      areas.forEach(function(ta){
-        if(ta.closest && ta.closest('#newNotepadBox')) return;
-        var box = ta.closest('div, section');
-        if(box){
-          box.style.display = 'none';
-          box.style.visibility = 'hidden';
-          console.log('HID OLD TEXTAREA BOX');
-        } else {
-          ta.style.display = 'none';
-        }
-      });
-
-      // 3. Find any div with exact heading "Notes" or "Notepad" that is NOT New Blue
-      document.querySelectorAll('div, section, h2, h3, b').forEach(function(el){
-        if(el.closest && el.closest('#newNotepadBox')) return;
-        var txt = (el.innerText||'').trim();
-        // Old one often has list like "Notes" heading + notes below
-        if((txt==='Notes' || txt==='Notepad' || txt==='📝 Notes' || txt==='📝 Notepad') && el.children.length < 5){
-          var parent = el.parentElement;
-          if(parent){
-            // Don't hide mainApp itself
-            if(parent.id==='mainApp') return;
-            parent.style.display = 'none';
-            console.log('HID OLD NOTES HEADING PARENT');
-          }
-        }
-      });
-
-    }catch(e){}
+      for(var i=0;i<btns.length;i++){
+        if(btns[i].offsetParent!==null && (btns[i].innerText||'').trim().toLowerCase()==='login') return false;
+      }
+      var all = document.querySelectorAll('div, h1, h2, p, b');
+      for(var j=0;j<all.length;j++){
+        var el = all[j];
+        if(el.offsetParent===null) continue;
+        if(el.closest && el.closest('#newNotepadBox')) continue;
+        if((el.innerText||'').trim().indexOf('Who are you bro?')!==-1) return false;
+      }
+      return true;
+    }catch(e){ return false; }
+  }
+  function saveCloud(list){ try{ if(window.firebase) firebase.database().ref(CLOUD_REF).set({notes:list, updatedAt:Date.now()}); }catch(e){} }
+  function loadCloud(cb){
+    try{
+      if(!window.firebase){ if(cb) cb([]); return; }
+      firebase.database().ref(CLOUD_REF).once('value').then(function(s){
+        var v = s.val(); var l = (v && v.notes) ? v.notes : (Array.isArray(v) ? v : []);
+        if(cb) cb(l);
+      }).catch(function(){ if(cb) cb([]); });
+    }catch(e){ if(cb) cb([]); }
   }
 
-  // Run very often bro, so old one never shows even after render
-  setInterval(hideOldForce, 500);
-  setTimeout(hideOldForce, 1000);
-  setTimeout(hideOldForce, 3000);
-  // Also run after any click, because app re-renders on click
-  document.addEventListener('click', function(){ setTimeout(hideOldForce, 300); }, true);
-  console.log('HIDE OLD FORCE ON');
-})();
-</script>
+  function build(){
+    // NO STACKING: If box already exists, do NOT build another one
+    if(document.getElementById('newNotepadBox')) return;
+    // Also remove any duplicate blue boxes if they already stacked
+    document.querySelectorAll('#newNotepadBox').forEach(function(b, idx){ if(idx>0) b.remove(); });
+    var box = document.createElement('div');
+    box.id = 'newNotepadBox';
+    box.style.cssText = 'border:2px solid #1565c0;border-radius:10px;padding:12px;margin:12px 0;background:#e3f2fd;text-align:center;display:none;';
+    box.innerHTML = '<b style="font-size:16px;">📝 NEW NOTEPAD - CLOUD - Seen by BOTH</b><br><span style="font-size:12px;color:#666;">Cloud only. Edit = auto save. No Coins = auto Owe.</span><br><br>'
+      + '<input id="np_input" placeholder="Type note here bro..." style="width:90%;padding:12px;font-size:16px;border:1px solid #90caf9;border-radius:8px;"><br>'
+      + '<span id="np_draft" style="font-size:11px;color:#888;"></span><br><br>'
+      + '<button id="np_add" style="background:#1565c0;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">+ ADD NOTE</button><br>'
+      + '<span id="np_msg" style="font-size:12px;color:green;"></span><br><br>'
+      + '<div id="np_list" style="text-align:left;"></div>';
+    var main = document.getElementById('mainApp');
+    if(main) main.appendChild(box); else document.body.appendChild(box);
+    document.getElementById('np_add').onclick = addNote;
+    var inp = document.getElementById('np_input');
+    var _t = null;
+    inp.addEventListener('input', function(){
+      var d = document.getElementById('np_draft'); if(d) d.innerText='💾 Typing...';
+      clearTimeout(_t);
+      _t = setTimeout(function(){ try{ localStorage.setItem('terikano_np_draft', inp.value); }catch(e){} if(d) d.innerText = inp.value ? '💾 Draft auto saved ✅' : ''; }, 500);
+    });
+    inp.addEventListener('keypress', function(e){ if(e.key==='Enter') addNote(); });
+    try{ var dr = localStorage.getItem('terikano_np_draft')||''; if(dr) inp.value = dr; }catch(e){}
+    checkLogin();
+  }
+  function addNote(){
+    var inp = document.getElementById('np_input'); var msg = document.getElementById('np_msg');
+    var txt = inp ? inp.value.trim() :
 </body>
 </html>
