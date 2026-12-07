@@ -3193,35 +3193,71 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-PATCH-NOTEPAD-V3-PLUS-NO-COINS - ONE PASTE - NEW NOTEPAD + EDIT AUTO SAVE + NO COINS AUTO OWE
+// BRO-PATCH-NOTEPAD-V4-CLOUD-ONLY - CLOUD FIRST + HIDE BEFORE LOGIN CORRECTLY
 (function(){
-  if(window._notepadV3PlusNoCoins) return; window._notepadV3PlusNoCoins = true;
-  var KEY = 'terikano_new_notepad_v1';
-  var DRAFT_KEY = 'terikano_new_notepad_draft_v1';
+  if(window._notepadV4Cloud) return; window._notepadV4Cloud = true;
+  var CLOUD_REF = 'shop_new_notepad';
+  var DRAFT_KEY = 'terikano_new_notepad_draft_v1'; // Draft only, real notes are Cloud only bro
 
-  function getList(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
-  function saveList(l){
+  function isLoggedInCorrect(){
     try{
-      localStorage.setItem(KEY, JSON.stringify(l));
-      if(window.firebase) firebase.database().ref('shop_new_notepad').set({notes:l, updatedAt:Date.now()});
-    }catch(e){}
-  }
-  function isLoggedIn(){
-    try{
-      var main = document.getElementById('mainApp');
-      if(main && main.style.display!=='none' && main.offsetParent!==null) return true;
-      if(!main || main.style.display==='none') return false;
+      // CORRECT CHECK: If "Who are you bro?" login text is visible on screen, NOT logged in
+      var all = document.querySelectorAll('div, h1, h2, h3, p, b');
+      for(var i=0;i<all.length;i++){
+        var el = all[i];
+        if(el.offsetParent===null) continue; // hidden, skip
+        var t = (el.innerText||'').trim();
+        if(t==='Who are you bro?' || t.indexOf('Who are you bro?')!==-1){
+          // Check if this is the login heading, not inside Notepad
+          if(!el.closest('#newNotepadBox')) return false; // Login screen visible = NOT logged in
+        }
+      }
+      // Also: if password input visible, NOT logged in
+      var pwd = document.querySelector('input[type="password"]');
+      if(pwd && pwd.offsetParent!==null) return false;
+      // Also: if Login button visible, NOT logged in
+      var btns = document.querySelectorAll('button');
+      for(var j=0;j<btns.length;j++){
+        if(btns[j].offsetParent!==null && (btns[j].innerText||'').trim().toLowerCase()==='login') return false;
+      }
       return true;
     }catch(e){ return false; }
   }
+  function saveToCloud(list){
+    try{
+      if(window.firebase) firebase.database().ref(CLOUD_REF).set({notes:list, updatedAt:Date.now()});
+    }catch(e){}
+  }
+  function loadFromCloud(cb){
+    try{
+      if(!window.firebase){ if(cb) cb([]); return; }
+      firebase.database().ref(CLOUD_REF).once('value').then(function(snap){
+        var v = snap.val();
+        var list = [];
+        if(v && v.notes) list = v.notes;
+        else if(Array.isArray(v)) list = v;
+        if(cb) cb(list);
+      }).catch(function(){ if(cb) cb([]); });
+    }catch(e){ if(cb) cb([]); }
+  }
+  // Live listen Cloud - if another phone adds note, this phone auto updates
+  function listenCloud(){
+    try{
+      if(window.firebase) firebase.database().ref(CLOUD_REF).on('value', function(snap){
+        var v = snap.val();
+        var list = (v && v.notes) ? v.notes : (Array.isArray(v) ? v : []);
+        window._cloudNotesList = list;
+        renderList(list);
+      });
+    }catch(e){}
+  }
 
-  // ========== PART 1: NEW NOTEPAD V3 ==========
   function build(){
     if(document.getElementById('newNotepadBox')) return;
     var box = document.createElement('div');
     box.id = 'newNotepadBox';
     box.style.cssText = 'border:2px solid #1565c0;border-radius:10px;padding:12px;margin:12px 0;background:#e3f2fd;text-align:center;display:none;';
-    box.innerHTML = '<b style="font-size:16px;">📝 NEW NOTEPAD - SAVES ALWAYS</b><br><span style="font-size:12px;color:#666;">Type = auto saved. Edit old note = auto saved. No Coins checkout = auto writes Owe Change.</span><br><br>'
+    box.innerHTML = '<b style="font-size:16px;">📝 NEW NOTEPAD - CLOUD SAVES ALWAYS</b><br><span style="font-size:12px;color:#666;">Cloud only bro, works on all phones. Type = auto saved. Edit = auto saved. No Coins = auto Owe.</span><br><br>'
       + '<input id="np_input" placeholder="Type note here bro... e.g. Buy Karatin tomorrow" style="width:90%;padding:12px;font-size:16px;border:1px solid #90caf9;border-radius:8px;"><br>'
       + '<span id="np_draft" style="font-size:11px;color:#888;"></span><br><br>'
       + '<button id="np_add" style="background:#1565c0;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">+ ADD NOTE</button><br>'
@@ -3231,51 +3267,49 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     if(main) main.appendChild(box); else document.body.appendChild(box);
     document.getElementById('np_add').onclick = addNoteNew;
     var inp = document.getElementById('np_input');
-    var _draftTimer = null;
+    var _t = null;
     inp.addEventListener('input', function(){
       var d = document.getElementById('np_draft');
-      if(d) d.innerText = '💾 Typing... auto saving draft...';
-      clearTimeout(_draftTimer);
-      _draftTimer = setTimeout(function(){
-        try{ localStorage.setItem(DRAFT_KEY, inp.value); }catch(e){}
-        if(d) d.innerText = inp.value ? '💾 Draft auto saved bro ✅' : '';
-      }, 500);
+      if(d) d.innerText = '💾 Typing...';
+      clearTimeout(_t);
+      _t = setTimeout(function(){ try{ localStorage.setItem(DRAFT_KEY, inp.value); }catch(e){} if(d) d.innerText = inp.value ? '💾 Draft auto saved bro ✅' : ''; }, 500);
     });
     inp.addEventListener('keypress', function(e){ if(e.key==='Enter'){ addNoteNew(); } });
     try{
       var draft = localStorage.getItem(DRAFT_KEY)||'';
-      if(draft){ inp.value = draft; var d2=document.getElementById('np_draft'); if(d2) d2.innerText='💾 Draft restored bro: '+draft; }
+      if(draft){ inp.value = draft; var d2=document.getElementById('np_draft'); if(d2) d2.innerText='💾 Draft restored: '+draft; }
     }catch(e){}
-    renderList(); checkLogin();
+    checkLogin();
   }
   function addNoteNew(){
     var inp = document.getElementById('np_input');
     var msg = document.getElementById('np_msg');
     var txt = inp ? inp.value.trim() : '';
     if(!txt){ alert('Type note first bro'); return; }
-    var list = getList();
-    list.unshift({text: txt, date: new Date().toLocaleString()});
-    saveList(list);
-    if(inp) inp.value = '';
-    try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
-    var d = document.getElementById('np_draft'); if(d) d.innerText='';
-    if(msg) msg.innerText = '✅ Saved bro: ' + txt;
-    setTimeout(function(){ if(msg) msg.innerText=''; }, 3000);
-    renderList();
+    loadFromCloud(function(list){
+      list.unshift({text: txt, date: new Date().toLocaleString()});
+      saveToCloud(list);
+      window._cloudNotesList = list;
+      if(inp) inp.value = '';
+      try{ localStorage.removeItem(DRAFT_KEY); }catch(e){}
+      var d = document.getElementById('np_draft'); if(d) d.innerText='';
+      if(msg) msg.innerText = '✅ Saved to CLOUD bro: ' + txt;
+      setTimeout(function(){ if(msg) msg.innerText=''; }, 3000);
+      renderList(list);
+    });
   }
-  function renderList(){
+  function renderList(list){
     var div = document.getElementById('np_list'); if(!div) return;
-    var list = getList();
-    if(!list.length){ div.innerHTML = '<div style="color:#999;text-align:center;">No notes yet bro. Type above + ADD NOTE.</div>'; return; }
+    if(!list) list = window._cloudNotesList||[];
+    if(!list.length){ div.innerHTML = '<div style="color:#999;text-align:center;">No notes yet bro. Cloud is empty.</div>'; return; }
     var html = '';
     list.forEach(function(n, idx){
       html += '<div style="background:#fff;border:1px solid #bbdefb;border-radius:8px;padding:10px;margin:6px 0;">'
-        + '<input id="np_edit_'+idx+'" value="'+ (n.text||'').replace(/"/g,'&quot;') +'" style="width:100%;padding:10px;font-size:15px;border:1px solid #e0e0e0;border-radius:6px;box-sizing:border-box;" placeholder="Edit note...">'
+        + '<input id="np_edit_'+idx+'" value="'+ (n.text||'').replace(/"/g,'&quot;') +'" style="width:100%;padding:10px;font-size:15px;border:1px solid #e0e0e0;border-radius:6px;box-sizing:border-box;">'
         + '<span id="np_edit_msg_'+idx+'" style="font-size:11px;color:green;"></span><br>'
         + '<span style="font-size:11px;color:#666;">'+ (n.date||'') +'</span><br>'
-        + '<button onclick="window._delNewNote('+idx+')" style="background:#d32f2f;color:#fff;border:none;padding:6px 12px;border-radius:6px;margin-top:4px;">🗑️ Delete</button>'
-        + ' <span style="font-size:11px;color:#888;">✏️ Tap text to edit - auto saves</span>'
-        + '</div>';
+        + '<button onclick="window._delNewNoteCloud('+idx+')" style="background:#d32f2f;color:#fff;border:none;padding:6px 12px;border-radius:6px;margin-top:4px;">🗑️ Delete</button>'
+        + ' <span style="font-size:11px;color:#888;">✏️ Tap to edit - auto saves to Cloud</span></div>';
     });
     div.innerHTML = html;
     list.forEach(function(n, idx){
@@ -3284,33 +3318,36 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       var timer = null;
       editInp.addEventListener('input', function(){
         var m = document.getElementById('np_edit_msg_'+idx);
-        if(m) m.innerText = '💾 Saving...';
+        if(m) m.innerText = '💾 Saving to Cloud...';
         clearTimeout(timer);
         timer = setTimeout(function(){
-          var cur = getList();
-          if(cur[idx]){
-            cur[idx].text = editInp.value;
-            cur[idx].date = new Date().toLocaleString() + ' (edited)';
-            saveList(cur);
-            if(m) m.innerText = '✅ Auto saved bro ✅';
-            setTimeout(function(){ if(m) m.innerText=''; }, 2000);
-          }
+          loadFromCloud(function(cur){
+            if(cur[idx]){ cur[idx].text = editInp.value; cur[idx].date = new Date().toLocaleString() + ' (edited)'; saveToCloud(cur); window._cloudNotesList = cur; }
+            if(m) m.innerText = '✅ Auto saved to Cloud ✅';
+          });
         }, 600);
       });
     });
   }
-  window._delNewNote = function(idx){
-    if(!confirm('Delete this note bro?')) return;
-    var list = getList();
-    list.splice(idx,1);
-    saveList(list);
-    renderList();
+  window._delNewNoteCloud = function(idx){
+    if(!confirm('Delete this note bro? This deletes from Cloud for all phones.')) return;
+    loadFromCloud(function(list){
+      list.splice(idx,1);
+      saveToCloud(list);
+      window._cloudNotesList = list;
+      renderList(list);
+    });
   };
   function checkLogin(){
     var box = document.getElementById('newNotepadBox'); if(!box) return;
     var main = document.getElementById('mainApp');
     if(main && box.parentNode!==main){ try{ main.appendChild(box); }catch(e){} }
-    if(isLoggedIn()){ box.style.display='block'; renderList(); } else { box.style.display='none'; }
+    if(isLoggedInCorrect()){
+      box.style.display='block';
+      loadFromCloud(function(l){ window._cloudNotesList=l; renderList(l); });
+    } else {
+      box.style.display='none';
+    }
   }
   function hideOld(){
     try{
@@ -3333,19 +3370,20 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       });
     }catch(e){}
   }
-
-  // ========== PART 2: NO COINS AUTO OWE ==========
+  // NO COINS - Cloud version
   function addOweNote(change, name, total, given){
     if(!change || change <= 0.009) return;
     var dateStr = new Date().toLocaleString();
     var cust = (name||'').trim() || 'Customer - NO NAME';
     var txt = '💰 OWE CHANGE $' + change.toFixed(2) + ' to ' + cust + ' - ' + dateStr + ' - Sale $' + total.toFixed(2) + ', Paid $' + given.toFixed(2) + ' - NO COINS';
-    var list = getList();
-    if(list.length && list[0].text===txt) return;
-    list.unshift({text: txt, date: dateStr});
-    saveList(list);
-    renderList();
-    setTimeout(function(){ alert('✅ AUTO SAVED TO NOTEPAD bro!\n\n' + txt); }, 800);
+    loadFromCloud(function(list){
+      if(list.length && list[0].text===txt) return;
+      list.unshift({text: txt, date: dateStr});
+      saveToCloud(list);
+      window._cloudNotesList = list;
+      renderList(list);
+      setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n' + txt); }, 800);
+    });
   }
   function findNoCoinsCheckbox(){
     var all = document.querySelectorAll('input[type="checkbox"]');
@@ -3356,18 +3394,14 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     return null;
   }
   function readCheckoutValues(){
-    var total = 0, given = 0, change = 0, name = '';
+    var total=0,given=0,change=0,name='';
     var bodyTxt = document.body.innerText||'';
-    var mTotal = bodyTxt.match(/Cart Total:\s*\$?([\d,]+\.\d{2})/);
-    if(mTotal) total = parseFloat(mTotal[1].replace(/,/g,''));
-    var mChange = bodyTxt.match(/Change:\s*\$?([\d,]+\.\d{2})/);
-    if(mChange) change = parseFloat(mChange[1].replace(/,/g,''));
-    var nameInp = document.querySelector('input[placeholder*="Who owes"]');
-    if(nameInp) name = nameInp.value;
-    var cashInp = document.querySelector('input[placeholder*="10.00"]');
-    if(cashInp) given = parseFloat(cashInp.value||'0')||0;
-    if((!change || change===0) && given>0 && total>0) change = given - total;
-    return {total:total, given:given, change:change, name:name};
+    var mTotal = bodyTxt.match(/Cart Total:\s*\$?([\d,]+\.\d{2})/); if(mTotal) total=parseFloat(mTotal[1].replace(/,/g,''));
+    var mChange = bodyTxt.match(/Change:\s*\$?([\d,]+\.\d{2})/); if(mChange) change=parseFloat(mChange[1].replace(/,/g,''));
+    var nameInp = document.querySelector('input[placeholder*="Who owes"]'); if(nameInp) name=nameInp.value;
+    var cashInp = document.querySelector('input[placeholder*="10.00"]'); if(cashInp) given=parseFloat(cashInp.value||'0')||0;
+    if((!change||change===0)&&given>0&&total>0) change=given-total;
+    return {total:total,given:given,change:change,name:name};
   }
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
@@ -3376,22 +3410,23 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     var cb = findNoCoinsCheckbox();
     if(!cb || !cb.checked) return;
     var v = readCheckoutValues();
-    if(v.change <= 0){ alert('No coins ticked bro, but Change is $0.00 - no owe note added. Check Cash Given.'); return; }
+    if(v.change<=0){ alert('No coins ticked bro, but Change is $0.00 - no owe note.'); return; }
     if(!v.name.trim()){
-      var ask = prompt('No coins bro - Who do we owe $' + v.change.toFixed(2) + ' change to?\nType customer name bro:');
-      if(ask) v.name = ask;
+      var ask = prompt('No coins bro - Who do we owe $'+v.change.toFixed(2)+' change to?');
+      if(ask) v.name=ask;
     }
     addOweNote(v.change, v.name, v.total, v.given);
   }, true);
 
   setTimeout(build, 1500);
   setTimeout(build, 4000);
+  setTimeout(listenCloud, 2000);
   setInterval(function(){
     var b = document.getElementById('newNotepadBox');
     if(!b) build(); else { checkLogin(); }
     hideOld();
   }, 2000);
-  console.log('NOTEPAD V3 + NO COINS ON - ONE PASTE');
+  console.log('NOTEPAD V4 CLOUD ONLY ON');
 })();
 </script>
 </body>
