@@ -2864,5 +2864,196 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('MANUAL DATE HIDE/SHOW ON - DEFAULT HIDE');
 })();
 </script>
+  <script>
+// BRO-PATCH-RETURN-NOTES-FIX - NOTES KEEP + RETURN DEDUCT + NO FLICK + AUTO CLEAR
+(function(){
+  if(window._returnNotesFix) return; window._returnNotesFix = true;
+
+  // ---------- 1. NOTES FIX - NEVER WIPE NOTES ----------
+  // Stop the old wipe loop by restoring notes from backup if cloud says empty
+  var _origApplyNotes = window.applyCloudData;
+  window.applyCloudData = function(cloud){
+    try{
+      // If cloud notes empty but phone has notes, keep phone notes
+      if((!cloud.notes || !cloud.notes.length) && window.notes && window.notes.length){
+        cloud.notes = JSON.parse(JSON.stringify(window.notes));
+      }
+      // If phone notes empty but backup has notes, restore
+      if((!window.notes || !window.notes.length)){
+        var bn = JSON.parse(localStorage.getItem('terikano_notes_backup')||'[]');
+        if(bn.length && (!cloud.notes || !cloud.notes.length)) cloud.notes = bn;
+      }
+    }catch(e){}
+    var r = _origApplyNotes ? _origApplyNotes(cloud) : null;
+    try{
+      if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes));
+    }catch(e){}
+    return r;
+  };
+  // Keep notes backup every 2 sec, never wipe
+  setInterval(function(){
+    try{ if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes)); }catch(e){}
+  }, 2000);
+  // Fix deleteNote - do NOT wipe whole notes backup, only delete that one
+  var _oldDelNote = window.deleteNote;
+  window.deleteNote = function(i){
+    try{
+      var keep = (window.notes||[]).filter(function(_,idx){ return idx!==i; });
+      try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes: keep, updatedAt: Date.now()}); }catch(e){}
+    }catch(e){}
+    return _oldDelNote ? _oldDelNote(i) : null;
+  };
+
+  // ---------- 2. RETURN LOCK - STOP FLICKING ----------
+  window._lockedReturnItem = window._lockedReturnItem || '';
+  document.addEventListener('change', function(e){
+    var t = e.target;
+    if(!t || t.tagName!=='SELECT') return;
+    var id = (t.id||'').toLowerCase();
+    var label = (t.closest('div') ? (t.closest('div').innerText||'') : '').toLowerCase();
+    if(id.indexOf('return')!==-1 || id.indexOf('ret')!==-1 || label.indexOf('return')!==-1){
+      window._lockedReturnItem = t.value;
+    }
+  }, true);
+  // Re-apply locked return selection after render, every 500ms like Person Lock
+  setInterval(function(){
+    try{
+      if(!window._lockedReturnItem) return;
+      var sels = document.querySelectorAll('select');
+      sels.forEach(function(s){
+        var id=(s.id||'').toLowerCase();
+        var label=(s.closest('div')?(s.closest('div').innerText||''):'').toLowerCase();
+        if(id.indexOf('return')!==-1 || label.indexOf('return')!==-1){
+          if(s.value !== window._lockedReturnItem){
+            for(var i=0;i<s.options.length;i++){ if(s.options[i].value===window._lockedReturnItem){ s.selectedIndex=i; break; } }
+          }
+        }
+      });
+    }catch(e){}
+  }, 500);
+
+  // ---------- 3. RETURN FIX - DEDUCT STOCK + REFUND + AUTO CLEAR ----------
+  function doReturnFix(){
+    try{
+      // Find return inputs - try common IDs
+      var itemSel = document.getElementById('ret_item') || document.getElementById('return_item') || document.getElementById('r_item') || document.querySelector('select[id*="return"]');
+      var qtyEl = document.getElementById('ret_qty') || document.getElementById('return_qty') || document.getElementById('r_qty');
+      var priceEl = document.getElementById('ret_price') || document.getElementById('return_price') || document.getElementById('r_price');
+      var reasonEl = document.getElementById('ret_reason') || document.getElementById('return_reason');
+      var payEl = document.getElementById('ret_pay') || document.getElementById('return_pay') || document.getElementById('s_pay');
+      var name = itemSel ? (itemSel.options[itemSel.selectedIndex] ? (itemSel.options[itemSel.selectedIndex].text||itemSel.value) : itemSel.value) : '';
+      name = (name||'').trim();
+      var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 1;
+      if(!name || name.toLowerCase().indexOf('select')!==-1 || name.toLowerCase().indexOf('choose')!==-1){ alert('Select item to return bro'); return false; }
+      if(!qty || qty<=0){ alert('Enter qty to return bro'); return false; }
+      // Find stock item
+      var st = window.stock || [];
+      var found = null;
+      for(var i=0;i<st.length;i++){ if((st[i].name||'').toLowerCase()===name.toLowerCase()){ found=st[i]; break; } }
+      // Price = stock sell price if no price typed
+      var price = priceEl && parseFloat(priceEl.value) ? parseFloat(priceEl.value) : (found ? (found.sell||0) : 0);
+      var total = price * qty;
+      var pay = payEl ? (payEl.value||'cash') : 'cash';
+      // 1. DEDUCT / ADD BACK to Stock - Returned item goes BACK to stock (customer gave it back)
+      // If your shop rule is Return = stock goes UP (item back on shelf), this is correct.
+      // If your rule is Return = damaged, stock stays same, tell me bro, I will flip it.
+      if(found){ found.qty = (found.qty||0) + qty; }
+      else { st.push({name:name, cost:price, sell:price, qty:qty, exp:'', clearPrice:0}); }
+      // 2. REFUND wallet - give money back to customer
+      if(window.wallet && window.wallet[pay]!==undefined) window.wallet[pay] = (window.wallet[pay]||0) - total;
+      else if(window.wallet) window.wallet.cash = (window.wallet.cash||0) - total;
+      // 3. Add History RETURN so Ledger + P&L see it
+      if(typeof addHist==='function') addHist('RETURN','Returned '+qty+' x '+name+' - Refund $'+total.toFixed(2)+' ('+pay.toUpperCase()+')'+(reasonEl&&reasonEl.value?' - '+reasonEl.value:''), -total);
+      // Stamp _ts so Clear can tell it is new
+      try{ if(window.history&&window.history.length) window.history[0]._ts=Date.now(); }catch(e){}
+      // 4. AUTO CLEAR form
+      if(qtyEl) qtyEl.value='1';
+      if(priceEl) priceEl.value='';
+      if(reasonEl) reasonEl.value='';
+      if(itemSel) itemSel.selectedIndex=0;
+      window._lockedReturnItem='';
+      if(window.save) window.save();
+      if(window.updateWallet) window.updateWallet();
+      if(window.render) window.render();
+      if(window.renderHist) window.renderHist();
+      if(window.renderLedger) window.renderLedger();
+      alert('RETURN DONE bro!\n'+qty+' x '+name+' back to Stock\nRefund $'+total.toFixed(2)+' from '+pay.toUpperCase()+'\nStock now: '+(found?found.qty:qty));
+      return true;
+    }catch(e){ alert('Return fail: '+e.message); return false; }
+  }
+  // Hook Return buttons - capture before original, run our fix, stop original double-add
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if(!b) return;
+    var txt = (b.innerText||'').toLowerCase().trim();
+    if(txt==='return' || txt.indexOf('return item')!==-1 || txt.indexOf('do return')!==-1 || txt.indexOf('return stock')!==-1){
+      // Only handle if we are in Return section, not Purchase Return (handled below)
+      var sec = b.closest('div') ? (b.closest('div').innerText||'').toLowerCase() : '';
+      if(sec.indexOf('purchase')!==-1 && sec.indexOf('return')!==-1 && b.id && b.id.toLowerCase().indexOf('purch')!==-1){
+        return; // let purchase return handler below handle it
+      }
+      e.preventDefault(); e.stopPropagation();
+      doReturnFix();
+    }
+  }, true);
+
+  // ---------- 4. PURCHASE RETURN - MAKE IT ACTIVE ----------
+  // Purchase Return = Return to Supplier, Stock DOWN, Money BACK to wallet
+  function doPurchaseReturn(){
+    try{
+      var itemSel = document.getElementById('pr_item') || document.getElementById('purchase_return_item') || document.querySelector('select[id*="purchase"][id*="return"]') || document.querySelector('select[id*="purch"]');
+      var qtyEl = document.getElementById('pr_qty') || document.getElementById('purchase_return_qty');
+      var name = itemSel ? (itemSel.options[itemSel.selectedIndex] ? (itemSel.options[itemSel.selectedIndex].text||itemSel.value) : itemSel.value) : '';
+      name = (name||'').trim();
+      var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
+      if(!name || !qty){ alert('Select Purchase item + Qty to return to Supplier bro'); return false; }
+      var st = window.stock||[]; var found=null;
+      for(var i=0;i<st.length;i++){ if((st[i].name||'').toLowerCase()===name.toLowerCase()){ found=st[i]; break; } }
+      if(!found || (found.qty||0) < qty){ alert('Not enough Stock to return bro. Stock: '+(found?found.qty:0)); return false; }
+      var cost = found.cost||0; var total = cost*qty;
+      // Deduct Stock, Money back to wallet (supplier refunds)
+      found.qty -= qty;
+      if(window.wallet) window.wallet.cash = (window.wallet.cash||0) + total;
+      // Remove from Purchase Log qty too
+      try{
+        var pl = window.purchaseLog||[];
+        for(var j=0;j<pl.length;j++){ if((pl[j].name||pl[j].item||'').toLowerCase()===name.toLowerCase()){ pl[j].qty=Math.max(0,(pl[j].qty||0)-qty); break; } }
+      }catch(e){}
+      if(typeof addHist==='function') addHist('RETURN','Purchase Return to Supplier: '+qty+' x '+name+' - Refund $'+total.toFixed(2), total);
+      try{ if(window.history&&window.history.length) window.history[0]._ts=Date.now(); }catch(e){}
+      if(qtyEl) qtyEl.value='1';
+      if(itemSel) itemSel.selectedIndex=0;
+      if(window.save) window.save();
+      if(window.updateWallet) window.updateWallet();
+      if(window.render) window.render();
+      if(window.renderHist) window.renderHist();
+      alert('PURCHASE RETURN DONE bro!\n'+qty+' x '+name+' back to Supplier\nStock now: '+found.qty+'\nRefund $'+total.toFixed(2)+' to Cash');
+      return true;
+    }catch(e){ alert('Purchase Return fail: '+e.message); return false; }
+  }
+  // Enable all Purchase Return buttons - even if original was disabled
+  setInterval(function(){
+    try{
+      document.querySelectorAll('button').forEach(function(b){
+        var t=(b.innerText||'').toLowerCase();
+        if(t.indexOf('purchase')!==-1 && t.indexOf('return')!==-1){
+          if(b.disabled){ b.disabled=false; b.style.opacity='1'; }
+        }
+      });
+    }catch(e){}
+  }, 2000);
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if(!b) return;
+    var t=(b.innerText||'').toLowerCase();
+    if(t.indexOf('purchase')!==-1 && t.indexOf('return')!==-1){
+      e.preventDefault(); e.stopPropagation();
+      doPurchaseReturn();
+    }
+  }, true);
+
+  console.log('RETURN + NOTES FIX ON');
+})();
+</script>
 </body>
 </html>
