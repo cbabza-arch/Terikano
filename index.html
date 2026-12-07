@@ -3871,5 +3871,102 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('V5.1 AUTOCLEAR KEEP ON BRO');
 })();
 </script>
+  <script>
+// BRO-FIX-MOST-SELLING-NET - GRAPH ONLY BRO, NO MONEY CODE BRO
+(function(){
+  if(window._fixMostNet) return; window._fixMostNet = true;
+
+  function calcNetSelling(){
+    // Net = SALE qty - RETURN qty bro, ignore PURCHASE / PURCHASE_RETURN bro
+    var map = {}; // name -> {qty, amt}
+    try{
+      (typeof history !== 'undefined' ? history : []).forEach(function(h){
+        var d = h.detail || '';
+        var m = d.match(/(\d+)\s*x\s*(.+?)(?:\s*-|\s*paid|\s*on|$)/i);
+        if(!m) return;
+        var qty = parseInt(m[1]) || 0;
+        var name = (m[2] || '').trim();
+        // Clean name bro: "Bentin - CASH" -> "Bentin" bro
+        name = name.split(' - ')[0].split(' | ')[0].trim();
+        if(!name) return;
+        if(!map[name]) map[name] = {qty:0, amt:0};
+        if(h.type === 'SALE' || h.type === 'CREDIT'){
+          map[name].qty += qty;
+          map[name].amt += h.amount;
+        } else if(h.type === 'RETURN'){
+          map[name].qty -= qty;
+          map[name].amt -= Math.abs(h.amount); // Return reduces amount bro
+        }
+        // PURCHASE / PURCHASE_RETURN / others = ignore bro, NOT selling bro
+      });
+    }catch(e){}
+    return map;
+  }
+
+  function fixGraph(){
+    try{
+      var map = calcNetSelling();
+      // Find Most Selling box bro
+      var boxes = document.querySelectorAll('div');
+      for(var i = 0; i < boxes.length; i++){
+        var box = boxes[i];
+        var txt = box.innerText || '';
+        if(txt.indexOf('Most Selling') === -1) continue;
+        // Only fix the inner box that has "Top:" bro
+        if(txt.indexOf('Top:') === -1) continue;
+
+        // For each name in map bro, fix its line bro
+        Object.keys(map).forEach(function(name){
+          var netQty = map[name].qty;
+          var netAmt = map[name].amt;
+          // Fix "Top: 1. Bentin - 120 pcs - $240.00" bro
+          // Use textContent replace via innerHTML is risky bro, so fix by walking text nodes bro
+          // Simplest safe bro: replace in box.innerHTML if it contains that name bro
+          var html = box.innerHTML;
+          var re = new RegExp(name + ' - \\d+ pcs - \\$[\\d,\\.]+', 'g');
+          if(re.test(html)){
+            box.innerHTML = html.replace(re, name + ' - ' + netQty + ' pcs - $' + netAmt.toFixed(2));
+          }
+          // Fix big "120 pcs" label above bar bro - only if this box has that label bro
+          // The bar label is in same box bro, first "NNN pcs" bro
+          var pcsEls = box.querySelectorAll('*');
+          for(var j = 0; j < pcsEls.length; j++){
+            var el = pcsEls[j];
+            if(el.children.length === 0 && /^\d+\s*pcs$/.test((el.innerText || '').trim())){
+              // Only fix if this is the top item bro (Bentin is top) bro
+              el.innerText = netQty + ' pcs';
+              break;
+            }
+          }
+        });
+        break; // only first Most Selling box bro
+      }
+    }catch(e){}
+  }
+
+  // Run after every render bro
+  var _origRender = window.render;
+  if(typeof _origRender === 'function' && !window._renderMostNet){
+    window._renderMostNet = true;
+    window.render = function(){
+      var r = _origRender.apply(this, arguments);
+      setTimeout(fixGraph, 100);
+      return r;
+    };
+  }
+  // Also run after renderDashboard / renderHist bro
+  var _origDash = window.renderDashboard;
+  if(typeof _origDash === 'function' && !window._dashMostNet){
+    window._dashMostNet = true;
+    window.renderDashboard = function(){
+      var r = _origDash.apply(this, arguments);
+      setTimeout(fixGraph, 100);
+      return r;
+    };
+  }
+
+  console.log('MOST SELLING NET ON BRO');
+})();
+</script>
 </body>
 </html>
