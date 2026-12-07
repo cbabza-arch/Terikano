@@ -3651,5 +3651,67 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('FLICKER FINAL ONE ON');
 })();
 </script>
+  <script>
+// BRO-AUTO-CLEAR-RETURN - AFTER RETURN, CLEAR FOR NEXT USE BRO
+(function(){
+  if(window._autoClearReturn) return; window._autoClearReturn = true;
+
+  var _origDoReturn = window.doReturn;
+  if(typeof _origDoReturn !== 'function') return;
+
+  window.doReturn = function(){
+    var beforeLen = 0;
+    try{ beforeLen = window.history ? window.history.length : 0; }catch(e){}
+
+    var r = _origDoReturn.apply(this, arguments);
+
+    // Did Return actually happen bro? History grew + last is RETURN bro
+    var didIt = false;
+    try{
+      if(window.history && window.history.length > beforeLen){
+        var last = window.history[window.history.length - 1];
+        // History is unshift or push? Check both ends bro
+        var first = window.history[0];
+        if((last && last.type === 'RETURN') || (first && first.type === 'RETURN')) didIt = true;
+      }
+    }catch(e){}
+
+    if(didIt){
+      setTimeout(function(){
+        try{
+          var item = document.getElementById('r_item');
+          var price = document.getElementById('r_price');
+          var qty = document.getElementById('r_qty');
+          var pay = document.getElementById('r_pay');
+          var reason = document.getElementById('r_reason');
+          var credit = document.getElementById('r_creditName');
+          var g1 = document.getElementById('r_cocoG1');
+          var g2 = document.getElementById('r_cocoG2');
+          var total = document.getElementById('returnTotal');
+
+          if(item) item.selectedIndex = 0;
+          if(price) price.value = '';
+          if(qty) qty.value = '1';
+          if(pay) pay.value = 'cash';
+          if(reason) reason.value = '';
+          if(credit) credit.value = '';
+          if(g1) g1.value = '0';
+          if(g2) g2.value = '0';
+          if(total) total.innerText = 'Refund Total: $0.00';
+
+          if(typeof window.showReturnBox === 'function') window.showReturnBox();
+          if(typeof window.updateReturnTotal === 'function') window.updateReturnTotal();
+          if(typeof window.updateReturnCocoInfo === 'function') window.updateReturnCocoInfo();
+
+          console.log('RETURN FORM AUTO-CLEARED BRO');
+        }catch(e){}
+      }, 300); // wait for alert to close bro
+    }
+    return r;
+  };
+
+  console.log('AUTO-CLEAR-RETURN ON');
+})();
+</script>
 </body>
 </html>
