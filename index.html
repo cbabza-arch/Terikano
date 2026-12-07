@@ -3872,101 +3872,98 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
   <script>
-// BRO-FIX-GRAPH-NET-CANVAS - REPLACE drawChart ONLY BRO
+// BRO-FIX-GRAPH-NET-INTERVAL - REDRAW CANVAS EVERY 500ms BRO, LOCAL drawChart CANNOT WIN BRO
 (function(){
-  if(window._fixGraphNet) return; window._fixGraphNet = true;
+  if(window._fixGraphInterval) return; window._fixGraphInterval = true;
 
-  // New drawChart bro - Net = SALE + CREDIT - RETURN, all items in cart bro
-  window.drawChart = function(){
-    var period = document.getElementById('chartPeriod') ? document.getElementById('chartPeriod').value : 'all';
-    var map = {};
-    var now = new Date(); var start = null;
-    if(period === 'today') start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if(period === 'week'){ start = new Date(now); start.setDate(now.getDate() - 7); }
-    if(period === 'month') start = new Date(now.getFullYear(), now.getMonth(), 1);
+  function drawNet(){
+    try{
+      var cv = document.getElementById('bestChart');
+      if(!cv) return;
+      var period = document.getElementById('chartPeriod') ? document.getElementById('chartPeriod').value : 'all';
+      var map = {};
+      var now = new Date(); var start = null;
+      if(period === 'today') start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if(period === 'week'){ start = new Date(now); start.setDate(now.getDate() - 7); }
+      if(period === 'month') start = new Date(now.getFullYear(), now.getMonth(), 1);
 
-    var list = [];
-    try{ if(typeof history !== 'undefined') list = list.concat(history); }catch(e){}
+      var list = [];
+      try{ if(typeof history !== 'undefined') list = list.concat(history); }catch(e){}
 
-    list.forEach(function(h){
-      var d = h.detail || '';
-      var dt = new Date(h.date || h.time || Date.now());
-      if(start && dt < start) return;
-      // Only SALE / CREDIT / RETURN bro, ignore PURCHASE bro
-      if(h.type !== 'SALE' && h.type !== 'CREDIT' && h.type !== 'RETURN') return;
+      list.forEach(function(h){
+        var d = h.detail || '';
+        var dt = new Date(h.date || h.time || Date.now());
+        if(start && dt < start) return;
+        if(h.type !== 'SALE' && h.type !== 'CREDIT' && h.type !== 'RETURN') return;
 
-      // Parse ALL "N x Name" in cart bro, not just first bro
-      // SALE: "Sold CART: 2 x Bentin, 1 x Milo - CASH"
-      // RETURN: "RETURN 11 x Bentin - CASH"
-      var re = /(\d+)\s*x\s*([^,]+?)(?=,|\s+-|\s+from|\s+to|$)/gi;
-      var m; var items = [];
-      while((m = re.exec(d)) !== null){
-        var q = parseFloat(m[1]) || 0;
-        var nm = (m[2] || '').trim();
-        // Clean bro: "Bentin" only bro
-        nm = nm.split(' - ')[0].trim();
-        if(!nm || !q) continue;
-        // Skip "CART:" bro, skip "CASH" bro etc
-        if(nm.toUpperCase() === 'CART:') continue;
-        items.push({name:nm, qty:q});
-      }
-      if(!items.length) return;
-
-      var totalQty = 0;
-      items.forEach(function(it){ totalQty += it.qty; });
-      if(totalQty <= 0) return;
-
-      items.forEach(function(it){
-        if(!map[it.name]) map[it.name] = {qty:0, total:0};
-        // Share of total amount bro, so multi-item cart splits correctly bro
-        var share = (it.qty / totalQty) * Math.abs(h.amount || 0);
-        if(h.type === 'RETURN'){
-          map[it.name].qty -= it.qty;
-          map[it.name].total -= share;
-        } else {
-          map[it.name].qty += it.qty;
-          map[it.name].total += share;
+        // Parse ALL "N x Name" bro
+        // SALE: "Sold CART: 100 x Bentin - CASH"
+        // RETURN: "RETURN 11 x Bentin - CASH"
+        var re = /(\d+)\s*x\s*([^,]+?)(?=,|\s+-|\s+from|\s+to|$)/gi;
+        var m; var items = [];
+        while((m = re.exec(d)) !== null){
+          var q = parseFloat(m[1]) || 0;
+          var nm = (m[2] || '').trim().split(' - ')[0].trim();
+          if(!nm || !q) continue;
+          if(nm.toUpperCase() === 'CART:') continue;
+          items.push({name:nm, qty:q});
         }
+        if(!items.length) return;
+        var totalQty = 0;
+        items.forEach(function(it){ totalQty += it.qty; });
+        if(totalQty <= 0) return;
+        items.forEach(function(it){
+          if(!map[it.name]) map[it.name] = {qty:0, total:0};
+          var share = (it.qty / totalQty) * Math.abs(h.amount || 0);
+          if(h.type === 'RETURN'){
+            map[it.name].qty -= it.qty;
+            map[it.name].total -= share;
+          } else {
+            map[it.name].qty += it.qty;
+            map[it.name].total += share;
+          }
+        });
       });
-    });
 
-    var arr = Object.keys(map).map(function(k){ return {name:k, qty:map[k].qty, total:map[k].total}; });
-    // Remove zero / negative bro (fully returned bro)
-    arr = arr.filter(function(x){ return x.qty > 0; });
-    arr.sort(function(a,b){ return b.qty - a.qty; });
-    arr = arr.slice(0, 5);
+      var arr = Object.keys(map).map(function(k){ return {name:k, qty:map[k].qty, total:map[k].total}; });
+      arr = arr.filter(function(x){ return x.qty > 0; });
+      arr.sort(function(a,b){ return b.qty - a.qty; });
+      arr = arr.slice(0, 5);
 
-    var cv = document.getElementById('bestChart');
-    if(!cv) return;
-    var ctx = cv.getContext('2d');
-    ctx.clearRect(0, 0, cv.width, cv.height);
-    var le = document.getElementById('bestList');
-    if(!arr.length){
-      ctx.fillStyle = '#000'; ctx.font = '16px sans-serif'; ctx.fillText('No sales', 20, 110);
-      if(le) le.innerHTML = 'No sales';
-      return;
-    }
-    var max = Math.max.apply(null, arr.map(function(x){ return x.qty; }));
-    var cols = ['#2196F3','#4CAF50','#FF9800','#9C27B0','#F44336'];
-    var x = 15; ctx.font = '12px sans-serif';
-    arr.forEach(function(d,i){
-      var hh = (d.qty / max) * 150;
-      var y = 180 - hh;
-      ctx.fillStyle = cols[i % 5];
-      ctx.fillRect(x, y, 50, hh);
-      ctx.fillStyle = '#000'; ctx.textAlign = 'center';
-      ctx.fillText(d.qty + ' pcs', x + 25, y - 6);
-      ctx.fillText(d.name.length > 10 ? d.name.slice(0,10) + '..' : d.name, x + 25, 198);
-      x += 62;
-    });
-    var html = '<b>Top:</b><br>';
-    arr.forEach(function(d,i){ html += (i+1) + '. <b>' + d.name + '</b> - ' + d.qty + ' pcs - $' + d.total.toFixed(2) + '<br>'; });
-    if(le) le.innerHTML = html;
-  };
+      var ctx = cv.getContext('2d');
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      var le = document.getElementById('bestList');
+      if(!arr.length){
+        ctx.fillStyle = '#000'; ctx.font = '16px sans-serif'; ctx.fillText('No sales', 20, 110);
+        if(le) le.innerHTML = 'No sales';
+        return;
+      }
+      var max = Math.max.apply(null, arr.map(function(x){ return x.qty; }));
+      var cols = ['#2196F3','#4CAF50','#FF9800','#9C27B0','#F44336'];
+      var x = 15; ctx.font = '12px sans-serif';
+      arr.forEach(function(d,i){
+        var hh = (d.qty / max) * 150;
+        var y = 180 - hh;
+        ctx.fillStyle = cols[i % 5];
+        ctx.fillRect(x, y, 50, hh);
+        ctx.fillStyle = '#000'; ctx.textAlign = 'center';
+        ctx.fillText(d.qty + ' pcs', x + 25, y - 6);
+        ctx.fillText(d.name.length > 10 ? d.name.slice(0,10) + '..' : d.name, x + 25, 198);
+        x += 62;
+      });
+      var html = '<b>Top:</b><br>';
+      arr.forEach(function(d,i){ html += (i+1) + '. <b>' + d.name + '</b> - ' + d.qty + ' pcs - $' + d.total.toFixed(2) + '<br>'; });
+      if(le) le.innerHTML = html;
+    }catch(e){}
+  }
 
-  // Redraw now bro
-  try{ if(typeof window.drawChart === 'function') window.drawChart(); }catch(e){}
-  console.log('GRAPH NET CANVAS ON BRO');
+  // Redraw every 500ms bro - local old drawChart runs on click bro, we redraw right after bro
+  setInterval(drawNet, 500);
+  setTimeout(drawNet, 500);
+  // Also redraw on click bro, after local old one runs bro
+  document.addEventListener('click', function(){ setTimeout(drawNet, 400); }, true);
+
+  console.log('GRAPH NET INTERVAL ON BRO');
 })();
 </script>
 </body>
