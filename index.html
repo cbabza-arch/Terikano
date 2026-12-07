@@ -3597,56 +3597,58 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
   <script>
-// BRO-FIX-RETURN-FLICKER-NO-FIGHT - REUSE OLD FLAGS BRO
+// BRO-FIX-FLICKER-FINAL-ONE - ONLY THIS ONE BRO
 (function(){
-  if(window._fixReturnFlickerNoFight) return; window._fixReturnFlickerNoFight = true;
-
-  // REUSE old flag bro, don't make new one bro - old code already uses window._freezeUntil bro
-  function freeze(){
-    window._freezeUntil = Date.now() + 10000;
-    window._isSelecting = true;
-  }
-  function unfreezeSoon(){
-    setTimeout(function(){ window._isSelecting = false; }, 2000);
-  }
-
-  document.addEventListener('mousedown', function(e){
-    if(e.target && e.target.id === 'r_item'){ freeze(); }
-  }, true);
-  document.addEventListener('focusin', function(e){
-    if(e.target && e.target.id === 'r_item'){ freeze(); }
-  }, true);
-  document.addEventListener('focusout', function(e){
-    if(e.target && e.target.id === 'r_item'){ unfreezeSoon(); }
-  }, true);
-  document.addEventListener('change', function(e){
-    if(e.target && e.target.id === 'r_item'){ unfreezeSoon(); }
-  }, true);
-
-  // DON'T override render() again bro - old render already checks _freezeUntil bro
-  // Just keep selection in a safe var bro, restore after render finishes bro
-  var saved = '';
-  document.addEventListener('change', function(e){
-    if(e.target && e.target.id === 'r_item'){ saved = e.target.value; }
-  }, true);
-
-  // Watch for render clearing the list bro, put back selection bro - no fighting bro
-  setInterval(function(){
-    try{
-      var sel = document.getElementById('r_item');
-      if(!sel) return;
-      if(Date.now() < window._freezeUntil){
-        // Frozen bro - if list got cleared, don't let it stay empty bro
-        if(saved && sel.value !== saved){
-          for(var i = 0; i < sel.options.length; i++){
-            if(sel.options[i].value === saved){ sel.value = saved; break; }
+  if(window._fixFlickerFinal) return; window._fixFlickerFinal = true;
+  var _origRender = window.render;
+  if(typeof _origRender !== 'function') return;
+  var _pendingRender = false;
+  window.render = function(){
+    var sel = document.getElementById('r_item');
+    var isPicking = false;
+    try{ isPicking = (document.activeElement === sel) || (Date.now() < window._freezeUntil); }catch(e){}
+    if(isPicking){
+      if(!_pendingRender){
+        _pendingRender = true;
+        setTimeout(function(){
+          _pendingRender = false;
+          if(document.activeElement !== document.getElementById('r_item')){
+            try{ _origRender(); }catch(e){}
           }
+        }, 800);
+      }
+      return;
+    }
+    var saveVal = sel ? sel.value : '';
+    var savePrice = '', saveQty = '';
+    var pEl = document.getElementById('r_price'), qEl = document.getElementById('r_qty');
+    if(pEl) savePrice = pEl.value;
+    if(qEl) saveQty = qEl.value;
+    var wasTypingPrice = (document.activeElement === pEl);
+    var wasTypingQty = (document.activeElement === qEl);
+    var r = _origRender.apply(this, arguments);
+    try{
+      var after = document.getElementById('r_item');
+      if(after && saveVal){
+        for(var i = 0; i < after.options.length; i++){
+          if(after.options[i].value === saveVal){ after.value = saveVal; break; }
         }
       }
+      if(wasTypingPrice && pEl) pEl.value = savePrice;
+      if(wasTypingQty && qEl) qEl.value = saveQty;
     }catch(e){}
-  }, 300);
-
-  console.log('FLICKER NO-FIGHT ON - REUSE OLD FLAGS');
+    return r;
+  };
+  document.addEventListener('mousedown', function(e){
+    if(e.target && e.target.id === 'r_item'){ window._freezeUntil = Date.now() + 8000; }
+  }, true);
+  document.addEventListener('touchstart', function(e){
+    if(e.target && e.target.id === 'r_item'){ window._freezeUntil = Date.now() + 8000; }
+  }, true);
+  document.addEventListener('focusin', function(e){
+    if(e.target && e.target.id === 'r_item'){ window._freezeUntil = Date.now() + 8000; }
+  }, true);
+  console.log('FLICKER FINAL ONE ON');
 })();
 </script>
 </body>
