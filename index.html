@@ -3596,5 +3596,58 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('FIX-RETURN-ONLY ON - SALES UNTOUCHED');
 })();
 </script>
+  <script>
+// BRO-FIX-RETURN-FLICKER-NO-FIGHT - REUSE OLD FLAGS BRO
+(function(){
+  if(window._fixReturnFlickerNoFight) return; window._fixReturnFlickerNoFight = true;
+
+  // REUSE old flag bro, don't make new one bro - old code already uses window._freezeUntil bro
+  function freeze(){
+    window._freezeUntil = Date.now() + 10000;
+    window._isSelecting = true;
+  }
+  function unfreezeSoon(){
+    setTimeout(function(){ window._isSelecting = false; }, 2000);
+  }
+
+  document.addEventListener('mousedown', function(e){
+    if(e.target && e.target.id === 'r_item'){ freeze(); }
+  }, true);
+  document.addEventListener('focusin', function(e){
+    if(e.target && e.target.id === 'r_item'){ freeze(); }
+  }, true);
+  document.addEventListener('focusout', function(e){
+    if(e.target && e.target.id === 'r_item'){ unfreezeSoon(); }
+  }, true);
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.id === 'r_item'){ unfreezeSoon(); }
+  }, true);
+
+  // DON'T override render() again bro - old render already checks _freezeUntil bro
+  // Just keep selection in a safe var bro, restore after render finishes bro
+  var saved = '';
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.id === 'r_item'){ saved = e.target.value; }
+  }, true);
+
+  // Watch for render clearing the list bro, put back selection bro - no fighting bro
+  setInterval(function(){
+    try{
+      var sel = document.getElementById('r_item');
+      if(!sel) return;
+      if(Date.now() < window._freezeUntil){
+        // Frozen bro - if list got cleared, don't let it stay empty bro
+        if(saved && sel.value !== saved){
+          for(var i = 0; i < sel.options.length; i++){
+            if(sel.options[i].value === saved){ sel.value = saved; break; }
+          }
+        }
+      }
+    }catch(e){}
+  }, 300);
+
+  console.log('FLICKER NO-FIGHT ON - REUSE OLD FLAGS');
+})();
+</script>
 </body>
 </html>
