@@ -3950,63 +3950,71 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-FIX-LEDGER-DATE - USE MANUAL DATE LIKE NOTEPAD BRO
+// BRO-FIX-DATE-LAST - MUST BE VERY LAST BRO - FIXES todayStr + addHist BRO
 (function(){
-  if(window._fixLedgerDate) return; window._fixLedgerDate=true;
+  if(window._fixDateLast) return; window._fixDateLast = true;
 
-  function getManualDate(){
-    // Try all possible manual date inputs bro
-    var ids=['manualDate','manual_date','manual-date','dateInput','manualDateInput','setDate','ledgerDate'];
-    for(var i=0;i<ids.length;i++){
-      var el=document.getElementById(ids[i]);
-      if(el && el.value) return el.value;
-    }
-    // Any date input that is NOT hidden bro
-    var all=document.querySelectorAll('input[type="date"]');
-    for(var j=0;j<all.length;j++){
-      if(all[j].offsetParent!==null && all[j].value) return all[j].value;
-    }
-    return '';
-  }
-
-  function formatManual(d){
-    // d = 2026-12-07 bro -> 07/12/2026 bro like ledger bro
+  function manualLocal(){
     try{
-      var p=d.split('-');
-      if(p.length===3) return p[2]+'/'+p[1]+'/'+p[0];
+      if(window.manualDate) return new Date(window.manualDate + 'T12:00:00');
     }catch(e){}
-    return d;
+    return null;
+  }
+  function manualDateStr(){
+    var d = manualLocal();
+    if(d) return d.toLocaleDateString(); // 07/12/2026 bro, same format as ledger bro
+    return new Date().toLocaleDateString();
+  }
+  function manualNowStr(){
+    var d = manualLocal();
+    if(d){
+      // Date = manual bro, Time = now bro, so you still see 07:56 bro
+      return d.toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    }
+    return new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
   }
 
-  // Override addHist bro - ledger, history, chart all use addHist bro
-  if(typeof window.addHist==='function' && !window._origAddHist){
-    window._origAddHist = window.addHist;
-    window.addHist = function(type, detail, amount){
-      var m=getManualDate();
-      if(m){
-        // Call original bro, then fix last history date bro
-        var r=window._origAddHist(type, detail, amount);
-        try{
-          if(window.hist && hist.length){
-            var last=hist[hist.length-1];
-            // Hist stores time/date in different fields bro, fix all bro
-            if(last.time) last.time = formatManual(m)+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-            if(last.date) last.date = m;
-            if(last.d) last.d = m;
-            if(last.when) last.when = formatManual(m);
-            if(window.save) save();
-            if(window.renderHist) renderHist();
-            if(window.renderLedger) renderLedger();
+  // FIX 1 BRO: todayStr / nowStr - EVERY filter uses these bro - renderHist, renderLedger, P&L, Staff bro
+  window.todayStr = function(){ return manualDateStr(); };
+  window.nowStr = function(){ return manualNowStr(); };
+  try{ todayStr = window.todayStr; }catch(e){}
+  try{ nowStr = window.nowStr; }catch(e){}
+
+  // FIX 2 BRO: addHist - force manual date on NEW entry bro
+  function wrapAddHist(){
+    var orig = window.addHist;
+    if(!orig || orig.__dateLast) return;
+    var wrapped = function(t,d,a){
+      var beforeLen = window.history ? window.history.length : 0;
+      var r = orig.apply(this, arguments);
+      try{
+        if(window.manualDate && window.history && window.history.length > beforeLen){
+          var entry = window.history[0];
+          if(entry && (entry.detail||'') === d){
+            entry.date = manualDateStr();
+            entry.time = manualNowStr();
+            entry._ts = manualLocal().getTime();
           }
-        }catch(e){}
-        return r;
-      }
-      return window._origAddHist(type, detail, amount);
+        }
+      }catch(e){}
+      return r;
     };
-    try{ addHist = window.addHist; }catch(e){}
+    wrapped.__dateLast = true;
+    window.addHist = wrapped;
+    try{ addHist = wrapped; }catch(e){}
   }
 
-  console.log('LEDGER DATE FIX ON - USES MANUAL DATE');
+  // Re-apply bro, so no later patch can overwrite bro
+  wrapAddHist();
+  setInterval(function(){
+    window.todayStr = function(){ return manualDateStr(); };
+    window.nowStr = function(){ return manualNowStr(); };
+    try{ todayStr = window.todayStr; }catch(e){}
+    try{ nowStr = window.nowStr; }catch(e){}
+    wrapAddHist();
+  }, 2000);
+
+  console.log('DATE LAST ON - LEDGER USES MANUAL DATE');
 })();
 </script>
   </body>
