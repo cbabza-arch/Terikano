@@ -3286,129 +3286,118 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-FIX-RETURN-ONLY-V2 - SALES RETURN DECIMAL - BOTH CAL + CONFIRM BRO
+// BRO-FIX-DORETURN-LAST - KEEP DECIMAL FOREVER BRO - MUST BE LAST BRO - YELLOW FIX ADDED BRO
 (function(){
-  if(window._fixReturnOnlyV2) return; window._fixReturnOnlyV2 = true;
+  if(window._doReturnLast) return; window._doReturnLast = true;
 
-  function fixQtyInput(){
+  // ADDED BRO: Qty input can type 1.5 bro
+  function fixInput(){
     try{
       var q = document.getElementById('r_qty');
-      if(q){ q.setAttribute('type','number'); q.setAttribute('min','0.1'); q.setAttribute('step','0.1'); }
+      if(q){ q.type='number'; q.min='0.1'; q.step='0.1'; }
     }catch(e){}
   }
-  setTimeout(fixQtyInput, 1000);
-  setTimeout(fixQtyInput, 3000);
-  setInterval(fixQtyInput, 3000);
+  setTimeout(fixInput, 1000);
+  setInterval(fixInput, 3000);
 
-  // FIX 1 BRO: Live Refund Total yellow box bro - was parseInt bro
+  // ADDED BRO: Yellow Refund Total - was parseInt bro, now parseFloat bro
   window.updateReturnTotal = function(){
     try{
       var price = parseFloat(document.getElementById('r_price').value) || 0;
       var qty = parseFloat(document.getElementById('r_qty').value) || 0;
       var tot = price * qty;
-      // Find yellow total box bro - contains "Refund Total"
+      var el = document.getElementById('r_total') || document.getElementById('returnTotal') || document.getElementById('refundTotal');
+      if(el){ el.innerText = 'Refund Total: $' + tot.toFixed(2); return tot; }
       var all = document.querySelectorAll('div, span, b');
       for(var i=0;i<all.length;i++){
-        var t = (all[i].innerText||'');
-        if(t.indexOf('Refund Total')!==-1 && all[i].children.length===0){
-          all[i].innerText = 'Refund Total: $' + tot.toFixed(2);
-          break;
+        if((all[i].innerText||'').indexOf('Refund Total')!==-1 && all[i].children.length===0){
+          all[i].innerText = 'Refund Total: $' + tot.toFixed(2); break;
         }
       }
-      // Also try by id bro if exists bro
-      var el = document.getElementById('r_total') || document.getElementById('returnTotal') || document.getElementById('refundTotal');
-      if(el) el.innerText = 'Refund Total: $' + tot.toFixed(2);
       return tot;
     }catch(e){ return 0; }
   };
-
-  // Hook input bro - update total live when you type 1.5 bro
   document.addEventListener('input', function(e){
-    if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')){
-      window.updateReturnTotal();
-    }
+    if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal();
   }, true);
 
-  var _origAddHist = window.addHist;
-  if(typeof _origAddHist === 'function' && !window._addHistReturnPatchedV2){
-    window._addHistReturnPatchedV2 = true;
-    window.addHist = function(t,d,a){
-      if(t === 'RETURN' && d && d.indexOf('Purchase Return to Supplier') !== -1){
-        t = 'PURCHASE_RETURN';
+  function makeDoReturn(){
+    return function(){
+      var itemEl = document.getElementById('r_item');
+      var item = itemEl ? itemEl.value : '';
+      if(!item){ alert('Select Item'); return; }
+      item = item.trim();
+      var price = parseFloat(document.getElementById('r_price').value) || 0;
+      var qty = parseFloat(document.getElementById('r_qty').value) || 0;
+      var tot = price * qty;
+      var pay = document.getElementById('r_pay').value;
+      var reason = (document.getElementById('r_reason').value || '').trim() || 'Return';
+      if(price <= 0 || qty <= 0){ alert('Wrong'); return; }
+      if(!confirm('RETURN ' + qty + ' x ' + item + ' Refund $' + tot.toFixed(2))) return;
+      if(pay === 'cash' && window.wallet.cash < tot){ alert('Not enough Cash'); return; }
+      if(pay === 'bank' && window.wallet.bank < tot){ alert('Not enough Bank'); return; }
+      var cn = '';
+      var idx = -1;
+      if(pay === 'credit'){
+        cn = (document.getElementById('r_creditName').value || '').trim();
+        if(!cn){ alert('Enter Name'); return; }
+        idx = window.credits.findIndex(function(c){
+          return c.name.toLowerCase() === cn.toLowerCase() && c.item.trim().toLowerCase() === item.toLowerCase();
+        });
+        if(idx < 0){ alert(cn + ' has NO credit for ' + item + ' bro! No return done.'); return; }
+        if(window.credits[idx].amount + 0.01 < tot){ alert('He only owes $' + window.credits[idx].amount.toFixed(2)); return; }
       }
-      return _origAddHist(t,d,a);
+      if(pay === 'coco'){
+        var g1 = parseInt(document.getElementById('r_cocoG1').value) || 0;
+        var g2 = parseInt(document.getElementById('r_cocoG2').value) || 0;
+        var val = g1/3 + g2/4;
+        if(val + 0.001 < tot){ alert('Coco not enough'); return; }
+        window.wallet.g1 -= g1; window.wallet.g2 -= g2;
+        window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - COCO G1:' + g1 + ' G2:' + g2, -val);
+      } else if(pay === 'cash'){
+        window.wallet.cash -= tot;
+        window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CASH - ' + reason, -tot);
+      } else if(pay === 'bank'){
+        window.wallet.bank -= tot;
+        window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - BANK - ' + reason, -tot);
+      } else if(pay === 'credit'){
+        if(window.credits[idx].amount > tot + 0.01) window.credits[idx].amount -= tot;
+        else window.credits.splice(idx, 1);
+        window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CREDIT for ' + cn, -tot);
+      }
+      var it = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === item.toLowerCase(); });
+      if(it){ it.qty += qty; }
+      else {
+        var realCost = 0;
+        try{
+          for(var i = window.purchaseLog.length - 1; i >= 0; i--){
+            var p = window.purchaseLog[i];
+            var pn = p.name || '';
+            if(!pn && p.detail){ var m = p.detail.match(/(\d+(?:\.\d+)?)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(m) pn = m[2].trim(); }
+            if(pn.trim().toLowerCase() === item.toLowerCase() && p.cost){ realCost = parseFloat(p.cost); break; }
+          }
+        }catch(e){}
+        if(!realCost) realCost = price;
+        window.stock.push({name:item, cost:realCost, sell:price, qty:qty, exp:'', clearPrice:0});
+      }
+      if(window.save) window.save();
+      if(window.render) window.render();
+      if(window.updateWallet) window.updateWallet();
+      if(window.renderHist) window.renderHist();
+      if(window.renderLedger) window.renderLedger();
+      if(window.fillPersonList) window.fillPersonList();
+      if(window.updateReturnTotal) window.updateReturnTotal();
+      alert('RETURN DONE!');
     };
   }
 
-  // FIX 2 BRO: doReturn confirm bro - was parseInt bro
-  window.doReturn = function(){
-    var itemEl = document.getElementById('r_item');
-    var item = itemEl ? itemEl.value : '';
-    if(!item){ alert('Select Item'); return; }
-    item = item.trim();
-    var price = parseFloat(document.getElementById('r_price').value) || 0;
-    var qty = parseFloat(document.getElementById('r_qty').value) || 0;
-    var tot = price * qty;
-    var pay = document.getElementById('r_pay').value;
-    var reason = (document.getElementById('r_reason').value || '').trim() || 'Return';
-    if(price <= 0 || qty <= 0){ alert('Wrong'); return; }
-    if(!confirm('RETURN ' + qty + ' x ' + item + ' Refund $' + tot.toFixed(2))) return;
-    if(pay === 'cash' && window.wallet.cash < tot){ alert('Not enough Cash'); return; }
-    if(pay === 'bank' && window.wallet.bank < tot){ alert('Not enough Bank'); return; }
-    var cn = '';
-    var idx = -1;
-    if(pay === 'credit'){
-      cn = (document.getElementById('r_creditName').value || '').trim();
-      if(!cn){ alert('Enter Name'); return; }
-      idx = window.credits.findIndex(function(c){
-        return c.name.toLowerCase() === cn.toLowerCase() && c.item.trim().toLowerCase() === item.toLowerCase();
-      });
-      if(idx < 0){ alert(cn + ' has NO credit for ' + item + ' bro! No return done.'); return; }
-      if(window.credits[idx].amount + 0.01 < tot){ alert('He only owes $' + window.credits[idx].amount.toFixed(2)); return; }
-    }
-    if(pay === 'coco'){
-      var g1 = parseInt(document.getElementById('r_cocoG1').value) || 0;
-      var g2 = parseInt(document.getElementById('r_cocoG2').value) || 0;
-      var val = g1/3 + g2/4;
-      if(val + 0.001 < tot){ alert('Coco not enough'); return; }
-      window.wallet.g1 -= g1; window.wallet.g2 -= g2;
-      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - COCO G1:' + g1 + ' G2:' + g2, -val);
-    } else if(pay === 'cash'){
-      window.wallet.cash -= tot;
-      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CASH - ' + reason, -tot);
-    } else if(pay === 'bank'){
-      window.wallet.bank -= tot;
-      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - BANK - ' + reason, -tot);
-    } else if(pay === 'credit'){
-      if(window.credits[idx].amount > tot + 0.01) window.credits[idx].amount -= tot;
-      else window.credits.splice(idx, 1);
-      window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CREDIT for ' + cn, -tot);
-    }
-    var it = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === item.toLowerCase(); });
-    if(it){ it.qty += qty; }
-    else {
-      var realCost = 0;
-      try{
-        for(var i = window.purchaseLog.length - 1; i >= 0; i--){
-          var p = window.purchaseLog[i];
-          var pn = p.name || '';
-          if(!pn && p.detail){ var m = p.detail.match(/(\d+(?:\.\d+)?)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(m) pn = m[2].trim(); }
-          if(pn.trim().toLowerCase() === item.toLowerCase() && p.cost){ realCost = parseFloat(p.cost); break; }
-        }
-      }catch(e){}
-      if(!realCost) realCost = price;
-      window.stock.push({name:item, cost:realCost, sell:price, qty:qty, exp:'', clearPrice:0});
-    }
-    if(window.save) window.save();
-    if(window.render) window.render();
-    if(window.updateWallet) window.updateWallet();
-    if(window.renderHist) window.renderHist();
-    if(window.renderLedger) window.renderLedger();
-    if(window.fillPersonList) window.fillPersonList();
-    if(window.updateReturnTotal) window.updateReturnTotal();
-    alert('RETURN DONE!');
-  };
-  console.log('FIX-RETURN-ONLY V2 ON - DECIMAL CAL + CONFIRM FIXED');
+  setInterval(function(){
+    window.doReturn = makeDoReturn();
+    try{ doReturn = window.doReturn; }catch(e){}
+  }, 1000);
+  setTimeout(function(){ window.doReturn = makeDoReturn(); }, 1000);
+
+  console.log('DORETURN LAST ON - DECIMAL FOREVER - YELLOW FIXED');
 })();
 </script>
   <script>
