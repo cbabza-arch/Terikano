@@ -3897,42 +3897,42 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
 <script>
-// BRO-FIX-CUSTOMER-ALWAYS-V2 - RE-ADD IF DELETED AFTER CHECKOUT BRO
+// BRO-FIX-CUSTOMER-ALWAYS-V4 - ONLY COUNT VISIBLE BOX BRO
 (function(){
-  if(window._fixCustV2) return; window._fixCustV2 = true;
+  if(window._fixCustV4) return; window._fixCustV4 = true;
+  function isVisible(el){
+    if(!el) return false;
+    if(el.style.display === 'none' || el.style.visibility === 'hidden') return false;
+    if(el.offsetParent === null && el.tagName !== 'BODY') return false;
+    var r = el.getBoundingClientRect();
+    if(r.width === 0 && r.height === 0) return false;
+    return true;
+  }
   function fix(){
     try{
-      // 1. Find ANY customer input bro, by ID or placeholder or label bro
+      // 1. Find VISIBLE customer box bro
       var found = null;
-      ['creditName','custName','customerName','cname','saleCustomer','s_customer','customerNameInput'].forEach(function(id){
-        var el = document.getElementById(id);
-        if(el) found = el;
-      });
-      if(!found){
-        var inputs = document.querySelectorAll('input');
-        for(var i=0;i<inputs.length;i++){
-          var ph = (inputs[i].placeholder||'').toLowerCase();
-          var idl = (inputs[i].id||'').toLowerCase();
-          if(ph.indexOf('customer')!==-1 || idl.indexOf('customer')!==-1 || idl.indexOf('cust')!==-1){ found = inputs[i]; break; }
+      var all = document.querySelectorAll('input');
+      for(var i=0;i<all.length;i++){
+        var ph = (all[i].placeholder||'').toLowerCase();
+        var idl = (all[i].id||'').toLowerCase();
+        if(ph.indexOf('customer')!==-1 || idl === 'creditname' || idl === 'custname' || idl === 'customername'){
+          if(isVisible(all[i])){ found = all[i]; break; }
+          // Hidden one bro - unhide it too bro, but don't count it bro
+          all[i].style.display=''; all[i].style.visibility='visible';
         }
       }
-      // 2. If found bro, unhide it + parents bro
-      if(found){
-        found.style.display = '';
-        found.style.visibility = 'visible';
-        var p = found.parentNode;
-        for(var j=0;j<4 && p;j++){ p.style.display=''; p.style.visibility='visible'; p = p.parentNode; }
-        // Remove my duplicate if both exist bro
-        var mine = document.getElementById('customerNameBox');
-        if(mine && mine !== found){ var w = mine.parentNode; if(w) w.remove(); else mine.remove(); }
-        return;
-      }
-      // 3. If NOT found bro = deleted after checkout bro, re-add 1 bro
-      if(document.getElementById('customerNameBox')) return;
+      if(found) return; // Visible box exists bro, done bro
+
+      // 2. No visible box bro, add 1 before CHECKOUT bro - Checkout IS there in photo bro
+      if(document.getElementById('customerNameBox') && isVisible(document.getElementById('customerNameBox'))) return;
+      var old = document.getElementById('customerNameBox');
+      if(old){ var ow = old.parentNode; if(ow) ow.remove(); else old.remove(); }
+
       var btns = document.querySelectorAll('button');
       var checkout = null;
       for(var k=0;k<btns.length;k++){
-        if((btns[k].innerText||'').toUpperCase().indexOf('CHECKOUT')!==-1){ checkout = btns[k]; break; }
+        if((btns[k].innerText||'').toUpperCase().indexOf('CHECKOUT')!==-1 && isVisible(btns[k])){ checkout = btns[k]; break; }
       }
       if(!checkout) return;
       var wrap = document.createElement('div');
@@ -3943,7 +3943,7 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   fix();
   setInterval(fix, 500);
   document.addEventListener('click', function(){ setTimeout(fix, 300); setTimeout(fix, 1000); });
-  console.log('CUSTOMER ALWAYS V2 ON BRO');
+  console.log('CUSTOMER ALWAYS V4 ON BRO');
 })();
 </script>
 </body>
