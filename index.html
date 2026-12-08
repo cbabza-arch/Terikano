@@ -3897,9 +3897,9 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
 <script>
-// BRO-FIX-CUSTOMER-UNHIDE-ONLY - SHOW ORIGINAL ONLY, NO NEW BOX BRO
+// BRO-FIX-CUSTOMER-ALWAYS - SHOW ORIGINAL + PARENT, AFTER CHECKOUT TOO BRO
 (function(){
-  if(window._fixCustUnhide) return; window._fixCustUnhide = true;
+  if(window._fixCustAlways) return; window._fixCustAlways = true;
   function show(){
     try{
       var mine = document.getElementById('customerNameBox');
@@ -3912,15 +3912,27 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
         if(el){
           el.style.display = '';
           el.style.visibility = 'visible';
+          // Unhide parent + grandparent bro - this is the fix bro
+          var p = el.parentNode;
+          for(var i=0;i<3 && p;i++){
+            p.style.display = '';
+            p.style.visibility = 'visible';
+            if(p.style) p.style.display = '';
+            p = p.parentNode;
+          }
           var lab = el.previousElementSibling;
-          if(lab) lab.style.display = '';
+          if(lab){ lab.style.display = ''; lab.style.visibility = 'visible'; }
+          // Also find label by for= bro
+          var lbl = document.querySelector('label[for="'+id+'"]');
+          if(lbl){ lbl.style.display = ''; lbl.style.visibility = 'visible'; }
         }
       });
     }catch(e){}
   }
   show();
-  setInterval(show, 1000);
-  console.log('CUSTOMER UNHIDE ONLY ON BRO');
+  setInterval(show, 500);
+  document.addEventListener('click', function(){ setTimeout(show, 300); setTimeout(show, 1000); });
+  console.log('CUSTOMER ALWAYS ON BRO');
 })();
 </script>
 </body>
