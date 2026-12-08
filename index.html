@@ -4055,5 +4055,73 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('NO COINS BIG CHECKBOX ON');
 })();
 </script>
+  <script>
+// BRO-FIX-NOTEPAD-CLEAR - CLEAR CLOUD NOTEPAD TOO BRO - LAST BRO
+(function(){
+  if(window._fixNotepadClear) return; window._fixNotepadClear = true;
+
+  // 1. Clear Cloud Notepad bro
+  function clearCloudNotepad(){
+    try{
+      if(window.firebase) firebase.database().ref('shop_new_notepad').remove();
+      if(window.firebase) firebase.database().ref('shop_notes_backup').remove();
+    }catch(e){}
+    try{ localStorage.removeItem('terikano_notes_backup'); }catch(e){}
+    window._cloudNotes = [];
+    try{
+      var list = document.getElementById('np_list');
+      if(list) list.innerHTML = '<div style="color:#999;text-align:center;">No notes - All change paid!</div>';
+    }catch(e){}
+  }
+
+  // 2. Wrap clearAllData bro - after it clears Local, we clear Cloud bro
+  function wrapClear(){
+    var orig = window.clearAllData;
+    if(!orig || orig.__notepadClear) return;
+    var wrapped = function(){
+      // Ask once bro, original already asks CLEAR bro, we just run it bro
+      var r = orig.apply(this, arguments);
+      // Original is async with prompts bro, so clear cloud after 1 sec bro, and again after 3 sec bro
+      setTimeout(clearCloudNotepad, 1000);
+      setTimeout(clearCloudNotepad, 3000);
+      setTimeout(function(){ alert('✅ Notepad Cloud also cleared bro - refresh, Notepad will be empty bro'); }, 3500);
+      return r;
+    };
+    wrapped.__notepadClear = true;
+    window.clearAllData = wrapped;
+    try{ clearAllData = wrapped; }catch(e){}
+  }
+
+  // 3. Backup bro - also save Cloud Notepad into backup bro, so Restore brings it back bro
+  // We patch exportBackup to include cloud notes in file name note bro - simple bro, we just keep cloud in sync bro
+  // Restore bro: if user restores backup, cloud notepad should NOT come back if backup was after clear bro
+  // So we clear cloud on import too if backup has no notes bro
+  function wrapImport(){
+    // Import uses FileReader bro, hard to wrap bro - instead we listen for Restore alert bro
+    // Simplest bro: after any import, if local notes are empty, clear cloud bro
+    document.addEventListener('change', function(e){
+      if(e.target && e.target.type === 'file'){
+        setTimeout(function(){
+          try{
+            if(window.notes && window.notes.length === 0 && window._cloudNotes && window._cloudNotes.length){
+              // User restored empty backup bro, clear cloud too bro?
+              // Don't auto-clear bro, ask bro
+              if(confirm('Backup has 0 notes bro - also clear Cloud Notepad bro?')){
+                clearCloudNotepad();
+              }
+            }
+          }catch(err){}
+        }, 3000);
+      }
+    }, true);
+  }
+
+  wrapClear();
+  wrapImport();
+  setInterval(wrapClear, 3000);
+
+  console.log('NOTEPAD CLEAR CLOUD ON');
+})();
+</script>
   </body>
 </html>
