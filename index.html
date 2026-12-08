@@ -3897,42 +3897,53 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
 <script>
-// BRO-FIX-CUSTOMER-ALWAYS - SHOW ORIGINAL + PARENT, AFTER CHECKOUT TOO BRO
+// BRO-FIX-CUSTOMER-ALWAYS-V2 - RE-ADD IF DELETED AFTER CHECKOUT BRO
 (function(){
-  if(window._fixCustAlways) return; window._fixCustAlways = true;
-  function show(){
+  if(window._fixCustV2) return; window._fixCustV2 = true;
+  function fix(){
     try{
-      var mine = document.getElementById('customerNameBox');
-      if(mine){
-        var w = mine.parentNode;
-        if(w) w.remove(); else mine.remove();
-      }
-      ['creditName','custName','customerName','cname'].forEach(function(id){
+      // 1. Find ANY customer input bro, by ID or placeholder or label bro
+      var found = null;
+      ['creditName','custName','customerName','cname','saleCustomer','s_customer','customerNameInput'].forEach(function(id){
         var el = document.getElementById(id);
-        if(el){
-          el.style.display = '';
-          el.style.visibility = 'visible';
-          // Unhide parent + grandparent bro - this is the fix bro
-          var p = el.parentNode;
-          for(var i=0;i<3 && p;i++){
-            p.style.display = '';
-            p.style.visibility = 'visible';
-            if(p.style) p.style.display = '';
-            p = p.parentNode;
-          }
-          var lab = el.previousElementSibling;
-          if(lab){ lab.style.display = ''; lab.style.visibility = 'visible'; }
-          // Also find label by for= bro
-          var lbl = document.querySelector('label[for="'+id+'"]');
-          if(lbl){ lbl.style.display = ''; lbl.style.visibility = 'visible'; }
-        }
+        if(el) found = el;
       });
+      if(!found){
+        var inputs = document.querySelectorAll('input');
+        for(var i=0;i<inputs.length;i++){
+          var ph = (inputs[i].placeholder||'').toLowerCase();
+          var idl = (inputs[i].id||'').toLowerCase();
+          if(ph.indexOf('customer')!==-1 || idl.indexOf('customer')!==-1 || idl.indexOf('cust')!==-1){ found = inputs[i]; break; }
+        }
+      }
+      // 2. If found bro, unhide it + parents bro
+      if(found){
+        found.style.display = '';
+        found.style.visibility = 'visible';
+        var p = found.parentNode;
+        for(var j=0;j<4 && p;j++){ p.style.display=''; p.style.visibility='visible'; p = p.parentNode; }
+        // Remove my duplicate if both exist bro
+        var mine = document.getElementById('customerNameBox');
+        if(mine && mine !== found){ var w = mine.parentNode; if(w) w.remove(); else mine.remove(); }
+        return;
+      }
+      // 3. If NOT found bro = deleted after checkout bro, re-add 1 bro
+      if(document.getElementById('customerNameBox')) return;
+      var btns = document.querySelectorAll('button');
+      var checkout = null;
+      for(var k=0;k<btns.length;k++){
+        if((btns[k].innerText||'').toUpperCase().indexOf('CHECKOUT')!==-1){ checkout = btns[k]; break; }
+      }
+      if(!checkout) return;
+      var wrap = document.createElement('div');
+      wrap.innerHTML = '<label style="color:#fff;font-size:13px;">👤 Customer Name (for Change / Credit / Notepad)</label><input id="customerNameBox" type="text" placeholder="Type Customer Name..." style="width:100%;padding:12px;margin:5px 0 10px 0;border-radius:8px;border:2px solid gold;background:#fff;color:#000;font-size:16px;">';
+      checkout.parentNode.insertBefore(wrap, checkout);
     }catch(e){}
   }
-  show();
-  setInterval(show, 500);
-  document.addEventListener('click', function(){ setTimeout(show, 300); setTimeout(show, 1000); });
-  console.log('CUSTOMER ALWAYS ON BRO');
+  fix();
+  setInterval(fix, 500);
+  document.addEventListener('click', function(){ setTimeout(fix, 300); setTimeout(fix, 1000); });
+  console.log('CUSTOMER ALWAYS V2 ON BRO');
 })();
 </script>
 </body>
