@@ -3286,28 +3286,52 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-FIX-RETURN-ONLY - SALES NOT TOUCHED BRO - DECIMAL FIXED BRO
+// BRO-FIX-RETURN-ONLY-V2 - SALES RETURN DECIMAL - BOTH CAL + CONFIRM BRO
 (function(){
-  if(window._fixReturnOnlyV1) return; window._fixReturnOnlyV1 = true;
+  if(window._fixReturnOnlyV2) return; window._fixReturnOnlyV2 = true;
 
-  // FIX BRO: Make r_qty accept decimal bro - 2.5 bro
   function fixQtyInput(){
     try{
       var q = document.getElementById('r_qty');
-      if(q){
-        q.setAttribute('type','number');
-        q.setAttribute('min','0.1');
-        q.setAttribute('step','0.1');
-      }
+      if(q){ q.setAttribute('type','number'); q.setAttribute('min','0.1'); q.setAttribute('step','0.1'); }
     }catch(e){}
   }
   setTimeout(fixQtyInput, 1000);
   setTimeout(fixQtyInput, 3000);
   setInterval(fixQtyInput, 3000);
 
+  // FIX 1 BRO: Live Refund Total yellow box bro - was parseInt bro
+  window.updateReturnTotal = function(){
+    try{
+      var price = parseFloat(document.getElementById('r_price').value) || 0;
+      var qty = parseFloat(document.getElementById('r_qty').value) || 0;
+      var tot = price * qty;
+      // Find yellow total box bro - contains "Refund Total"
+      var all = document.querySelectorAll('div, span, b');
+      for(var i=0;i<all.length;i++){
+        var t = (all[i].innerText||'');
+        if(t.indexOf('Refund Total')!==-1 && all[i].children.length===0){
+          all[i].innerText = 'Refund Total: $' + tot.toFixed(2);
+          break;
+        }
+      }
+      // Also try by id bro if exists bro
+      var el = document.getElementById('r_total') || document.getElementById('returnTotal') || document.getElementById('refundTotal');
+      if(el) el.innerText = 'Refund Total: $' + tot.toFixed(2);
+      return tot;
+    }catch(e){ return 0; }
+  };
+
+  // Hook input bro - update total live when you type 1.5 bro
+  document.addEventListener('input', function(e){
+    if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')){
+      window.updateReturnTotal();
+    }
+  }, true);
+
   var _origAddHist = window.addHist;
-  if(typeof _origAddHist === 'function' && !window._addHistReturnPatched){
-    window._addHistReturnPatched = true;
+  if(typeof _origAddHist === 'function' && !window._addHistReturnPatchedV2){
+    window._addHistReturnPatchedV2 = true;
     window.addHist = function(t,d,a){
       if(t === 'RETURN' && d && d.indexOf('Purchase Return to Supplier') !== -1){
         t = 'PURCHASE_RETURN';
@@ -3316,6 +3340,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     };
   }
 
+  // FIX 2 BRO: doReturn confirm bro - was parseInt bro
   window.doReturn = function(){
     var itemEl = document.getElementById('r_item');
     var item = itemEl ? itemEl.value : '';
@@ -3360,9 +3385,8 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CREDIT for ' + cn, -tot);
     }
     var it = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === item.toLowerCase(); });
-    if(it){
-      it.qty += qty;
-    } else {
+    if(it){ it.qty += qty; }
+    else {
       var realCost = 0;
       try{
         for(var i = window.purchaseLog.length - 1; i >= 0; i--){
@@ -3384,52 +3408,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     if(window.updateReturnTotal) window.updateReturnTotal();
     alert('RETURN DONE!');
   };
-
-  var _origShowPerson = window.showPersonLedger;
-  window.showPersonLedger = function(){
-    var tEl = document.getElementById('personType');
-    var nEl = document.getElementById('personName');
-    var t = tEl ? tEl.value : '';
-    var n = nEl ? nEl.value : '';
-    if(!n || t !== 'customer'){ if(_origShowPerson) return _origShowPerson(); return; }
-    var rows = [], owe = 0, paid = 0;
-    [...window.history].reverse().forEach(function(h){
-      var o = 0, p = 0, show = false;
-      if(h.type === 'CREDIT' && h.detail.includes(n)){ o = h.amount; show = true; }
-      if(h.type === 'CREDIT PAID' && h.detail.includes(n)){ p = h.amount; show = true; }
-      if(h.type === 'BAD DEBT' && h.detail.includes(n)){ p = Math.abs(h.amount); show = true; }
-      if(h.type === 'RETURN' && h.detail.includes('CREDIT') && h.detail.includes(n)){ p = Math.abs(h.amount); show = true; }
-      if(show){ rows.push({time:h.time, detail:h.detail, owe:o, paid:p}); owe += o; paid += p; }
-    });
-    document.getElementById('personSummary').innerHTML = '👤 ' + n + ' | Owe $' + owe.toFixed(2) + ' | Paid $' + paid.toFixed(2) + ' | STILL $' + (owe - paid).toFixed(2);
-    var tb = document.getElementById('personBody'); var run = 0; tb.innerHTML = '';
-    rows.forEach(function(r){ run += r.owe - r.paid; tb.innerHTML += '<tr><td>' + r.time + '</td><td>' + r.detail + '</td><td>' + (r.owe > 0 ? ' +$' + r.owe.toFixed(2) : '') + '</td><td>' + (r.paid > 0 ? ' -$' + r.paid.toFixed(2) : '') + '</td><td><b>$' + run.toFixed(2) + '</b></td></tr>'; });
-  };
-
-  var _oldRenderLedger = window.renderLedger;
-  window.renderLedger = function(){
-    var r = _oldRenderLedger ? _oldRenderLedger() : null;
-    try{
-      var f = window.ledFilter;
-      var extraIn = 0, extraOut = 0;
-      window.history.forEach(function(h){
-        if(h.type !== 'PURCHASE_RETURN') return;
-        if((f === 'cash' && h.detail.includes('CASH')) || (f === 'bank' && h.detail.includes('BANK'))) extraIn += Math.abs(h.amount);
-        if(f === 'debit' && h.detail.includes('DEBIT')) extraOut += Math.abs(h.amount);
-        if(f === 'profit') extraIn += Math.abs(h.amount);
-      });
-      if(extraIn || extraOut){
-        var el = document.getElementById('ledgerSummary');
-        if(el){
-          var txt = el.innerHTML;
-          el.innerHTML = txt + ' | + PurchReturn IN $' + extraIn.toFixed(2) + ' OUT $' + extraOut.toFixed(2);
-        }
-      }
-    }catch(e){}
-    return r;
-  };
-
-  console.log('FIX-RETURN-ONLY ON - SALES UNTOUCHED - DECIMAL FIXED');
+  console.log('FIX-RETURN-ONLY V2 ON - DECIMAL CAL + CONFIRM FIXED');
 })();
 </script>
   <script>
