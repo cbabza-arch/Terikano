@@ -4017,5 +4017,43 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('DATE LAST ON - LEDGER USES MANUAL DATE');
 })();
 </script>
+  <script>
+// BRO-FIX-NOCOINS-SIZE - BIG CHECKBOX FOR PHONE BRO - LAST BRO
+(function(){
+  if(window._fixNoCoinsSize) return; window._fixNoCoinsSize = true;
+  function fix(){
+    try{
+      var cb = document.getElementById('noCoinsCheck');
+      if(cb){
+        cb.style.width = '32px';
+        cb.style.height = '32px';
+        cb.style.minWidth = '32px';
+        cb.style.minHeight = '32px';
+        cb.style.transform = 'scale(1.4)';
+        cb.style.accentColor = '#ff9800';
+        cb.style.cursor = 'pointer';
+        cb.style.verticalAlign = 'middle';
+        // Make label big + tappable bro
+        var parent = cb.parentElement;
+        if(parent){
+          parent.style.display = 'flex';
+          parent.style.alignItems = 'center';
+          parent.style.gap = '10px';
+          parent.style.padding = '12px';
+          parent.style.fontSize = '18px';
+          parent.style.fontWeight = 'bold';
+          parent.style.background = '#fff3e0';
+          parent.style.borderRadius = '10px';
+          parent.style.cursor = 'pointer';
+        }
+      }
+    }catch(e){}
+  }
+  setTimeout(fix, 500);
+  setTimeout(fix, 2000);
+  setInterval(fix, 3000);
+  console.log('NO COINS BIG CHECKBOX ON');
+})();
+</script>
   </body>
 </html>
