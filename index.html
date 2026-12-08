@@ -4123,5 +4123,179 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('NOTEPAD CLEAR CLOUD ON');
 })();
 </script>
+      <script>
+// BRO-FINAL-ALL-IN-ONE - INSERT ONCE BRO - RETURN + DATE + NOTEPAD + LABELS + NOCOINS BRO
+(function(){
+  if(window._finalAllInOne) return; window._finalAllInOne = true;
+
+  // ========== 1. LABELS BRO - EDIT HERE BRO ==========
+  var LABELS = {
+    'G1': 'MOI',
+    'G2': 'URA',
+    // Add more bro: 'Coco': 'Niu',
+  };
+  function replaceLabels(){
+    try{
+      var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
+      for(var i=0;i<all.length;i++){
+        var el = all[i];
+        for(var j=0;j<el.childNodes.length;j++){
+          var n = el.childNodes[j];
+          if(n.nodeType === 3){
+            var t = n.nodeValue || '', orig = t;
+            for(var old in LABELS){ t = t.replace(new RegExp('\\b'+old+'\\b','g'), LABELS[old]); }
+            if(t!==orig) n.nodeValue = t;
+          }
+        }
+      }
+      var inputs = document.querySelectorAll('input[placeholder]');
+      for(var k=0;k<inputs.length;k++){
+        var ph = inputs[k].placeholder||'', oPh = ph;
+        for(var o in LABELS){ ph = ph.replace(new RegExp('\\b'+o+'\\b','g'), LABELS[o]); }
+        if(ph!==oPh) inputs[k].placeholder = ph;
+      }
+    }catch(e){}
+  }
+
+  // ========== 2. NO COINS BIG CHECKBOX BRO ==========
+  function fixNoCoins(){
+    try{
+      var cb = document.getElementById('noCoinsCheck');
+      if(cb){
+        cb.style.width='32px'; cb.style.height='32px'; cb.style.minWidth='32px'; cb.style.minHeight='32px';
+        cb.style.transform='scale(1.4)'; cb.style.accentColor='#ff9800'; cb.style.verticalAlign='middle'; cb.style.cursor='pointer';
+        var p = cb.parentElement;
+        if(p){ p.style.display='flex'; p.style.alignItems='center'; p.style.gap='10px'; p.style.padding='12px'; p.style.fontSize='18px'; p.style.fontWeight='bold'; p.style.background='#fff3e0'; p.style.borderRadius='10px'; p.style.cursor='pointer'; }
+      }
+    }catch(e){}
+  }
+
+  // ========== 3. RETURN DECIMAL BRO ==========
+  function fixQtyInput(){
+    try{ var q=document.getElementById('r_qty'); if(q){ q.type='number'; q.min='0.1'; q.step='0.1'; } }catch(e){}
+  }
+  function manualLocal(){ try{ if(window.manualDate) return new Date(window.manualDate+'T12:00:00'); }catch(e){} return null; }
+  function manualDateStr(){ var d=manualLocal(); if(d) return d.toLocaleDateString(); return new Date().toLocaleDateString(); }
+  function manualNowStr(){ var d=manualLocal(); if(d) return d.toLocaleDateString()+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); return new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}); }
+
+  window.getReturnTotal = function(){ return (parseFloat(document.getElementById('r_price').value)||0) * (parseFloat(document.getElementById('r_qty').value)||0); };
+  window.updateReturnTotal = function(){ try{ document.getElementById('returnTotal').innerText='Refund Total: $'+window.getReturnTotal().toFixed(2); }catch(e){} try{ if(document.getElementById('r_pay').value==='coco' && window.autoReturnG1) autoReturnG1(); else if(window.updateReturnCocoInfo) updateReturnCocoInfo(); }catch(e){} };
+  function fixedDoReturn(){
+    var item=(document.getElementById('r_item').value||'').trim(); if(!item){ alert('Select Item'); return; }
+    var price=parseFloat(document.getElementById('r_price').value)||0;
+    var qty=parseFloat(document.getElementById('r_qty').value)||0;
+    var tot=price*qty; var pay=document.getElementById('r_pay').value;
+    var reason=(document.getElementById('r_reason').value||'').trim()||'Return';
+    if(price<=0||qty<=0){ alert('Wrong'); return; }
+    if(!confirm('RETURN '+qty+' x '+item+' Refund $'+tot.toFixed(2))) return;
+    if(pay==='cash' && wallet.cash<tot){ alert('Not enough Cash'); return; }
+    if(pay==='bank' && wallet.bank<tot){ alert('Not enough Bank'); return; }
+    var cn='', idx=-1;
+    if(pay==='credit'){
+      cn=(document.getElementById('r_creditName').value||'').trim(); if(!cn){ alert('Enter Name'); return; }
+      idx=credits.findIndex(function(c){ return c.name.toLowerCase()===cn.toLowerCase() && (c.item||'').trim().toLowerCase()===item.toLowerCase(); });
+      if(idx<0) idx=credits.findIndex(function(c){ return c.name.toLowerCase()===cn.toLowerCase(); });
+      if(idx<0){ alert(cn+' has NO credit for '+item+' bro! No return done.'); return; }
+      if(credits[idx].amount+0.01<tot){ alert('He only owes $'+credits[idx].amount.toFixed(2)); return; }
+    }
+    if(pay==='coco'){
+      var g1=parseInt(document.getElementById('r_cocoG1').value)||0; var g2=parseInt(document.getElementById('r_cocoG2').value)||0; var val=g1/3+g2/4;
+      if(val+0.001<tot){ alert('Coco not enough'); return; }
+      wallet.g1-=g1; wallet.g2-=g2; addHist('RETURN','RETURN '+qty+' x '+item+' - COCO G1:'+g1+' G2:'+g2, -val);
+    } else if(pay==='cash'){ wallet.cash-=tot; addHist('RETURN','RETURN '+qty+' x '+item+' - CASH - '+reason, -tot);
+    } else if(pay==='bank'){ wallet.bank-=tot; addHist('RETURN','RETURN '+qty+' x '+item+' - BANK - '+reason, -tot);
+    } else if(pay==='credit'){ if(credits[idx].amount>tot+0.01) credits[idx].amount-=tot; else credits.splice(idx,1); addHist('RETURN','RETURN '+qty+' x '+item+' - CREDIT for '+cn, -tot); }
+    var it=stock.find(function(x){ return (x.name||'').trim().toLowerCase()===item.toLowerCase(); });
+    if(it){ it.qty+=qty; } else { stock.push({name:item, cost:price, sell:price, qty:qty, exp:'', clearPrice:0}); }
+    if(window.save) save(); if(window.render) render(); if(window.updateWallet) updateWallet();
+    if(window.renderHist) renderHist(); if(window.renderLedger) renderLedger();
+    if(window.fillPersonList) fillPersonList(); if(window.updateReturnTotal) updateReturnTotal();
+    alert('RETURN DONE!');
+  }
+
+  // ========== 4. DATE BRO - MANUAL DATE FOR LEDGER BRO ==========
+  window.todayStr = function(){ return manualDateStr(); };
+  window.nowStr = function(){ return manualNowStr(); };
+  try{ todayStr = window.todayStr; }catch(e){}
+  try{ nowStr = window.nowStr; }catch(e){}
+  function wrapAddHist(){
+    var orig = window.addHist; if(!orig || orig.__finalAll) return;
+    var wrapped = function(t,d,a){
+      var beforeLen = window.history ? window.history.length : 0;
+      var r = orig.apply(this, arguments);
+      try{
+        if(window.manualDate && window.history && window.history.length > beforeLen){
+          var entry = window.history[0];
+          if(entry && (entry.detail||'')===d){ entry.date = manualDateStr(); entry.time = manualNowStr(); entry._ts = manualLocal().getTime(); }
+        }
+      }catch(e){}
+      return r;
+    };
+    wrapped.__finalAll = true; window.addHist = wrapped; try{ addHist = wrapped; }catch(e){}
+  }
+
+  // ========== 5. NOTEPAD NAME BRO - USE VISIBLE "Me" BRO ==========
+  var _origPrompt = window.prompt;
+  window.prompt = function(msg, def){
+    try{
+      if(msg && msg.indexOf('Who do we owe')!==-1){
+        var inputs = document.querySelectorAll('input'); var visibleName='';
+        for(var i=0;i<inputs.length;i++){
+          var el=inputs[i];
+          if(el.id==='r_creditName' || el.id==='creditName') continue;
+          if(el.id==='np_input' || el.id==='noteText') continue;
+          if(el.offsetParent===null) continue;
+          var ph=(el.placeholder||'').toLowerCase(); var idl=(el.id||'').toLowerCase();
+          if(ph.indexOf('customer')!==-1 || ph.indexOf('who owes')!==-1 || idl.indexOf('cust')!==-1 || idl.indexOf('customer')!==-1){
+            if((el.value||'').trim()){ visibleName=el.value.trim(); break; }
+          }
+        }
+        if(!visibleName){
+          var btns=document.querySelectorAll('button');
+          for(var j=0;j<btns.length;j++){
+            if((btns[j].innerText||'').toLowerCase().indexOf('checkout')!==-1){
+              var p=btns[j].previousElementSibling;
+              while(p && p.tagName!=='INPUT') p=p.previousElementSibling;
+              if(p && (p.value||'').trim()){ visibleName=p.value.trim(); break; }
+            }
+          }
+        }
+        if(visibleName) return visibleName;
+      }
+    }catch(e){}
+    return _origPrompt(msg, def);
+  };
+
+  // ========== 6. NOTEPAD CLEAR BRO - CLEAR CLOUD TOO BRO ==========
+  function clearCloudNotepad(){
+    try{ if(window.firebase) firebase.database().ref('shop_new_notepad').remove(); }catch(e){}
+    try{ if(window.firebase) firebase.database().ref('shop_notes_backup').remove(); }catch(e){}
+    try{ localStorage.removeItem('terikano_notes_backup'); }catch(e){}
+    window._cloudNotes = [];
+    try{ var list=document.getElementById('np_list'); if(list) list.innerHTML='<div style="color:#999;text-align:center;">No notes - All change paid!</div>'; }catch(e){}
+  }
+  function wrapClear(){
+    var orig = window.clearAllData; if(!orig || orig.__finalAllClear) return;
+    var wrapped = function(){
+      var r = orig.apply(this, arguments);
+      setTimeout(clearCloudNotepad, 1000); setTimeout(clearCloudNotepad, 3000);
+      setTimeout(function(){ alert('✅ Notepad Cloud also cleared bro'); }, 3500);
+      return r;
+    };
+    wrapped.__finalAllClear = true; window.clearAllData = wrapped; try{ clearAllData = wrapped; }catch(e){}
+  }
+
+  // ========== APPLY BRO ==========
+  function applyAll(){
+    window.doReturn = fixedDoReturn; try{ doReturn = fixedDoReturn; }catch(e){}
+    fixQtyInput(); fixNoCoins(); replaceLabels(); wrapAddHist(); wrapClear();
+    try{ window.updateReturnTotal(); }catch(e){}
+  }
+  setTimeout(applyAll, 500); setTimeout(applyAll, 2000); setTimeout(applyAll, 4000);
+  setInterval(function(){ fixQtyInput(); fixNoCoins(); replaceLabels(); wrapAddHist(); wrapClear(); }, 3000);
+  document.addEventListener('input', function(e){ if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal(); }, true);
+  console.log('FINAL ALL IN ONE ON - INSERT ONCE');
+})();
+</script>
   </body>
 </html>
