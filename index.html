@@ -3992,40 +3992,33 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
 })();
 </script>
   <script>
-// BRO-FIX-CUSTOMER-BOX-BACK - BRING BACK CUSTOMER NAME BOX ONLY BRO
+// BRO-FIX-CUSTOMER-UNHIDE-ONLY - SHOW ORIGINAL ONLY, NO NEW BOX BRO
 (function(){
-  if(window._fixCustBox) return; window._fixCustBox = true;
-  function addBox(){
+  if(window._fixCustUnhide) return; window._fixCustUnhide = true;
+  function show(){
     try{
-      if(document.getElementById('customerNameBox')) return;
-      var btns = document.querySelectorAll('button');
-      var checkout = null;
-      for(var i=0;i<btns.length;i++){
-        if((btns[i].innerText||'').toUpperCase().indexOf('CHECKOUT')!==-1){ checkout = btns[i]; break; }
+      // Remove my duplicate if still there bro
+      var mine = document.getElementById('customerNameBox');
+      if(mine){
+        var w = mine.parentNode;
+        if(w) w.remove(); else mine.remove();
       }
-      if(!checkout) return;
-      var wrap = document.createElement('div');
-      wrap.innerHTML = '<label style="color:#fff;font-size:13px;">👤 Customer Name (for Change / Credit / Notepad)</label><input id="customerNameBox" type="text" placeholder="Type Customer Name..." style="width:100%;padding:12px;margin:5px 0 10px 0;border-radius:8px;border:2px solid gold;background:#fff;color:#000;font-size:16px;">';
-      checkout.parentNode.insertBefore(wrap, checkout);
-      var box = document.getElementById('customerNameBox');
-      box.addEventListener('input', function(){
-        var v = box.value;
-        ['creditName','custName','cname','customerName','s_customer','saleCustomer'].forEach(function(id){
-          var el = document.getElementById(id);
-          if(el && el !== box) el.value = v;
-        });
-        window._custName = v;
-      });
-      ['creditName','custName','customerName'].forEach(function(id){
+      // Show original bro, always bro
+      ['creditName','custName','customerName','cname'].forEach(function(id){
         var el = document.getElementById(id);
-        if(el && el.style.display === 'none'){ el.style.display = ''; }
+        if(el){
+          el.style.display = '';
+          el.style.visibility = 'visible';
+          // Also show its label bro
+          var lab = el.previousElementSibling;
+          if(lab) lab.style.display = '';
+        }
       });
     }catch(e){}
   }
-  addBox();
-  setInterval(addBox, 1000);
-  document.addEventListener('click', function(){ setTimeout(addBox, 300); });
-  console.log('CUSTOMER BOX BACK ON BRO');
+  show();
+  setInterval(show, 1000);
+  console.log('CUSTOMER UNHIDE ONLY ON BRO');
 })();
 </script>
 </body>
