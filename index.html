@@ -3286,16 +3286,29 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-FIX-RETURN-ONLY - SALES NOT TOUCHED BRO
+// BRO-FIX-RETURN-ONLY - SALES NOT TOUCHED BRO - DECIMAL FIXED BRO
 (function(){
   if(window._fixReturnOnlyV1) return; window._fixReturnOnlyV1 = true;
 
-  // 1. TRANSLATE Purchase Return so it stops polluting Sales RETURN bro
+  // FIX BRO: Make r_qty accept decimal bro - 2.5 bro
+  function fixQtyInput(){
+    try{
+      var q = document.getElementById('r_qty');
+      if(q){
+        q.setAttribute('type','number');
+        q.setAttribute('min','0.1');
+        q.setAttribute('step','0.1');
+      }
+    }catch(e){}
+  }
+  setTimeout(fixQtyInput, 1000);
+  setTimeout(fixQtyInput, 3000);
+  setInterval(fixQtyInput, 3000);
+
   var _origAddHist = window.addHist;
   if(typeof _origAddHist === 'function' && !window._addHistReturnPatched){
     window._addHistReturnPatched = true;
     window.addHist = function(t,d,a){
-      // Purchase Return was using same RETURN bro, now separate bro
       if(t === 'RETURN' && d && d.indexOf('Purchase Return to Supplier') !== -1){
         t = 'PURCHASE_RETURN';
       }
@@ -3303,14 +3316,13 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     };
   }
 
-  // 2. NEW doReturn - ONLY Return fixed bro, Sale code untouched bro
   window.doReturn = function(){
     var itemEl = document.getElementById('r_item');
     var item = itemEl ? itemEl.value : '';
     if(!item){ alert('Select Item'); return; }
     item = item.trim();
     var price = parseFloat(document.getElementById('r_price').value) || 0;
-    var qty = parseInt(document.getElementById('r_qty').value) || 0;
+    var qty = parseFloat(document.getElementById('r_qty').value) || 0;
     var tot = price * qty;
     var pay = document.getElementById('r_pay').value;
     var reason = (document.getElementById('r_reason').value || '').trim() || 'Return';
@@ -3318,8 +3330,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     if(!confirm('RETURN ' + qty + ' x ' + item + ' Refund $' + tot.toFixed(2))) return;
     if(pay === 'cash' && window.wallet.cash < tot){ alert('Not enough Cash'); return; }
     if(pay === 'bank' && window.wallet.bank < tot){ alert('Not enough Bank'); return; }
-
-    // CREDIT CHECK FIRST bro - no fake return if no credit bro
     var cn = '';
     var idx = -1;
     if(pay === 'credit'){
@@ -3331,7 +3341,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       if(idx < 0){ alert(cn + ' has NO credit for ' + item + ' bro! No return done.'); return; }
       if(window.credits[idx].amount + 0.01 < tot){ alert('He only owes $' + window.credits[idx].amount.toFixed(2)); return; }
     }
-
     if(pay === 'coco'){
       var g1 = parseInt(document.getElementById('r_cocoG1').value) || 0;
       var g2 = parseInt(document.getElementById('r_cocoG2').value) || 0;
@@ -3350,26 +3359,22 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       else window.credits.splice(idx, 1);
       window.addHist('RETURN','RETURN ' + qty + ' x ' + item + ' - CREDIT for ' + cn, -tot);
     }
-
-    // STOCK UP bro - keep old cost if stock still there bro, NO GUESS bro
     var it = window.stock.find(function(x){ return (x.name||'').trim().toLowerCase() === item.toLowerCase(); });
     if(it){
-      it.qty += qty; // cost NOT touched bro
+      it.qty += qty;
     } else {
-      // Stock gone bro - try real cost from purchaseLog bro, NOT /1.15 guess bro
       var realCost = 0;
       try{
         for(var i = window.purchaseLog.length - 1; i >= 0; i--){
           var p = window.purchaseLog[i];
           var pn = p.name || '';
-          if(!pn && p.detail){ var m = p.detail.match(/(\d+)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(m) pn = m[2].trim(); }
+          if(!pn && p.detail){ var m = p.detail.match(/(\d+(?:\.\d+)?)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(m) pn = m[2].trim(); }
           if(pn.trim().toLowerCase() === item.toLowerCase() && p.cost){ realCost = parseFloat(p.cost); break; }
         }
       }catch(e){}
-      if(!realCost) realCost = price; // last resort bro, use sell price, not /1.15 bro
+      if(!realCost) realCost = price;
       window.stock.push({name:item, cost:realCost, sell:price, qty:qty, exp:'', clearPrice:0});
     }
-
     if(window.save) window.save();
     if(window.render) window.render();
     if(window.updateWallet) window.updateWallet();
@@ -3380,7 +3385,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     alert('RETURN DONE!');
   };
 
-  // 3. Person Ledger - now sees Credit Return bro
   var _origShowPerson = window.showPersonLedger;
   window.showPersonLedger = function(){
     var tEl = document.getElementById('personType');
@@ -3388,14 +3392,12 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     var t = tEl ? tEl.value : '';
     var n = nEl ? nEl.value : '';
     if(!n || t !== 'customer'){ if(_origShowPerson) return _origShowPerson(); return; }
-    // Customer only - rebuild with RETURN included bro
     var rows = [], owe = 0, paid = 0;
     [...window.history].reverse().forEach(function(h){
       var o = 0, p = 0, show = false;
       if(h.type === 'CREDIT' && h.detail.includes(n)){ o = h.amount; show = true; }
       if(h.type === 'CREDIT PAID' && h.detail.includes(n)){ p = h.amount; show = true; }
       if(h.type === 'BAD DEBT' && h.detail.includes(n)){ p = Math.abs(h.amount); show = true; }
-      // NEW bro - Credit Return reduces what he owes bro
       if(h.type === 'RETURN' && h.detail.includes('CREDIT') && h.detail.includes(n)){ p = Math.abs(h.amount); show = true; }
       if(show){ rows.push({time:h.time, detail:h.detail, owe:o, paid:p}); owe += o; paid += p; }
     });
@@ -3404,13 +3406,8 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     rows.forEach(function(r){ run += r.owe - r.paid; tb.innerHTML += '<tr><td>' + r.time + '</td><td>' + r.detail + '</td><td>' + (r.owe > 0 ? ' +$' + r.owe.toFixed(2) : '') + '</td><td>' + (r.paid > 0 ? ' -$' + r.paid.toFixed(2) : '') + '</td><td><b>$' + run.toFixed(2) + '</b></td></tr>'; });
   };
 
-  // 4. Ledger + P&L - handle PURCHASE_RETURN correctly bro (money IN, not OUT)
-  // We patch renderLedger by wrapping: after normal render, if filter is cash/bank/profit/debit, PURCHASE_RETURN rows are already in history with new type.
-  // Simplest safe bro: make renderLedger treat PURCHASE_RETURN as IN for cash/bank/profit, OUT for debit.
   var _oldRenderLedger = window.renderLedger;
   window.renderLedger = function(){
-    // Temporarily map PURCHASE_RETURN -> fake types for old renderLedger? No bro, we call old then fix totals below is complex.
-    // Instead: if any PURCHASE_RETURN exists, old ledger will ignore it (good, no wrong OUT bro). We add it manually below.
     var r = _oldRenderLedger ? _oldRenderLedger() : null;
     try{
       var f = window.ledFilter;
@@ -3419,13 +3416,12 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
         if(h.type !== 'PURCHASE_RETURN') return;
         if((f === 'cash' && h.detail.includes('CASH')) || (f === 'bank' && h.detail.includes('BANK'))) extraIn += Math.abs(h.amount);
         if(f === 'debit' && h.detail.includes('DEBIT')) extraOut += Math.abs(h.amount);
-        if(f === 'profit') extraIn += Math.abs(h.amount); // refund = less purchase = profit up bro
+        if(f === 'profit') extraIn += Math.abs(h.amount);
       });
       if(extraIn || extraOut){
         var el = document.getElementById('ledgerSummary');
         if(el){
           var txt = el.innerHTML;
-          // Just note bro, main ledger no longer shows Purchase Return as wrong OUT bro
           el.innerHTML = txt + ' | + PurchReturn IN $' + extraIn.toFixed(2) + ' OUT $' + extraOut.toFixed(2);
         }
       }
@@ -3433,7 +3429,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     return r;
   };
 
-  console.log('FIX-RETURN-ONLY ON - SALES UNTOUCHED');
+  console.log('FIX-RETURN-ONLY ON - SALES UNTOUCHED - DECIMAL FIXED');
 })();
 </script>
   <script>
