@@ -2822,18 +2822,15 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   if(window._manualDateOnly) return; window._manualDateOnly = true;
   function todayLocal(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
   window.manualDate = localStorage.getItem('TERIKANO_MANUAL_DATE') || '';
-  // Default = HIDE. Only show if you pressed Show last time.
   var showBar = localStorage.getItem('TERIKANO_DATE_BAR_SHOW') === '1';
   function addDateBar(){
     if(document.getElementById('manualDateBar')) return;
     var app=document.getElementById('mainApp')||document.body;
-    // Small toggle button - always visible at top
     var toggle = document.createElement('div');
     toggle.id = 'manualDateToggle';
     toggle.style.cssText = 'text-align:center;margin:6px;';
     toggle.innerHTML = '<button id="manualDateToggleBtn" style="padding:6px 14px;background:#ff9800;color:#fff;border:none;border-radius:20px;font-weight:bold;font-size:13px;">📅 Show Entry Date</button>';
     app.insertBefore(toggle, app.firstChild);
-    // The big bar - HIDDEN by default
     var bar=document.createElement('div'); bar.id='manualDateBar';
     bar.style.cssText = 'background:#fff3cd;border:2px solid #ff9800;padding:10px;border-radius:10px;margin:10px;text-align:center;font-weight:bold;display:'+(showBar?'block':'none')+';';
     bar.innerHTML = '📅 ENTRY DATE: <input type="date" id="manualDateInput" style="padding:8px;font-size:16px;font-weight:bold;"> <button id="manualDateBackBtn" style="padding:8px 12px;background:#4caf50;color:#fff;border:none;border-radius:8px;font-weight:bold;">Back to Today</button> <button id="manualDateHideBtn" style="padding:8px 12px;background:#999;color:#fff;border:none;border-radius:8px;font-weight:bold;">Hide ▲</button><div id="manualDateLabel" style="font-size:13px;margin-top:5px;"></div>';
@@ -2855,8 +2852,27 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   var _origAddHist=window.addHist;
   if(typeof _origAddHist==='function'){
     window.addHist=function(t,d,a){
+      var beforeLen = window.history ? window.history.length : 0;
       var r=_origAddHist(t,d,a);
-      try{ if(window.manualDate&&window.history&&window.history.length>0){ window.history[0].date=window.manualDate; if(window.history[0]._ts) window.history[0]._ts=Date.now(); if(window.save) window.save(); if(window.renderHist) window.renderHist(); if(window.renderLedger) window.renderLedger(); } }catch(e){}
+      try{
+        if(window.manualDate && window.history && window.history.length>0){
+          var entry = null;
+          if(window.history.length > beforeLen){
+            if((window.history[0].detail||'')===d) entry = window.history[0];
+            else entry = window.history[window.history.length-1];
+          } else { entry = window.history[0]; }
+          if(entry){
+            entry.date = window.manualDate;
+            entry.time = window.manualDate;
+            entry._ts = new Date(window.manualDate+'T12:00:00').getTime();
+            entry.manualDate = true;
+          }
+          if(window.save) window.save();
+          if(window.renderHist) window.renderHist();
+          if(window.renderLedger) window.renderLedger();
+          if(window.render) window.render();
+        }
+      }catch(e){}
       return r;
     };
   }
@@ -2867,9 +2883,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 // BRO-PATCH-COMPILED - NOTES KEEP + PURCHASE RETURN BOX ONLY (Customer Return Later)
 (function(){
   if(window._compiledNotesPurchReturn) return; window._compiledNotesPurchReturn = true;
-
-  // ========== PART 1: NOTES FIX - KEEP FROM LAST PATCH ==========
-  // Notes were wiped because cloud empty overwrote phone notes + backup wiped on delete
   var _origApplyNotes = window.applyCloudData;
   window.applyCloudData = function(cloud){
     try{
@@ -2896,9 +2909,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     }catch(e){}
     return _oldDelNote ? _oldDelNote(i) : null;
   };
-
-  // ========== PART 2: PURCHASE RETURN BOX - NO FLICKER, CORRECT FLOW ==========
-  // New box is OUTSIDE render(), so render() can never rebuild it = no flicker
   function findAnchor(){
     var btns = document.querySelectorAll('button');
     for(var i=0;i<btns.length;i++){
@@ -2917,7 +2927,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     box.innerHTML = '<b style="font-size:16px;">↩️ PURCHASE RETURN - WRONG ITEM TO SUPPLIER</b><br><span style="font-size:12px;color:#666;">Stock DOWN, Supplier Refund, Auto Clear - No Flicker bro</span><br><br>'
       + 'Item to Return:<br><select id="prb_item" style="width:90%;padding:10px;font-size:16px;margin:4px;"></select><br>'
       + '<span id="prb_info" style="font-size:12px;color:#1565c0;"></span><br>'
-      + 'Qty to Return:<br><input id="prb_qty" type="number" min="1" value="1" style="width:120px;padding:10px;font-size:18px;text-align:center;"><br><br>'
+      + 'Qty to Return:<br><input id="prb_qty" type="number" min="0.1" step="0.1" value="1" style="width:120px;padding:10px;font-size:18px;text-align:center;"><br><br>'
       + '<button id="prb_btn" style="background:#d32f2f;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">↩️ RETURN TO SUPPLIER</button><br>'
       + '<span id="prb_msg" style="font-size:12px;color:green;"></span>';
     if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
@@ -2954,21 +2964,20 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       var pay = pl ? (pl.pay||pl.payment||'cash') : 'cash';
       var supp = pl ? (pl.supplier||'Wholesaler') : 'Wholesaler';
       var cost = st ? (st.cost||0) : (pl ? (pl.cost||0) : 0);
-      var qty = parseInt(document.getElementById('prb_qty').value)||1;
+      var qty = parseFloat(document.getElementById('prb_qty').value)||1;
       info.innerText = 'Stock: '+(st?st.qty:0)+' | Cost: $'+cost.toFixed(2)+' | Bought: '+pay.toUpperCase()+' from '+supp+' | Refund will be: '+(pay.toLowerCase()==='debit'?'DEBIT DOWN $'+(cost*qty).toFixed(2)+' (no cash)':'CASH/BANK + $'+(cost*qty).toFixed(2));
     }catch(e){}
   }
   document.addEventListener('focusin', function(e){ if(e.target && e.target.id==='prb_item'){ _isSelecting=true; } }, true);
   document.addEventListener('focusout', function(e){ if(e.target && e.target.id==='prb_item'){ setTimeout(function(){ _isSelecting=false; }, 500); } }, true);
   document.addEventListener('change', function(e){ if(e.target && e.target.id==='prb_item'){ _isSelecting=true; setTimeout(function(){ _isSelecting=false; }, 1000); updateInfo(); } }, true);
-
   function doPurchReturn(){
     try{
       var sel = document.getElementById('prb_item');
       var qtyEl = document.getElementById('prb_qty');
       var msg = document.getElementById('prb_msg');
       var name = sel ? sel.value : '';
-      var qty = qtyEl ? (parseInt(qtyEl.value)||0) : 0;
+      var qty = qtyEl ? (parseFloat(qtyEl.value)||0) : 0;
       if(!name){ alert('Select wrong item to return bro'); return; }
       if(!qty || qty<=0){ alert('Enter qty bro'); return; }
       var st = getStockList();
@@ -2985,9 +2994,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       var total = cost * qty;
       var isDebit = (pay==='debit' || pay==='credit' || pay==='on credit' || pay==='supplier');
       if(!confirm('PURCHASE RETURN TO SUPPLIER?\n\n'+qty+' x '+name+'\nCost $'+cost.toFixed(2)+' x '+qty+' = $'+total.toFixed(2)+'\nBought on: '+pay.toUpperCase()+' from '+supp+'\n\nStock will go DOWN by '+qty+'\n'+(isDebit ? 'DEBITS will go DOWN by $'+total.toFixed(2)+' (you owe less, no cash)' : 'Cash/Bank will go UP by $'+total.toFixed(2)+' (supplier refunds)')+'\n\nOK bro?')) return;
-      // A. Stock DOWN
       found.qty -= qty;
-      // B. Money flow - CORRECT
       if(isDebit){
         var reduced = 0;
         try{
@@ -3015,12 +3022,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           try{ wallet = window.wallet; }catch(e){}
         }
       }
-      // C. PurchaseLog qty DOWN
       try{ if(purchEntry) purchEntry.qty = Math.max(0,(purchEntry.qty||0)-qty); }catch(e){}
-      // D. Ledger
       if(typeof addHist==='function') addHist('RETURN','Purchase Return to Supplier: '+qty+' x '+name+' from '+supp+' - Refund $'+total.toFixed(2)+' ('+(isDebit?'DEBIT DOWN':' '+pay.toUpperCase()+' REFUND')+')', isDebit ? 0 : total);
       try{ if(window.history&&window.history.length) window.history[0]._ts=Date.now(); }catch(e){}
-      // E. AUTO CLEAR
       if(qtyEl) qtyEl.value='1';
       if(sel) sel.selectedIndex=0;
       if(msg) msg.innerText='✅ Returned '+qty+' x '+name+' - Form auto cleared bro';
@@ -3047,14 +3051,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     try{
       document.querySelectorAll('button').forEach(function(b){
         var t = (b.innerText||'').trim();
-        // Old ones in Items Bought: "RETURN - Karatin", "RETURN - Bentin"
-        // New one is "RETURN TO SUPPLIER" - DO NOT hide that one
         if(t.indexOf('RETURN -')===0 || t.indexOf('🗑️ RETURN -')!==-1){
           b.style.display = 'none';
-          // Also hide its parent card? No bro, keep card, just hide button
-          // So you can still SEE Items Bought, just cannot press wrong old button
         }
-        // Also hide any button that says DELETE in Items Bought, if it is the old delete
         if(t.toLowerCase()==='delete' && b.closest('div') && (b.closest('div').innerText||'').indexOf('Items Bought')!==-1){
           b.style.display = 'none';
         }
@@ -3070,27 +3069,22 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 // BRO-COMBINED-MERGE-NET-PURCHASE - ONE CODE, SAME ITEM ADDS UP MINUS RETURNS = NET
 (function(){
   if(window._combinedMergeNet) return; window._combinedMergeNet = true;
-
   function cleanName(n){ return (n||'').trim().toLowerCase(); }
-
   function mergeAndNet(){
     try{
       var changed = false;
-      // 1. Count returns to supplier from History
       var returned = {};
       (window.history||[]).forEach(function(h){
         var d = (h.detail||'')+'';
         if(d.indexOf('Purchase Return to Supplier')!==-1){
-          var m = d.match(/(\d+) x (.+?) from/i);
+          var m = d.match(/(\d+(?:\.\d+)?) x (.+?) from/i);
           if(m){
-            var q = parseInt(m[1])||0;
+            var q = parseFloat(m[1])||0;
             var nm = cleanName(m[2]);
             returned[nm] = (returned[nm]||0) + q;
           }
         }
       });
-
-      // 2. Merge PurchaseLog duplicates into ONE line per item - ADD UP
       var pl = window.purchaseLog||[];
       var by = {}, order = [];
       pl.forEach(function(p){
@@ -3104,7 +3098,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           by[k].total = Number(p.total)|| (Number(p.cost||0)*Number(p.qty||0));
           order.push(k);
         } else {
-          // Same item again - ADD UP
           changed = true;
           by[k].qty += Number(p.qty)||0;
           by[k].total += Number(p.total)|| (Number(p.cost||0)*Number(p.qty||0));
@@ -3117,8 +3110,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           by[k].time = p.time||by[k].time;
         }
       });
-
-      // 3. Subtract returns - NET = Purchase - Return
       Object.keys(returned).forEach(function(k){
         if(by[k] && returned[k]){
           by[k].qty = Math.max(0, by[k].qty - returned[k]);
@@ -3126,9 +3117,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           changed = true;
         }
       });
-
-      // 4. Special fix for your photo bro - Karatin all returned via old button, no History
-      // Stock 0 + No Sale + Purchase >0 = must be 0, otherwise old 1 keeps adding to new Stock
       var st = window.stock||[];
       var stockBy = {};
       st.forEach(function(s){ stockBy[cleanName(s.name||'')] = Number(s.qty)||0; });
@@ -3138,22 +3126,18 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
         by['karatin'].total = 0;
         changed = true;
       }
-
       if(changed){
         var merged = order.map(function(k){ return by[k]; });
         window.purchaseLog = merged;
         try{ purchaseLog = merged; }catch(e){}
         try{ localStorage.setItem('purchaseLog', JSON.stringify(merged)); }catch(e){}
       }
-
-      // 5. Merge Stock duplicates too - same item adds up
       var byS = {}, orderS = [], changedS = false;
       st.forEach(function(s){
         var k = cleanName(s.name||''); if(!k) return;
         if(!byS[k]){ byS[k]=JSON.parse(JSON.stringify(s)); orderS.push(k); }
         else { changedS = true; byS[k].qty = (Number(byS[k].qty)||0)+(Number(s.qty)||0); if(s.cost) byS[k].cost=s.cost; if(s.sell) byS[k].sell=s.sell; }
       });
-      // If Karatin Purchase is 0, Stock Karatin must be 0 too - stop old 1 adding to new Stock
       if(by['karatin'] && by['karatin'].qty===0 && byS['karatin']){
         if(byS['karatin'].qty!==0){ byS['karatin'].qty = 0; changedS = true; }
       }
@@ -3163,7 +3147,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
         try{ stock = mergedS; }catch(e){}
         changed = true;
       }
-
       if(changed){
         if(window.save) window.save();
         if(window.render) window.render();
@@ -3172,22 +3155,15 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       return changed;
     }catch(e){ return false; }
   }
-
-  // Clean existing duplicates + fix Karatin to 0
   setTimeout(mergeAndNet, 2000);
   setTimeout(mergeAndNet, 5000);
-
-  // Hook save - every save merges first, so Cloud cannot bring back duplicates
   var _origSave = window.save;
   if(typeof _origSave==='function' && !_origSave.__combinedMerge){
     var _newSave = function(){ mergeAndNet(); return _origSave.apply(this, arguments); };
     _newSave.__combinedMerge = true;
     window.save = _newSave;
   }
-
-  // Keep clean every 5 sec
   setInterval(mergeAndNet, 5000);
-
   console.log('COMBINED MERGE + NET ON - SAME ITEM ADDS UP MINUS RETURNS');
 })();
 </script>
