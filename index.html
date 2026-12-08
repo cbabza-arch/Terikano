@@ -4022,98 +4022,86 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('SYNC WALLETS V2 ON BRO');
 })();
 </script>
-  <script>
-// BRO-FIX-CHART-NET-FROM-HISTORY - CHART = SOLD - RETURNED, CART IGNORED BRO
+<script>
+// BRO-FIX-CHART-DECIMAL-V2 - FIX 2.5 -> 5 BUG BRO
 (function(){
-  if(window._fixChartNet) return; window._fixChartNet = true;
-
-  function parseQty(detail){
-    // Detail like "5 x Bentin" or "RETURN 5 x Bentin - CASH" or "2.5 x Bentin"
-    var m = (detail||'').match(/(\d+(?:\.\d+)?)\s*x\s*([^\-\n]+)/i);
-    if(!m) return null;
-    return { qty: parseFloat(m[1]), name: m[2].trim().split(' - ')[0].trim() };
-  }
+  if(window._fixChartDec) return; window._fixChartDec = true;
 
   function calcNet(){
-    var counts = {}; // name -> {qty, amount}
+    var counts = {};
     var hist = window.history || [];
     hist.forEach(function(h){
       if(!h) return;
-      // Only today? No bro, chart is all-time? Use all history bro, same as before bro
-      // If your chart is Today only bro, change to filter by todayStr() bro
-      var p = parseQty(h.detail||'');
-      if(!p) return;
-      var key = p.name.toLowerCase();
-      if(!counts[key]) counts[key] = { name: p.name, qty: 0, amount: 0 };
-      if(h.type === 'SALE' || h.type === 'CREDIT' || h.type === 'TIPS'){
-        counts[key].qty += p.qty;
+      // Detail like "2.5 x Bentin" bro
+      var m = (h.detail||'').match(/(\d+(?:\.\d+)?)\s*x\s*([^\-\n]+)/i);
+      if(!m) return;
+      var qty = parseFloat(m[1]);
+      var name = m[2].trim().split(' - ')[0].trim();
+      var key = name.toLowerCase();
+      if(!counts[key]) counts[key] = {name:name, qty:0, amount:0};
+      if(h.type === 'SALE'){
+        counts[key].qty += qty;
         counts[key].amount += Math.abs(h.amount||0);
       } else if(h.type === 'RETURN'){
-        // Customer return bro - DOWN bro
-        counts[key].qty -= p.qty;
+        counts[key].qty -= qty;
         counts[key].amount -= Math.abs(h.amount||0);
       }
-      // PURCHASE_RETURN ignored bro - that's supplier, not customer bro
-    });
-    // Remove <=0 bro
-    Object.keys(counts).forEach(function(k){
-      if(counts[k].qty <= 0.001) delete counts[k];
+      // CREDIT / TIPS NOT counted here bro, to avoid double bro - SALE only bro
     });
     return counts;
   }
 
-  function fixChartDisplay(){
+  function fixDisplay(){
     try{
       var counts = calcNet();
-      // Find Most Selling cards bro - they contain "pcs" and "$" bro
-      var all = document.querySelectorAll('div, p, span');
+      window._chartNet = counts;
+      // Fix the "Top: 1. BENTIN - 5 pcs - $5.00" text bro
+      var all = document.querySelectorAll('div, p, span, li');
       all.forEach(function(el){
-        var t = (el.innerText||'');
-        // Must be small card bro, not whole page bro
-        if(el.children.length > 3) return;
-        if(t.length > 120) return;
-        // Looks like "Bentin 134 pcs - $258" bro
-        if(t.toLowerCase().indexOf('pcs') === -1) return;
-        // Get name bro = first word(s) before number bro
-        var m = t.match(/^([A-Za-z ]+?)\s*(\d+(?:\.\d+)?)\s*pcs/i);
+        var t = el.innerText||'';
+        if(t.indexOf('pcs')===-1) return;
+        if(el.children.length > 2) return;
+        // Match "1. BENTIN - 5 pcs - $5.00" bro, with 1. in front bro
+        var m = t.match(/(?:\d+\.\s*)?([A-Za-z ]+?)\s*-\s*(\d+(?:\.\d+)?)\s*pcs\s*-\s*\$([\d,\.]+)/i);
         if(!m) return;
         var name = m[1].trim();
         var key = name.toLowerCase();
-        if(!counts[key]) {
-          // Item fully returned bro -> show 0 bro
-          // Don't hide, just set to 0 bro so you see it bro
-          return;
-        }
+        if(!counts[key]) return;
         var correctQty = counts[key].qty;
         var correctAmt = counts[key].amount;
-        // Only fix if wrong bro, to avoid flicker bro
+        // 2.5 bro, not 5 bro
         if(Math.abs(parseFloat(m[2]) - correctQty) > 0.001){
           el.innerHTML = el.innerHTML.replace(/(\d+(?:\.\d+)?)\s*pcs/i, correctQty + ' pcs');
           el.innerHTML = el.innerHTML.replace(/\$[\d,\.]+/, '$' + correctAmt.toFixed(2));
-          // If qty is inside <b> bro, fix b too bro
-          var b = el.querySelector('b');
-          // Leave b, innerHTML already fixed bro
         }
       });
-      // Save for debug bro
-      window._chartNet = counts;
+      // Also fix the bar label "5 pcs" above bar bro
+      all.forEach(function(el){
+        var t = (el.innerText||'').trim();
+        if(/^(\d+(?:\.\d+)?)\s*pcs$/i.test(t) && el.children.length===0){
+          var keys = Object.keys(counts);
+          if(keys.length===1){
+            var c = counts[keys[0]];
+            if(Math.abs(parseFloat(t) - c.qty) > 0.001) el.innerText = c.qty + ' pcs';
+          }
+        }
+      });
     }catch(e){}
   }
 
-  // Run after every render bro
-  var _origDash = window.renderDashboard;
-  if(typeof _origDash === 'function' && !window._dashChartPatched){
-    window._dashChartPatched = true;
+  // Hook renderDashboard bro
+  var _orig = window.renderDashboard;
+  if(typeof _orig==='function' && !window._dashDecPatched){
+    window._dashDecPatched = true;
     window.renderDashboard = function(){
-      var r = _origDash.apply(this, arguments);
-      setTimeout(fixChartDisplay, 100);
+      var r = _orig.apply(this, arguments);
+      setTimeout(fixDisplay, 150);
       return r;
     };
   }
-  document.addEventListener('click', function(){ setTimeout(fixChartDisplay, 300); setTimeout(fixChartDisplay, 1000); });
-  setInterval(fixChartDisplay, 1000);
-  setTimeout(fixChartDisplay, 1500);
-  console.log('CHART NET FROM HISTORY ON BRO - CART IGNORED, RETURN DOWN');
+  setInterval(fixDisplay, 1000);
+  document.addEventListener('click', function(){ setTimeout(fixDisplay, 300); setTimeout(fixDisplay, 1000); });
+  console.log('CHART DECIMAL V2 ON BRO - 2.5 stays 2.5');
 })();
 </script>
 </body>
