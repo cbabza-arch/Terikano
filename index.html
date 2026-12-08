@@ -3168,13 +3168,31 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
 <script>
-// NOTEPAD V6 SINGLE - NO STACKING - NO FLICKER - ANTI 3x BRO - 1 COPY ONLY
+// NOTEPAD V6 SINGLE - COMBINED - SHOW FIX INSIDE - 1 COPY ONLY BRO
 (function(){
   if(window._notepadV6) return; window._notepadV6=true;
   var CLOUD_REF='shop_new_notepad';
   function saveCloud(l){ try{ if(window.firebase) firebase.database().ref(CLOUD_REF).set({notes:l,updatedAt:Date.now()}); }catch(e){} }
   function loadCloud(cb){ try{ if(!window.firebase){ if(cb) cb([]); return; } firebase.database().ref(CLOUD_REF).once('value').then(function(s){ var v=s.val(); var l=(v&&v.notes)?v.notes:(Array.isArray(v)?v:[]); if(cb) cb(l); }).catch(function(){ if(cb) cb([]); }); }catch(e){ if(cb) cb([]); } }
-  function isLoggedIn(){ try{ var m=document.getElementById('mainApp'); if(!m) return false; return !m.classList.contains('hidden'); }catch(e){ return false; } }
+  function isLoggedIn(){
+    try{
+      var pwd = document.querySelector('input[type="password"]');
+      if(pwd && pwd.offsetParent!==null) return false;
+      var btns = document.querySelectorAll('button');
+      for(var j=0;j<btns.length;j++){
+        if(btns[j].offsetParent!==null && (btns[j].innerText||'').trim().toLowerCase()==='login') return false;
+      }
+      var all = document.querySelectorAll('div, h1, h2, h3, p, b');
+      for(var i=0;i<all.length;i++){
+        var el = all[i];
+        if(el.offsetParent===null) continue;
+        if((el.innerText||'').trim()==='Who are you bro?'){
+          if(!el.closest('#newNotepadBox')) return false;
+        }
+      }
+      return true;
+    }catch(e){ return false; }
+  }
   function build(){
     if(document.getElementById('newNotepadBox')) return;
     var box=document.createElement('div'); box.id='newNotepadBox';
@@ -3217,7 +3235,10 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   window._delCloudNote=function(i){ if(!confirm('Delete?')) return; loadCloud(function(l){ l.splice(i,1); saveCloud(l); window._cloudNotes=l; renderList(l); }); };
   function checkLogin(){
     var b=document.getElementById('newNotepadBox'); if(!b) return;
-    if(isLoggedIn()){ b.style.display='block'; if(!window._npLoaded){ window._npLoaded=true; loadCloud(function(l){ window._cloudNotes=l; renderList(l); }); } } else { b.style.display='none'; }
+    if(isLoggedIn()){
+      b.style.display='block';
+      if(!window._npLoaded){ window._npLoaded=true; loadCloud(function(l){ window._cloudNotes=l; renderList(l); }); }
+    } else { b.style.display='none'; }
   }
   function addOwe(ch,name,tot,giv){
     if(!ch||ch<=0.009) return;
@@ -3260,7 +3281,8 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     addOwe(ch,nm,tot,giv);
   },true);
   setTimeout(build,1500);
-  console.log('NOTEPAD V6 SINGLE NO-FLICKER - ANTI 3x - 1 COPY ONLY');
+  setInterval(function(){ var b=document.getElementById('newNotepadBox'); if(!b) build(); else checkLogin(); }, 1000);
+  console.log('NOTEPAD V6 SINGLE COMBINED - SHOW FIX INSIDE');
 })();
 </script>
   <script>
