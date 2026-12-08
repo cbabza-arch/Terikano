@@ -3259,7 +3259,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       if(!window._npLoaded){ window._npLoaded=true; loadCloud(function(l){ window._cloudNotes=l; renderList(l); }); }
     } else { b.style.display='none'; }
   }
-  function addOwe(ch,name,tot,giv){
+    function addOwe(ch,name,tot,giv){
     if(!ch||ch<=0.009) return;
     var _key=ch.toFixed(2)+'|'+(name||'').toLowerCase()+'|'+tot.toFixed(2);
     if(window._lastOweKey===_key && (Date.now()-window._lastOweTime)<10000) return;
@@ -3269,21 +3269,8 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
     loadCloud(function(l){ if(l.length&&l[0].text===txt) return; l.unshift({text:txt,date:d}); saveCloud(l); window._cloudNotes=l; renderList(l); setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n'+txt); },800); });
   }
-  function autoNoteChange(detail){
-    if(!detail) return;
-    if(window._lastChangeKey===detail && (Date.now()-window._lastChangeTime)<5000) return;
-    window._lastChangeKey=detail; window._lastChangeTime=Date.now();
-    var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
-    var txt='🔄 CHANGE - '+d+' - '+detail;
-    loadCloud(function(l){ if(l.length&&l[0].text===txt) return; l.unshift({text:txt,date:d}); saveCloud(l); window._cloudNotes=l; renderList(l); });
-  }
-  var _origAddHist=window.addHist;
-  if(typeof _origAddHist==='function' && !_origAddHist.__npV6Auto){
-    var _newAddHist=function(t,d,a){ var r=_origAddHist.apply(this,arguments); try{ if(d) autoNoteChange(d); }catch(e){} return r; };
-    _newAddHist.__npV6Auto=true; window.addHist=_newAddHist;
-  }
-  function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }
-  document.addEventListener('click',function(e){
+
+  function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
     if(window._oweBusy) return;
     var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return;
     if((btn.innerText||'').toLowerCase().indexOf('checkout')===-1) return;
