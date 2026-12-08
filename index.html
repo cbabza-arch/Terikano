@@ -1578,7 +1578,7 @@ window.clearData = window.resetData = window.clearAllData = clearAllData;
     if(period==='week'){ start=new Date(now); start.setDate(now.getDate()-7); }
     if(period==='month') start=new Date(now.getFullYear(),now.getMonth(),1);
     var list=[]; try{ if(typeof history!=='undefined') list=list.concat(history); }catch(e){}
-    list.forEach(function(h){ var d=h.detail||''; var dt=new Date(h.date||h.time||Date.now()); if(start && dt<start) return; if(!/sold/i.test(d)) return; var m=d.match(/(\d+)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(!m) return; var nm=m[2].trim(); var q=parseFloat(m[1])||1; if(!map[nm]) map[nm]={qty:0,total:0}; map[nm].qty+=q; map[nm].total+=Math.abs(h.amount||0); });
+    list.forEach(function(h){ var d=h.detail||''; var dt=new Date(h.date||h.time||Date.now()); if(start && dt<start) return; var isRet=/RETURN/i.test(d); if(!/sold/i.test(d) && !isRet) return; var m=d.match(/(\d+(?:\.\d+)?)\s*x\s+(.+?)(?:\s+from|\s+to|\s+-|$)/i); if(!m) return; var nm=m[2].trim(); var q=parseFloat(m[1])||1; if(!map[nm]) map[nm]={qty:0,total:0}; if(isRet){ map[nm].qty-=q; map[nm].total-=Math.abs(h.amount||0); } else { map[nm].qty+=q; map[nm].total+=Math.abs(h.amount||0); } });
     var arr=Object.keys(map).map(function(k){return {name:k,qty:map[k].qty,total:map[k].total};}); arr.sort(function(a,b){return b.qty-a.qty;}); arr=arr.slice(0,5);
     var cv=document.getElementById('bestChart'); if(!cv) return; var ctx=cv.getContext('2d'); ctx.clearRect(0,0,cv.width,cv.height); var le=document.getElementById('bestList');
     if(!arr.length){ ctx.fillStyle='#000'; ctx.font='16px sans-serif'; ctx.fillText('No sales',20,110); le.innerHTML='No sales'; return; }
