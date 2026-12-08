@@ -3167,30 +3167,25 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('COMBINED MERGE + NET ON - SAME ITEM ADDS UP MINUS RETURNS');
 })();
 </script>
-  <script>
-// BRO-PATCH-NOTEPAD-V4-CLOUD-ONLY - CLOUD FIRST + HIDE BEFORE LOGIN CORRECTLY
+<script>
+// BRO-PATCH-NOTEPAD-V4-CLOUD-ONLY - CLOUD FIRST + HIDE BEFORE LOGIN CORRECTLY - FIXED AUTO SAVE + AUTO NOTE CHANGE BRO
 (function(){
   if(window._notepadV4Cloud) return; window._notepadV4Cloud = true;
   var CLOUD_REF = 'shop_new_notepad';
-  var DRAFT_KEY = 'terikano_new_notepad_draft_v1'; // Draft only, real notes are Cloud only bro
-
+  var DRAFT_KEY = 'terikano_new_notepad_draft_v1';
   function isLoggedInCorrect(){
     try{
-      // CORRECT CHECK: If "Who are you bro?" login text is visible on screen, NOT logged in
       var all = document.querySelectorAll('div, h1, h2, h3, p, b');
       for(var i=0;i<all.length;i++){
         var el = all[i];
-        if(el.offsetParent===null) continue; // hidden, skip
+        if(el.offsetParent===null) continue;
         var t = (el.innerText||'').trim();
         if(t==='Who are you bro?' || t.indexOf('Who are you bro?')!==-1){
-          // Check if this is the login heading, not inside Notepad
-          if(!el.closest('#newNotepadBox')) return false; // Login screen visible = NOT logged in
+          if(!el.closest('#newNotepadBox')) return false;
         }
       }
-      // Also: if password input visible, NOT logged in
       var pwd = document.querySelector('input[type="password"]');
       if(pwd && pwd.offsetParent!==null) return false;
-      // Also: if Login button visible, NOT logged in
       var btns = document.querySelectorAll('button');
       for(var j=0;j<btns.length;j++){
         if(btns[j].offsetParent!==null && (btns[j].innerText||'').trim().toLowerCase()==='login') return false;
@@ -3215,7 +3210,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       }).catch(function(){ if(cb) cb([]); });
     }catch(e){ if(cb) cb([]); }
   }
-  // Live listen Cloud - if another phone adds note, this phone auto updates
   function listenCloud(){
     try{
       if(window.firebase) firebase.database().ref(CLOUD_REF).on('value', function(snap){
@@ -3226,7 +3220,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       });
     }catch(e){}
   }
-
   function build(){
     if(document.getElementById('newNotepadBox')) return;
     var box = document.createElement('div');
@@ -3243,11 +3236,18 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     document.getElementById('np_add').onclick = addNoteNew;
     var inp = document.getElementById('np_input');
     var _t = null;
+    var _autoT = null;
     inp.addEventListener('input', function(){
       var d = document.getElementById('np_draft');
-      if(d) d.innerText = '💾 Typing...';
+      if(d) d.innerText = '💾 Typing... will auto save in 1.5 sec bro';
       clearTimeout(_t);
+      clearTimeout(_autoT);
       _t = setTimeout(function(){ try{ localStorage.setItem(DRAFT_KEY, inp.value); }catch(e){} if(d) d.innerText = inp.value ? '💾 Draft auto saved bro ✅' : ''; }, 500);
+      // FIX BRO: Write directly = auto save inside bro, no need to press ADD bro
+      _autoT = setTimeout(function(){
+        var v = inp.value.trim();
+        if(v) addNoteNew();
+      }, 1500);
     });
     inp.addEventListener('keypress', function(e){ if(e.key==='Enter'){ addNoteNew(); } });
     try{
@@ -3260,9 +3260,12 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     var inp = document.getElementById('np_input');
     var msg = document.getElementById('np_msg');
     var txt = inp ? inp.value.trim() : '';
-    if(!txt){ alert('Type note first bro'); return; }
+    if(!txt){ return; }
     loadFromCloud(function(list){
-      list.unshift({text: txt, date: new Date().toLocaleString()});
+      // Don't double save same text bro if auto-save fired twice bro
+      if(list.length && list[0].text===txt) { if(inp) inp.value=''; try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} return; }
+      var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
+      list.unshift({text: txt, date: dateStr});
       saveToCloud(list);
       window._cloudNotesList = list;
       if(inp) inp.value = '';
@@ -3345,10 +3348,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       });
     }catch(e){}
   }
-  // NO COINS - Cloud version
   function addOweNote(change, name, total, given){
     if(!change || change <= 0.009) return;
-    var dateStr = new Date().toLocaleString();
+    var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
     var cust = (name||'').trim() || 'Customer - NO NAME';
     var txt = '💰 OWE CHANGE $' + change.toFixed(2) + ' to ' + cust + ' - ' + dateStr + ' - Sale $' + total.toFixed(2) + ', Paid $' + given.toFixed(2) + ' - NO COINS';
     loadFromCloud(function(list){
@@ -3359,6 +3361,32 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       renderList(list);
       setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n' + txt); }, 800);
     });
+  }
+  // FIX BRO: AUTO NOTE ANY CHANGE - customer change with date bro
+  function autoNoteChange(detail){
+    if(!detail) return;
+    var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
+    var txt = '🔄 CHANGE - ' + dateStr + ' - ' + detail;
+    loadFromCloud(function(list){
+      if(list.length && list[0].text===txt) return;
+      list.unshift({text: txt, date: dateStr});
+      saveToCloud(list);
+      window._cloudNotesList = list;
+      renderList(list);
+    });
+  }
+  // Hook addHist bro - any sale / purchase / return / customer change bro auto notes bro
+  var _origAddHist2 = window.addHist;
+  if(typeof _origAddHist2==='function' && !_origAddHist2.__notepadAuto){
+    var _newAddHist = function(t,d,a){
+      var r = _origAddHist2.apply(this, arguments);
+      try{ if(d) autoNoteChange(d); }catch(e){}
+      return r;
+    };
+    _newAddHist.__notepadAuto = true;
+    // Don't overwrite if manual date already wrapped it bro - it will chain bro
+    // We keep original chain bro: if addHist already wrapped, this still works bro because _origAddHist2 is current one bro
+    window.addHist = _newAddHist;
   }
   function findNoCoinsCheckbox(){
     var all = document.querySelectorAll('input[type="checkbox"]');
@@ -3392,7 +3420,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     }
     addOweNote(v.change, v.name, v.total, v.given);
   }, true);
-
   setTimeout(build, 1500);
   setTimeout(build, 4000);
   setTimeout(listenCloud, 2000);
@@ -3401,7 +3428,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     if(!b) build(); else { checkLogin(); }
     hideOld();
   }, 2000);
-  console.log('NOTEPAD V4 CLOUD ONLY ON');
+  console.log('NOTEPAD V4 CLOUD ONLY ON - AUTO SAVE + AUTO NOTE CHANGE FIXED');
 })();
 </script>
   <style>div:has(input[placeholder="Write note..."]) { display:none !important; }</style>
@@ -4080,135 +4107,5 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('CHART DECIMAL V2 ON BRO - 2.5 stays 2.5');
 })();
 </script>
-  <script>
-// BRO-NOTEPAD - AUTO SAVE + DELETE BTN + AUTO NOTE CHANGE WITH DATE - ALONE BRO
-(function(){
-  if(window._notepadFull) return; window._notepadFull = true;
-
-  function todayStr(){
-    var d = window.manualDate ? new Date(window.manualDate+'T12:00:00') : new Date();
-    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  }
-
-  function backupNotes(){
-    try{
-      if(window.notes) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes));
-    }catch(e){}
-  }
-
-  function saveNotes(){
-    try{
-      backupNotes();
-      try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes: window.notes||[], updatedAt: Date.now()}); }catch(e){}
-      if(window.save) window.save();
-    }catch(e){}
-  }
-
-  // 1. DELETE BUTTON BRO - add next to Notepad textarea bro
-  function addDeleteBtn(){
-    try{
-      if(document.getElementById('notepadDeleteBtn')) return;
-      var areas = document.querySelectorAll('textarea');
-      for(var i=0;i<areas.length;i++){
-        var a = areas[i];
-        var id = (a.id||'').toLowerCase();
-        var ph = (a.placeholder||'').toLowerCase();
-        if(id.indexOf('note')!==-1 || ph.indexOf('note')!==-1){
-          var btn = document.createElement('button');
-          btn.id = 'notepadDeleteBtn';
-          btn.innerText = '🗑️ Delete Note';
-          btn.style.cssText = 'background:#d32f2f;color:#fff;padding:8px 14px;border:none;border-radius:8px;font-weight:bold;margin:6px;';
-          btn.onclick = function(){
-            if(!confirm('Delete this note bro?')) return;
-            try{
-              // Clear textarea bro
-              a.value = '';
-              // Clear notes array bro
-              if(window.notes && window.notes.length){
-                // Delete last note bro, or all if only 1 bro
-                window.notes = [];
-                try{ notes = []; }catch(e){}
-              }
-              localStorage.removeItem('terikano_notes_backup');
-              try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes: [], updatedAt: Date.now()}); }catch(e){}
-              if(window.save) window.save();
-              if(window.render) window.render();
-              alert('Note deleted bro ✅');
-            }catch(e){ alert('Delete fail: '+e.message); }
-          };
-          a.parentNode.insertBefore(btn, a.nextSibling);
-          break;
-        }
-      }
-    }catch(e){}
-  }
-
-  // 2. WRITE DIRECTLY = AUTO SAVE BRO
-  var _t = null;
-  document.addEventListener('input', function(e){
-    try{
-      var el = e.target;
-      if(el.tagName==='TEXTAREA' || (el.id||'').toLowerCase().indexOf('note')!==-1){
-        clearTimeout(_t);
-        _t = setTimeout(function(){
-          // Sync textarea to window.notes bro
-          try{
-            if(window.notes !== undefined){
-              // If notes is array of strings bro
-              if(Array.isArray(window.notes)){
-                if(window.notes.length===0) window.notes = [el.value];
-                else window.notes[window.notes.length-1] = el.value;
-              }
-            }
-          }catch(e){}
-          saveNotes();
-          console.log('Notepad auto saved bro: '+todayStr());
-        }, 800);
-      }
-    }catch(e){}
-  }, true);
-
-  // 3. AUTO NOTE THE CHANGE BRO - with date bro
-  var _lastHistLen = window.history ? window.history.length : 0;
-  var _origSave2 = window.save;
-  if(typeof _origSave2==='function' && !_origSave2.__notepadAutoNote){
-    var _newSave2 = function(){
-      try{
-        var newLen = window.history ? window.history.length : 0;
-        if(newLen > _lastHistLen && window.history && window.history.length){
-          var h = window.history[0].detail===window.history[window.history.length-1].detail ? window.history[0] : window.history[window.history.length-1];
-          // Find newest bro
-          var newest = window.history[window.history.length-1];
-          if(window.history[0] && window.history[0].detail && newLen>0){
-            // history is newest first in your app bro, use [0]
-            newest = window.history[0];
-          }
-          var changeText = '['+todayStr()+'] ' + (newest.detail||newest.type||'Change');
-          if(window.notes === undefined) window.notes = [];
-          if(Array.isArray(window.notes)){
-            // Don't duplicate same change bro
-            if(window.notes[window.notes.length-1] !== changeText){
-              // Keep your typed note bro, add change as new line bro
-              // If last note is your typing bro, append change bro
-              window.notes.push(changeText);
-              backupNotes();
-            }
-          }
-        }
-        _lastHistLen = newLen;
-      }catch(e){}
-      return _origSave2.apply(this, arguments);
-    };
-    _newSave2.__notepadAutoNote = true;
-    window.save = _newSave2;
-  }
-
-  setInterval(addDeleteBtn, 2000);
-  setTimeout(addDeleteBtn, 1500);
-  setInterval(backupNotes, 3000);
-
-  console.log('NOTEPAD FULL ON - AUTO SAVE + DELETE + AUTO NOTE CHANGE WITH DATE');
-})();
-</script>
-</body>
+  </body>
 </html>
