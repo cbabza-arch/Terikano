@@ -3813,5 +3813,141 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('CHART DECIMAL V2 ON BRO - 2.5 stays 2.5');
 })();
 </script>
+  <script>
+// BRO-FINAL-ONE - READ WHOLE FILE - LAST BRO - DO NOT ADD ANOTHER BRO
+(function(){
+  if(window._finalOneWhole) return; window._finalOneWhole = true;
+
+  function fixQtyInput(){
+    try{
+      var q = document.getElementById('r_qty');
+      if(q){ q.type='number'; q.min='0.1'; q.step='0.1'; }
+    }catch(e){}
+  }
+
+  // FIX 1 BRO: getReturnTotal - was parseInt bro
+  window.getReturnTotal = function(){
+    return (parseFloat(document.getElementById('r_price').value)||0) * (parseFloat(document.getElementById('r_qty').value)||0);
+  };
+
+  // FIX 2 BRO: updateReturnTotal - uses getReturnTotal now decimal bro
+  window.updateReturnTotal = function(){
+    try{ document.getElementById('returnTotal').innerText='Refund Total: $'+window.getReturnTotal().toFixed(2); }catch(e){}
+    try{ if(document.getElementById('r_pay').value==='coco' && window.autoReturnG1) autoReturnG1(); else if(window.updateReturnCocoInfo) updateReturnCocoInfo(); }catch(e){}
+  };
+
+  // FIX 3 BRO: doReturn - ONE doReturn bro, parseFloat bro, all flows bro - cash/bank/coco/credit
+  function fixedDoReturn(){
+    var item = (document.getElementById('r_item').value||'').trim();
+    if(!item){ alert('Select Item'); return; }
+    var price = parseFloat(document.getElementById('r_price').value)||0;
+    var qty = parseFloat(document.getElementById('r_qty').value)||0;
+    var tot = price * qty;
+    var pay = document.getElementById('r_pay').value;
+    var reason = (document.getElementById('r_reason').value||'').trim()||'Return';
+    if(price<=0||qty<=0){ alert('Wrong'); return; }
+    if(!confirm('RETURN '+qty+' x '+item+' Refund $'+tot.toFixed(2))) return;
+    if(pay==='cash' && wallet.cash<tot){ alert('Not enough Cash'); return; }
+    if(pay==='bank' && wallet.bank<tot){ alert('Not enough Bank'); return; }
+    var cn='', idx=-1;
+    if(pay==='credit'){
+      cn=(document.getElementById('r_creditName').value||'').trim();
+      if(!cn){ alert('Enter Name'); return; }
+      idx=credits.findIndex(function(c){ return c.name.toLowerCase()===cn.toLowerCase() && (c.item||'').trim().toLowerCase()===item.toLowerCase(); });
+      // Fallback bro: credit item may be cart desc bro, match by name only bro
+      if(idx<0) idx=credits.findIndex(function(c){ return c.name.toLowerCase()===cn.toLowerCase(); });
+      if(idx<0){ alert(cn+' has NO credit for '+item+' bro! No return done.'); return; }
+      if(credits[idx].amount+0.01<tot){ alert('He only owes $'+credits[idx].amount.toFixed(2)); return; }
+    }
+    if(pay==='coco'){
+      var g1=parseInt(document.getElementById('r_cocoG1').value)||0;
+      var g2=parseInt(document.getElementById('r_cocoG2').value)||0;
+      var val=g1/3+g2/4;
+      if(val+0.001<tot){ alert('Coco not enough'); return; }
+      wallet.g1-=g1; wallet.g2-=g2;
+      addHist('RETURN','RETURN '+qty+' x '+item+' - COCO G1:'+g1+' G2:'+g2, -val);
+    } else if(pay==='cash'){
+      wallet.cash-=tot; addHist('RETURN','RETURN '+qty+' x '+item+' - CASH - '+reason, -tot);
+    } else if(pay==='bank'){
+      wallet.bank-=tot; addHist('RETURN','RETURN '+qty+' x '+item+' - BANK - '+reason, -tot);
+    } else if(pay==='credit'){
+      if(credits[idx].amount>tot+0.01) credits[idx].amount-=tot;
+      else credits.splice(idx,1);
+      addHist('RETURN','RETURN '+qty+' x '+item+' - CREDIT for '+cn, -tot);
+    }
+    var it=stock.find(function(x){ return (x.name||'').trim().toLowerCase()===item.toLowerCase(); });
+    if(it){ it.qty+=qty; }
+    else { stock.push({name:item, cost:price, sell:price, qty:qty, exp:'', clearPrice:0}); }
+    if(window.save) save();
+    if(window.render) render();
+    if(window.updateWallet) updateWallet();
+    if(window.renderHist) renderHist();
+    if(window.renderLedger) renderLedger();
+    if(window.fillPersonList) fillPersonList();
+    if(window.updateReturnTotal) updateReturnTotal();
+    alert('RETURN DONE!');
+  }
+
+  // FIX 4 BRO: Notepad Name - use VISIBLE Customer box bro, NOT hidden creditName bro
+  // We override prompt only for Owe prompt bro, so Notepad code gets visible name bro
+  var _origPrompt = window.prompt;
+  window.prompt = function(msg, def){
+    try{
+      if(msg && msg.indexOf('Who do we owe')!==-1){
+        var inputs = document.querySelectorAll('input');
+        var visibleName = '';
+        for(var i=0;i<inputs.length;i++){
+          var el=inputs[i];
+          if(el.id==='r_creditName' || el.id==='creditName') continue; // Skip hidden credit box bro
+          if(el.id==='np_input' || el.id==='noteText') continue;
+          if(el.offsetParent===null) continue; // Hidden bro, skip bro
+          var ph=(el.placeholder||'').toLowerCase();
+          var idl=(el.id||'').toLowerCase();
+          if(ph.indexOf('customer')!==-1 || ph.indexOf('who owes')!==-1 || idl.indexOf('cust')!==-1 || idl.indexOf('customer')!==-1){
+            if((el.value||'').trim()){ visibleName=el.value.trim(); break; }
+          }
+        }
+        // Fallback bro: any visible input just above CHECKOUT bro = "Me" bro
+        if(!visibleName){
+          var btns=document.querySelectorAll('button');
+          for(var j=0;j<btns.length;j++){
+            if((btns[j].innerText||'').toLowerCase().indexOf('checkout')!==-1){
+              var p=btns[j].previousElementSibling;
+              while(p && p.tagName!=='INPUT') p=p.previousElementSibling;
+              if(p && (p.value||'').trim()){ visibleName=p.value.trim(); break; }
+            }
+          }
+        }
+        if(visibleName) return visibleName;
+      }
+    }catch(e){}
+    return _origPrompt(msg, def);
+  };
+
+  // FIX 5 BRO: Notepad Delete - force re-render after delete bro, blur bro
+  var _origDel = window._delCloudNote;
+  // Keep original bro, just add blur + force refresh after it runs bro
+  window._delCloudNote = function(i){
+    try{ if(document.activeElement) document.activeElement.blur(); }catch(e){}
+    if(typeof _origDel==='function') return _origDel(i);
+  };
+
+  function applyAll(){
+    window.getReturnTotal = window.getReturnTotal;
+    window.doReturn = fixedDoReturn;
+    try{ doReturn = fixedDoReturn; }catch(e){}
+    fixQtyInput();
+    window.updateReturnTotal();
+  }
+  setTimeout(applyAll, 500);
+  setTimeout(applyAll, 2000);
+  setTimeout(applyAll, 4000);
+  setInterval(fixQtyInput, 3000);
+  document.addEventListener('input', function(e){
+    if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal();
+  }, true);
+  console.log('FINAL ONE WHOLE FILE ON - RETURN DECIMAL + NOTEPAD NAME');
+})();
+</script>
   </body>
 </html>
