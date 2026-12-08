@@ -2364,16 +2364,30 @@ function mergeList(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var m
 function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); if(lq>cq){ by[k].qty=lq; if('stock' in by[k]) by[k].stock=lq; by[k].cost=it.cost||by[k].cost; by[k].sell=it.sell||by[k].sell; if(it.exp) by[k].exp=it.exp; } } }); return Object.values(by); }
 function rebuildStockFromHistory(hist){
   var byName={};
+  // Keep your manual Sell bro, don't overwrite with 15% bro
+  var existing={};
+  try{
+    var curStock = (typeof getStock==='function' ? getStock() : (typeof stock!=='undefined' ? stock : [])) || [];
+    curStock.forEach(function(s){ if(s && s.name) existing[s.name.toLowerCase().trim()] = parseFloat(s.sell)||0; });
+  }catch(e){}
   (hist||[]).forEach(function(h){
     var d=h.detail||''; var m=d.match(/Bought (\d+) x (.+?) paid/i)||d.match(/Bought (\d+) x (.+?) on/i); if(!m) return;
     var qty=parseInt(m[1])||0; var name=m[2].trim(); var k=name.toLowerCase();
     if(!byName[k]) byName[k]={name:name,qty:0,cost:0,sell:0,exp:'',clearPrice:0};
     byName[k].qty+=qty;
-    if(h.amount&&qty>0){ var per=Math.abs(h.amount)/qty; byName[k].cost=per; byName[k].sell=Math.ceil(((per*1.15)-0.0001)/0.05)*0.05; }
+    if(h.amount&&qty>0){
+      var per=Math.abs(h.amount)/qty; byName[k].cost=per;
+      // If you already have Sell bro, KEEP it bro - $2.00 stays $2.00 bro
+      if(existing[k] && existing[k]>0){
+        byName[k].sell = existing[k];
+      } else {
+        // No Sell yet bro, use 15% bro, but rounded clean bro, no 2.0500000003 bro
+        byName[k].sell = parseFloat((Math.ceil(((per*1.15)-0.0001)/0.05)*0.05).toFixed(2));
+      }
+    }
   });
   return Object.values(byName);
 }
-
 // ---------- 1. BUILD FULL DATA ----------
 function buildFullData(){
   var d={};
