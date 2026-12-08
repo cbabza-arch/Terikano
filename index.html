@@ -3966,5 +3966,30 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('GRAPH NET INTERVAL ON BRO');
 })();
 </script>
+  <script>
+// BRO-FIX-SYNC-NO-OVERWRITE - ONLY SAVE IF CHANGED BRO
+(function(){
+  if(window._fixSyncNoOver) return; window._fixSyncNoOver = true;
+  var lastSent = '';
+  try{ lastSent = JSON.stringify(window.getAllData ? window.getAllData() : {}); }catch(e){}
+  try{
+    if(typeof cloudRef !== 'undefined' && cloudRef && !cloudRef.__noOver){
+      var _origSet = cloudRef.set.bind(cloudRef);
+      cloudRef.__noOver = true;
+      cloudRef.set = function(data){
+        try{
+          var s = JSON.stringify(data || {});
+          s = s.replace(/"updatedAt":\d+/g, '');
+          var last = lastSent.replace(/"updatedAt":\d+/g, '');
+          if(s === last){ return Promise.resolve(); }
+          lastSent = JSON.stringify(data || {});
+        }catch(e){}
+        return _origSet(data);
+      };
+    }
+  }catch(e){}
+  console.log('SYNC NO OVERWRITE ON BRO');
+})();
+</script>
 </body>
 </html>
