@@ -4080,5 +4080,135 @@ setTimeout(build,1500); console.log('NOTEPAD V6 SINGLE NO-FLICKER'); })();
   console.log('CHART DECIMAL V2 ON BRO - 2.5 stays 2.5');
 })();
 </script>
+  <script>
+// BRO-NOTEPAD - AUTO SAVE + DELETE BTN + AUTO NOTE CHANGE WITH DATE - ALONE BRO
+(function(){
+  if(window._notepadFull) return; window._notepadFull = true;
+
+  function todayStr(){
+    var d = window.manualDate ? new Date(window.manualDate+'T12:00:00') : new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+
+  function backupNotes(){
+    try{
+      if(window.notes) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes));
+    }catch(e){}
+  }
+
+  function saveNotes(){
+    try{
+      backupNotes();
+      try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes: window.notes||[], updatedAt: Date.now()}); }catch(e){}
+      if(window.save) window.save();
+    }catch(e){}
+  }
+
+  // 1. DELETE BUTTON BRO - add next to Notepad textarea bro
+  function addDeleteBtn(){
+    try{
+      if(document.getElementById('notepadDeleteBtn')) return;
+      var areas = document.querySelectorAll('textarea');
+      for(var i=0;i<areas.length;i++){
+        var a = areas[i];
+        var id = (a.id||'').toLowerCase();
+        var ph = (a.placeholder||'').toLowerCase();
+        if(id.indexOf('note')!==-1 || ph.indexOf('note')!==-1){
+          var btn = document.createElement('button');
+          btn.id = 'notepadDeleteBtn';
+          btn.innerText = '🗑️ Delete Note';
+          btn.style.cssText = 'background:#d32f2f;color:#fff;padding:8px 14px;border:none;border-radius:8px;font-weight:bold;margin:6px;';
+          btn.onclick = function(){
+            if(!confirm('Delete this note bro?')) return;
+            try{
+              // Clear textarea bro
+              a.value = '';
+              // Clear notes array bro
+              if(window.notes && window.notes.length){
+                // Delete last note bro, or all if only 1 bro
+                window.notes = [];
+                try{ notes = []; }catch(e){}
+              }
+              localStorage.removeItem('terikano_notes_backup');
+              try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes: [], updatedAt: Date.now()}); }catch(e){}
+              if(window.save) window.save();
+              if(window.render) window.render();
+              alert('Note deleted bro ✅');
+            }catch(e){ alert('Delete fail: '+e.message); }
+          };
+          a.parentNode.insertBefore(btn, a.nextSibling);
+          break;
+        }
+      }
+    }catch(e){}
+  }
+
+  // 2. WRITE DIRECTLY = AUTO SAVE BRO
+  var _t = null;
+  document.addEventListener('input', function(e){
+    try{
+      var el = e.target;
+      if(el.tagName==='TEXTAREA' || (el.id||'').toLowerCase().indexOf('note')!==-1){
+        clearTimeout(_t);
+        _t = setTimeout(function(){
+          // Sync textarea to window.notes bro
+          try{
+            if(window.notes !== undefined){
+              // If notes is array of strings bro
+              if(Array.isArray(window.notes)){
+                if(window.notes.length===0) window.notes = [el.value];
+                else window.notes[window.notes.length-1] = el.value;
+              }
+            }
+          }catch(e){}
+          saveNotes();
+          console.log('Notepad auto saved bro: '+todayStr());
+        }, 800);
+      }
+    }catch(e){}
+  }, true);
+
+  // 3. AUTO NOTE THE CHANGE BRO - with date bro
+  var _lastHistLen = window.history ? window.history.length : 0;
+  var _origSave2 = window.save;
+  if(typeof _origSave2==='function' && !_origSave2.__notepadAutoNote){
+    var _newSave2 = function(){
+      try{
+        var newLen = window.history ? window.history.length : 0;
+        if(newLen > _lastHistLen && window.history && window.history.length){
+          var h = window.history[0].detail===window.history[window.history.length-1].detail ? window.history[0] : window.history[window.history.length-1];
+          // Find newest bro
+          var newest = window.history[window.history.length-1];
+          if(window.history[0] && window.history[0].detail && newLen>0){
+            // history is newest first in your app bro, use [0]
+            newest = window.history[0];
+          }
+          var changeText = '['+todayStr()+'] ' + (newest.detail||newest.type||'Change');
+          if(window.notes === undefined) window.notes = [];
+          if(Array.isArray(window.notes)){
+            // Don't duplicate same change bro
+            if(window.notes[window.notes.length-1] !== changeText){
+              // Keep your typed note bro, add change as new line bro
+              // If last note is your typing bro, append change bro
+              window.notes.push(changeText);
+              backupNotes();
+            }
+          }
+        }
+        _lastHistLen = newLen;
+      }catch(e){}
+      return _origSave2.apply(this, arguments);
+    };
+    _newSave2.__notepadAutoNote = true;
+    window.save = _newSave2;
+  }
+
+  setInterval(addDeleteBtn, 2000);
+  setTimeout(addDeleteBtn, 1500);
+  setInterval(backupNotes, 3000);
+
+  console.log('NOTEPAD FULL ON - AUTO SAVE + DELETE + AUTO NOTE CHANGE WITH DATE');
+})();
+</script>
 </body>
 </html>
