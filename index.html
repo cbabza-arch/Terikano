@@ -4408,7 +4408,7 @@ function moveBankToCash(){
 // ============================================================
 // LAST CODE - AUD + LABELS - EDIT LABELS AT BOTTOM BRO
 // ============================================================
-// 1. AUD 5C ROUND UP BRO - ALWAYS UP TO 0.05 BRO
+// 1. AUD 5C ROUND UP - ALWAYS UP - FIX SAVE + DISPLAY BRO
 (function(){
   if(window._aud5c) return; window._aud5c = true;
   window.round5 = function(x){
@@ -4416,9 +4416,9 @@ function moveBankToCash(){
     if(v <= 0) return 0;
     return Math.ceil((v - 0.00001) / 0.05) * 0.05;
   };
+  // A. Fix DISPLAY bro - Total boxes + Cart lines bro
   function fixTotals(){
     try{
-      // A. Total boxes bro - Total: $... / Cart Total: $... / Change: $... bro
       document.querySelectorAll('.total, [id*="Total"], [id*="total"]').forEach(function(el){
         var t = el.innerText || '';
         var m = t.match(/\$(\d+\.\d{2})/);
@@ -4430,14 +4430,10 @@ function moveBankToCash(){
           }
         }
       });
-      // B. Cart lines bro - 10.5 x Rice @ $0.75 = $7.88 -> $7.90 bro ✅
-      // ONLY fix bro, amount AFTER = bro, NOT price bro, $0.75 stays bro ✅
       document.querySelectorAll('div, span, li, td').forEach(function(el){
-        // Only leaf bro, with = $ bro, to avoid double fix bro
         if(el.children.length > 0) return;
         var t = el.innerText || '';
-        if(t.indexOf('= $') === -1) return;
-        if(t.indexOf('x ') === -1) return;
+        if(t.indexOf('= $') === -1 || t.indexOf('x ') === -1) return;
         var m = t.match(/=\s*\$(\d+\.\d{2})/);
         if(m){
           var oldVal = parseFloat(m[1]);
@@ -4449,25 +4445,82 @@ function moveBankToCash(){
       });
     }catch(e){}
   }
-  var _origGetSaleTotal = window.getSaleTotal;
-  if(typeof _origGetSaleTotal === 'function'){
-    window.getSaleTotal = function(){
-      return window.round5(_origGetSaleTotal.apply(this, arguments));
-    };
+  // B. Fix SAVE bro - patch common total functions bro, so CHECKOUT saves $7.90 bro ✅
+  ['getSaleTotal','getCartTotal','calcCartTotal','calcTotal','getTotal','cartTotal'].forEach(function(name){
+    if(typeof window[name] === 'function' && !window[name]._aud5c){
+      var orig = window[name];
+      var wrapped = function(){ return window.round5(orig.apply(this, arguments)); };
+      wrapped._aud5c = true;
+      window[name] = wrapped;
+    }
+  });
+  // C. Fix CART ARRAY bro - before CHECKOUT saves bro, round every line bro ✅
+  function roundCartArrays(){
+    try{
+      ['cart','saleCart','cartItems','items'].forEach(function(k){
+        var arr = window[k];
+        if(Array.isArray(arr)){
+          arr.forEach(function(it){
+            if(!it) return;
+            // qty * price -> round up bro
+            var q = parseFloat(it.qty ?? it.quantity ?? it.Qty) || 0;
+            var p = parseFloat(it.price ?? it.sellPrice ?? it.SellPrice) || 0;
+            if(q && p){
+              var rounded = window.round5(q * p);
+              if(it.total !== undefined) it.total = rounded;
+              if(it.amount !== undefined) it.amount = rounded;
+              if(it.lineTotal !== undefined) it.lineTotal = rounded;
+            }
+          });
+        }
+      });
+    }catch(e){}
   }
-  var _origGetReturnTotal = window.getReturnTotal;
-  if(typeof _origGetReturnTotal === 'function'){
-    window.getReturnTotal = function(){
-      return window.round5(_origGetReturnTotal.apply(this, arguments));
-    };
-  }
+  // D. Intercept CHECKOUT bro - in CAPTURE bro, BEFORE original save bro ✅
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button') : null;
+    if(btn && /CHECKOUT/i.test(btn.innerText || '')){
+      roundCartArrays();
+      fixTotals();
+      // Give bro, 50ms bro, for original handler bro, to read rounded cart bro
+    }
+  }, true);
+  // E. Fix 1st POPUP bro - alert() bro, recalc Change from ROUNDED total bro ✅
+  // If alert says $2.13 bro, it came from raw 7.88 bro, we fix it to $2.10 bro ✅
+  var _origAlert = window.alert;
+  window.alert = function(msg){
+    try{
+      var s = String(msg);
+      if(/No Coins/i.test(s)){
+        var m = s.match(/\$(\d+\.\d{2})/);
+        if(m){
+          var rawChange = parseFloat(m[1]);
+          // Change bro, should be from rounded total bro, so round UP change bro, to 0.05 bro
+          // 2.13 -> 2.15 would be WRONG bro, so we recalc: Cash Given - Rounded Total bro
+          var cashEl = document.querySelector('input[placeholder*="10.00"], input[id*="Cash"], input[id*="cash"]');
+          var cashGiven = cashEl ? parseFloat(cashEl.value) : NaN;
+          var totalEl = document.body.innerText.match(/Cart Total:\s*\$(\d+\.\d{2})/);
+          if(!isNaN(cashGiven) && totalEl){
+            var roundedTotal = window.round5(parseFloat(totalEl[1]));
+            var correctChange = window.round5(cashGiven - roundedTotal);
+            // Change bro, for Notepad bro, is Cash - Total, but if Cash is 10, Total 7.90, Change 2.10 bro ✅
+            // If correctChange is 0.05-step bro, use it bro
+            s = s.replace(m[0], '$' + correctChange.toFixed(2));
+          } else {
+            s = s.replace(m[0], '$' + window.round5(rawChange).toFixed(2));
+          }
+        }
+      }
+    }catch(e){}
+    return _origAlert(s);
+  };
   document.addEventListener('input', function(){ setTimeout(fixTotals, 50); }, true);
   document.addEventListener('click', function(){ setTimeout(fixTotals, 100); }, true);
   setInterval(fixTotals, 1000);
 })();
 
 // ============================================================
-// 2. LABEL EDITOR - LAST - EDIT HERE BRO - EASY TO FIND BRO
+// 2. LABEL EDITOR - LAST - EDIT HERE BRO
 // ============================================================
 (function(){
   if(window._labelsOnly) return; window._labelsOnly = true;
