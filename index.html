@@ -33,7 +33,7 @@
 <h1>🏪 <span class="storeNameTxt">TERIKANO STORE</span></h1>
 <div id="cloudStatusLogin" class="small" style="color:#00e676">☁️ Cloud: Connecting to terikano-3d137...</div>
 <div class="small">Who are you bro?</div><br>
-<div class="row"><div><button class="btn-gold" id="roleOwnerBtn" onclick="setRole('owner')">👑 OWNER</button></div><div><button class="btn-blue" id="roleStaffBtn" onclick="setRole('staff')">👤 STAFF</button></div></div>
+<div class="row"><div><button class="btn-gold" id="roleOwnerBtn" onclick="setRole('owner')">👑 MAIN ACC</button></div><div><button class="btn-blue" id="roleStaffBtn" onclick="setRole('staff')">👤 STAFF</button></div></div>
 <div id="roleInfo" class="small">Owner sees EVERYTHING. Staff sees ONLY Sale, Stock (View Only), Ledger (Daily Sales), Credit, Notepad.</div><br>
 <label>Password</label><input id="loginPass" type="password" placeholder="Enter Password">
 <button class="btn-green" onclick="doLogin()">🔓 LOGIN</button>
@@ -44,7 +44,7 @@
 <div id="mainApp" class="hidden">
 <h1>💰 <span class="storeNameTxt">TERIKANO STORE</span> - <span id="whoIs">OWNER</span></h1>
 <div id="cloudStatus" class="cloudBox">☁️ Cloud: terikano-3d137 - Connecting...</div>
-<div id="staffBanner" class="staffBanner hidden">👤 STAFF MODE - You can ONLY: Sale, Stock (View Only), Ledger (Your Sales Today), Credit</div>
+<div id="staffBanner" class="staffBanner hidden">👤 DAILY SALES MODE - You can ONLY: Sale, Stock (View Only), Ledger (Your Sales Today), Credit</div>
 <div class="row"><div><button class="btn-red" onclick="doLogout()">🚪 LOGOUT</button></div><div><button class="btn-grey" onclick="toggleDash()">👁️ Hide / Show Dashboard</button></div></div>
 <div class="row"><div><button class="btn-green" onclick="manualCloudSync()">☁️ SYNC NOW</button></div><div><button class="btn-blue" onclick="loadFromCloud()">⬇️ LOAD FROM CLOUD</button></div></div>
 <div id="expiryAlertArea"></div><div id="lowStockAlertArea"></div><div id="clearanceAlertArea"></div>
@@ -4075,34 +4075,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('NO COINS BIG CHECKBOX ON');
 })();
 </script>
-<script>
-// BRO-LABELS-ONLY - NO FLICKER BRO
-(function(){
-  if(window._labelsOnly) return; window._labelsOnly = true;
-  var LABELS = { 'G1':'MOI', 'G2':'URA' };
-  function replaceLabels(){
-    try{
-      var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
-      for(var i=0;i<all.length;i++){
-        var el = all[i];
-        for(var j=0;j<el.childNodes.length;j++){
-          var n = el.childNodes[j];
-          if(n.nodeType === 3){
-            var t = n.nodeValue || '', orig = t;
-            for(var old in LABELS){
-              t = t.replace(new RegExp('\\b'+old+'\\b','g'), LABELS[old]);
-            }
-            if(t!==orig) n.nodeValue = t;
-          }
-        }
-      }
-    }catch(e){}
-  }
-  // RUN ONCE BRO - NO INTERVAL BRO
-  setTimeout(replaceLabels, 1000);
-  // NO OBSERVER BRO - NO LOOP BRO - RUN ONCE ONLY BRO
-})();
-</script>
+
   <script>
 // BRO-FIX-RETURN-DECIMAL - FIXED BRO
 (function(){
@@ -4338,6 +4311,72 @@ function moveBankToCash(){
     }catch(e){}
   }
   setTimeout(fixLabelsOnce, 1000);
+})();
+</script>
+      <script>
+// BRO-ADD-DEBTORS-DASHBOARD - ONLY ADDS DEBTORS BOX BRO
+(function(){
+  if(window._addDebtorsDash) return; window._addDebtorsDash = true;
+  var _origDash = window.renderDashboard;
+  if(typeof _origDash !== 'function') return;
+  window.renderDashboard = function(){
+    var r = _origDash.apply(this, arguments);
+    try{
+      var grid = document.getElementById('dashGrid');
+      if(!grid) return r;
+      // Already added? Don't duplicate bro
+      if(grid.innerHTML.indexOf('Debtors') !== -1) return r;
+      var debitsList = (typeof debits !== 'undefined' ? debits : (window.debits || []));
+      var tot = 0;
+      debitsList.forEach(function(d){ tot += (parseFloat(d.amount)||0); });
+      var div = document.createElement('div');
+      div.className = 'dcard';
+      div.setAttribute('onclick', "openSection('secDebit')");
+      div.innerHTML = '<span style="font-size:22px">🏪</span><b>$' + tot.toFixed(2) + '</b><span>Debtors</span><br><small>' + debitsList.length + ' wholesalers</small>';
+      // Insert AFTER Creditors box bro
+      var cards = grid.querySelectorAll('.dcard');
+      var inserted = false;
+      cards.forEach(function(c){
+        if(!inserted && (c.innerText||'').indexOf('Creditors') !== -1){
+          if(c.nextSibling) grid.insertBefore(div, c.nextSibling);
+          else grid.appendChild(div);
+          inserted = true;
+        }
+      });
+      if(!inserted) grid.appendChild(div);
+    }catch(e){}
+    return r;
+  };
+  // Refresh once bro, so it shows now bro
+  setTimeout(function(){ try{ if(window.renderDashboard) window.renderDashboard(); }catch(e){} }, 500);
+})();
+</script>
+  <script>
+// BRO-LABELS-ONLY - NO FLICKER BRO
+(function(){
+  if(window._labelsOnly) return; window._labelsOnly = true;
+  var LABELS = { 'G1':'MOI', 'G2':'URA'};
+  function replaceLabels(){
+    try{
+      var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
+      for(var i=0;i<all.length;i++){
+        var el = all[i];
+        for(var j=0;j<el.childNodes.length;j++){
+          var n = el.childNodes[j];
+          if(n.nodeType === 3){
+            var t = n.nodeValue || '', orig = t;
+            for(var old in LABELS){
+              t = t.replace(new RegExp('\\b'+old+'\\b','g'), LABELS[old]);
+            }
+            if(t!==orig) n.nodeValue = t;
+          }
+        }
+      }
+    }catch(e){}
+  }
+  // RUN ONCE BRO - NO INTERVAL BRO
+  setTimeout(replaceLabels, 1000);
+  // NO OBSERVER BRO - NO LOOP BRO - RUN ONCE ONLY BRO
 })();
 </script>
   </body>
