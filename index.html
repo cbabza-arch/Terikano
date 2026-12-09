@@ -4104,7 +4104,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
   <script>
-// BRO-FIX-RETURN-INTEGER - FIXED BRO
+// BRO-FIX-RETURN-DECIMAL - FIXED BRO
 (function(){
   if(window._fixReturnDecOnly) return; window._fixReturnDecOnly = true;
   function fixQtyInput(){
@@ -4112,8 +4112,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       var q = document.getElementById('r_qty');
       if(q){
         q.type='number'; q.min='0.1'; q.step='0.1'; q.inputMode='numeric';
-        q.addEventListener('input', function(){
-          });
       }
     }catch(e){}
   }
@@ -4125,14 +4123,10 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     try{ if(document.getElementById('r_pay').value==='coco' && window.autoReturnG1) autoReturnG1(); else if(window.updateReturnCocoInfo) updateReturnCocoInfo(); }catch(e){}
   };
   function fixedDoReturn(){
-    try{
-      var _q = document.getElementById('r_qty');
-      if(_q && _q.value.indexOf('.')!==-1) _q.value = _q.value.split('.')[0];
-    }catch(e){}
     var item = (document.getElementById('r_item').value||'').trim();
     if(!item){ alert('Select Item'); return; }
     var price = parseFloat(document.getElementById('r_price').value)||0;
-    var qty = parseInt(document.getElementById('r_qty').value)||0;
+    var qty = parseFloat(document.getElementById('r_qty').value)||0;
     var tot = price * qty;
     var pay = document.getElementById('r_pay').value;
     var reason = (document.getElementById('r_reason').value||'').trim()||'Return';
@@ -4184,7 +4178,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   document.addEventListener('input', function(e){
     if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal();
   }, true);
-  console.log('RETURN INTEGER ONLY ON - NO DECIMAL BRO');
 })();
 </script>
 <script>
@@ -4305,7 +4298,7 @@ function moveBankToCash(){
 }
 </script>
 <script>
-// BRO-FINAL-RETURN-INTEGER + MOI-URA-NO-FLICKER - MUST BE VERY LAST BRO
+// BRO-FINAL-RETURN-DECIMAL + MOI-URA-NO-FLICKER - MUST BE VERY LAST BRO
 (function(){
   if(window._finalIntMoi) return; window._finalIntMoi = true;
   function forceInt(){
@@ -4313,10 +4306,7 @@ function moveBankToCash(){
       var q = document.getElementById('r_qty');
       if(q){
         q.type='number'; q.min='0.1'; q.step='0.1'; q.inputMode='numeric';
-        q.setAttribute('step','1');
-        q.addEventListener('input', function(){
-          if(this.value.indexOf('-')!==-1) this.value = this.value.replace('-','');
-        });
+        q.setAttribute('step','0.1');
       }
     }catch(e){}
   }
@@ -4326,21 +4316,11 @@ function moveBankToCash(){
   document.addEventListener('click', function(){ setTimeout(forceInt, 100); }, true);
   document.addEventListener('input', function(e){
     if(e.target && e.target.id==='r_qty'){
-      if(e.target.value.indexOf('.')!==-1) e.target.value = e.target.value.split('.')[0];
       try{ window.updateReturnTotal(); }catch(err){}
     }
   }, true);
   setTimeout(forceInt, 500);
   setTimeout(forceInt, 2000);
-  var _origDoReturn = window.doReturn;
-  window.doReturn = function(){
-    try{
-      var q = document.getElementById('r_qty');
-      if(q && q.value.indexOf('.')!==-1) q.value = q.value.split('.')[0];
-    }catch(e){}
-    return _origDoReturn.apply(this, arguments);
-  };
-  try{ doReturn = window.doReturn; }catch(e){}
   function fixLabelsOnce(){
     try{
       document.querySelectorAll('button').forEach(function(b){
