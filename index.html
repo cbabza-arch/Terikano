@@ -2584,7 +2584,8 @@ function mergeStockFromPurchase(){
   }catch(e){ return false; }
 }
 window.mergeStockFromPurchase=mergeStockFromPurchase; window.rebuildFromCloudPurchase=mergeStockFromPurchase;
-setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500); setTimeout(mergeStockFromPurchase,6000);
+// BRO-FIX: OFF on reopen - was rebuilding $2.05 from purchaseLog/15% before Cloud $2.00 loaded, then overwriting Cloud $2.00
+// setTimeout(mergeStockFromPurchase,1500); setTimeout(mergeStockFromPurchase,3500); setTimeout(mergeStockFromPurchase,6000);
 
 // ---------- 5. DELETE WRAPPERS + CLEAR - CLEAREDAT IS BOSS ----------
 var _dn0=window.deleteNote, _dp0=window.deletePurchase, _dh0=window.deleteHistory;
