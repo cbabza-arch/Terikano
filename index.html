@@ -90,7 +90,7 @@
 <button class="btn-green" onclick="checkoutCart()">✅ CHECKOUT</button><button class="btn-red" onclick="clearCart()">🧹 Clear Cart</button>
 </div>
 <div class="accHead" data-sec="secReturn" onclick="openSection('secReturn')">↩️ RETURN <span>▼</span></div>
-<div id="secReturn" class="box accSec hidden"><label>Select Item</label><select id="r_item" onchange="fillReturn()"></select><div class="row"><div><label>Refund Price $</label><input id="r_price" type="number" step="0.05"></div><div><label>Qty</label><input id="r_qty" type="number" value="1"></div></div><div class="total" id="returnTotal">Refund Total: $0.00</div><label>How Did Customer Pay?</label><select id="r_pay" onchange="showReturnBox()"><option value="cash">Cash</option><option value="bank">Bank</option><option value="coco">Coco</option><option value="credit">Credit</option></select><div id="returnCocoBox" class="hidden"><div class="total" id="returnCocoHint">Coco to give back</div><div class="row"><div><button class="btn-brown" onclick="autoReturnG1()">AUTO: G1</button></div><div><button class="btn-brown" onclick="autoReturnG2()">AUTO: G2</button></div></div><label>Give Back G1</label><input id="r_cocoG1" type="number" value="0"><label>Give Back G2</label><input id="r_cocoG2" type="number" value="0"><div class="total" id="returnCocoValue">Coco Give Back: $0.00</div></div><div id="returnCreditBox" class="hidden"><label>Customer Name</label><input id="r_creditName"></div><label>Reason</label><input id="r_reason" placeholder="e.g. Wrong item, sealed"><button class="btn-red" onclick="doReturn()">↩️ CONFIRM RETURN</button></div>
+<div id="secReturn" class="box accSec hidden"><label>Select Item</label><select id="r_item" onchange="fillReturn()"></select><div class="row"><div><label>Refund Price $</label><input id="r_price" type="number" step="0.05"></div><div><label>Qty</label><input id="r_qty" type="number" value="1" step="1" min="1" oninput="if(this.value.indexOf('.')!==-1)this.value=this.value.split('.')[0]"></div></div><div class="total" id="returnTotal">Refund Total: $0.00</div><label>How Did Customer Pay?</label><select id="r_pay" onchange="showReturnBox()"><option value="cash">Cash</option><option value="bank">Bank</option><option value="coco">Coco</option><option value="credit">Credit</option></select><div id="returnCocoBox" class="hidden"><div class="total" id="returnCocoHint">Coco to give back</div><div class="row"><div><button class="btn-brown" onclick="autoReturnG1()">AUTO: G1</button></div><div><button class="btn-brown" onclick="autoReturnG2()">AUTO: G2</button></div></div><label>Give Back G1</label><input id="r_cocoG1" type="number" value="0"><label>Give Back G2</label><input id="r_cocoG2" type="number" value="0"><div class="total" id="returnCocoValue">Coco Give Back: $0.00</div></div><div id="returnCreditBox" class="hidden"><label>Customer Name</label><input id="r_creditName"></div><label>Reason</label><input id="r_reason" placeholder="e.g. Wrong item, sealed"><button class="btn-red" onclick="doReturn()">↩️ CONFIRM RETURN</button></div>
 <div class="accHead" data-sec="secDrawExp" onclick="openSection('secDrawExp')">💰 DRAWINGS + 🧾 EXPENSES <span>▼</span></div>
 <div id="secDrawExp" class="box accSec hidden"><h3 style="color:#e91e63;margin:0">💰 DRAWINGS - FOR ME</h3><div class="row"><div><label>Amount $</label><input id="drawAmt" type="number" step="0.01"></div><div><label>Take From</label><select id="drawFrom"><option value="cash">Cash</option><option value="bank">Bank</option></select></div></div><label>Reason</label><input id="drawReason"><button class="btn-pink" onclick="doDrawings()">💰 TAKE DRAWINGS</button><div class="total" id="drawTotalInfo">Drawings Today: $0.00</div><h3 style="color:#ff9800">🧾 EXPENSES - FOR STORE</h3><div class="row"><div><label>Amount $</label><input id="expAmt" type="number" step="0.01"></div><div><label>Pay From</label><select id="expFrom"><option value="cash">Cash</option><option value="bank">Bank</option></select></div></div><label>Type</label><select id="expType"><option value="Bus Fare">🚌 Bus Fare</option><option value="Plastic Bags">🛍️ Plastic Bags</option><option value="Shop Rent">🏠 Shop Rent</option><option value="Top-up / Phone">📱 Top-up</option><option value="Fuel">⛽ Fuel</option><option value="Other">🧾 Other</option></select><label>Note</label><input id="expNote"><button class="btn-orange" onclick="doExpense()">🧾 PAY EXPENSE</button><div class="total" id="expTotalInfo">Expenses Today: $0.00</div></div>
 <div class="accHead" data-sec="secStock" onclick="openSection('secStock')">📋 STOCK <span>▼</span></div>
@@ -4335,6 +4335,63 @@ function moveBankToCash(){
   try{ save(); }catch(e){}
   alert('Moved $'+a+' Bank → Cash');
 }
+</script>
+  <script>
+// BRO-FINAL-RETURN-INTEGER + MOI-URA-NO-FLICKER - MUST BE VERY LAST BRO
+(function(){
+  if(window._finalIntMoi) return; window._finalIntMoi = true;
+
+  // --- 1. RETURN QTY NO DECIMAL BRO ---
+  function forceInt(){
+    try{
+      var q = document.getElementById('r_qty');
+      if(q){
+        q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
+        q.setAttribute('step','1');
+        // If user types 1.5 -> cut to 1 bro, INSTANT bro
+        q.addEventListener('input', function(){
+          if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
+          if(this.value.indexOf('-')!==-1) this.value = this.value.replace('-','');
+        });
+      }
+    }catch(e){}
+  }
+  // Override TOTAL bro - LAST WINS BRO
+  window.getReturnTotal = function(){
+    return (parseFloat(document.getElementById('r_price').value)||0) * (parseInt(document.getElementById('r_qty').value)||0);
+  };
+  // Force on every click bro - no interval bro
+  document.addEventListener('click', function(){ setTimeout(forceInt, 100); }, true);
+  document.addEventListener('input', function(e){
+    if(e.target && e.target.id==='r_qty'){
+      if(e.target.value.indexOf('.')!==-1) e.target.value = e.target.value.split('.')[0];
+      try{ window.updateReturnTotal(); }catch(err){}
+    }
+  }, true);
+  setTimeout(forceInt, 500);
+  setTimeout(forceInt, 2000);
+
+  // --- 2. MOI / URA NO FLICKER BRO - RUN ONCE BRO ---
+  function fixLabelsOnce(){
+    try{
+      // Buttons bro only - NOT whole page bro, so NO fight bro
+      document.querySelectorAll('button').forEach(function(b){
+        var t = b.innerText||'';
+        if(t==='AUTO: G1') b.innerText='AUTO: MOI';
+        if(t==='AUTO: G2') b.innerText='AUTO: URA';
+      });
+      document.querySelectorAll('label').forEach(function(l){
+        var t = l.innerText||'';
+        if(t.indexOf('Give Back G1')!==-1) l.innerText = t.replace('Give Back G1','Give Back MOI');
+        if(t.indexOf('Give Back G2')!==-1) l.innerText = t.replace('Give Back G2','Give Back URA');
+        if(t.trim()==='G1') l.innerText='MOI';
+        if(t.trim()==='G2') l.innerText='URA';
+      });
+    }catch(e){}
+  }
+  setTimeout(fixLabelsOnce, 1000);
+  // NO setInterval BRO - NO MutationObserver BRO - NO LOOP BRO
+})();
 </script>
   </body>
 </html>
