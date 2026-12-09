@@ -4406,7 +4406,8 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - AUD + LABELS + RETURN AUTO-CLEAR - EDIT LABELS AT BOTTOM BRO
+// LAST CODE - AUD + LABELS + RETURN SYNC - EDIT LABELS AT BOTTOM BRO
+// PASTE OVER OLD LAST CODE BRO - 1 PASTE ONLY BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP - FIX SAVE + DISPLAY BRO
 (function(){
@@ -4506,50 +4507,80 @@ function moveBankToCash(){
   setInterval(fixTotals, 1000);
 })();
 
-// 1B. RETURN AUTO-CLEAR BRO - WHEN REMAINING = 0, DELETE ITEM BRO ✅
+// 1B. RETURN AUTO-CLEAR BRO - SYNC PURCHASE WITH STOCK BRO ✅
+// If Stock = 0 bro, Purchase GONE bro ✅ - FIXED INSIDE BRO
 (function(){
-  if(window._returnClear) return; window._returnClear = true;
-  function clearZeroItems(){
+  if(window._returnClear2) return; window._returnClear2 = true;
+  function getQty(it){
+    if(!it) return NaN;
+    var v = it.remaining ?? it.remainingQty ?? it.left ?? it.balance ?? it.stock ?? it.stockQty ?? it.qty ?? it.quantity;
+    return parseFloat(v);
+  }
+  function getName(it){
+    return ((it.name || it.item || it.product || it.title || '') + '').toLowerCase().trim();
+  }
+  function syncPurchaseWithStock(){
     try{
-      // Fix in-memory arrays bro
-      ['purchaseLog','purchases','stock','itemsBought'].forEach(function(k){
-        var arr = window[k];
-        if(Array.isArray(arr)){
-          for(var i=arr.length-1;i>=0;i--){
-            var it = arr[i];
-            var q = parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.Qty);
-            if(!isNaN(q) && q <= 0){
-              arr.splice(i,1);
-            }
-          }
-        }
-      });
-      // Fix localStorage bro - purchaseLog bro
+      var stockMap = {};
       Object.keys(localStorage).forEach(function(k){
         var v = localStorage.getItem(k);
-        if(!v || v.indexOf('Karatin') === -1 && v.indexOf('Bentin') === -1) return;
+        if(!v) return;
         try{
           var data = JSON.parse(v);
-          if(Array.isArray(data)){
-            var filtered = data.filter(function(it){
-              var q = parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.Qty);
-              if(!isNaN(q) && q <= 0) return false;
-              return true;
-            });
-            if(filtered.length !== data.length){
-              localStorage.setItem(k, JSON.stringify(filtered));
+          if(!Array.isArray(data)) return;
+          data.forEach(function(it){
+            var n = getName(it);
+            var q = getQty(it);
+            if(n && !isNaN(q)){
+              if(/stock/i.test(k)) stockMap[n] = q;
             }
+          });
+        }catch(e){}
+      });
+      if(Array.isArray(window.stock)){
+        window.stock.forEach(function(it){
+          var n = getName(it);
+          var q = getQty(it);
+          if(n && !isNaN(q)) stockMap[n] = q;
+        });
+      }
+      Object.keys(localStorage).forEach(function(k){
+        if(!/purchase|bought|buy/i.test(k)) return;
+        var v = localStorage.getItem(k);
+        if(!v) return;
+        try{
+          var data = JSON.parse(v);
+          if(!Array.isArray(data)) return;
+          var filtered = data.filter(function(it){
+            var n = getName(it);
+            if(n && stockMap[n] !== undefined && stockMap[n] <= 0) return false;
+            var q = getQty(it);
+            if(!isNaN(q) && q <= 0 && /purchase|bought/i.test(k)) return false;
+            return true;
+          });
+          if(filtered.length !== data.length){
+            localStorage.setItem(k, JSON.stringify(filtered));
           }
         }catch(e){}
       });
+      if(Array.isArray(window.purchaseLog)){
+        for(var i=window.purchaseLog.length-1;i>=0;i--){
+          var it = window.purchaseLog[i];
+          var n = getName(it);
+          if(n && stockMap[n] !== undefined && stockMap[n] <= 0){
+            window.purchaseLog.splice(i,1);
+          }
+        }
+      }
     }catch(e){}
   }
-  // After RETURN TO SUPPLIER bro, wait bro, then clear 0 bro ✅
+  setTimeout(syncPurchaseWithStock, 1000);
+  setTimeout(syncPurchaseWithStock, 2000);
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
     if(btn && /RETURN TO SUPPLIER/i.test(btn.innerText || '')){
-      setTimeout(clearZeroItems, 500);
-      setTimeout(clearZeroItems, 1500);
+      setTimeout(syncPurchaseWithStock, 500);
+      setTimeout(syncPurchaseWithStock, 1500);
       setTimeout(function(){ location.reload(); }, 1600);
     }
   }, true);
