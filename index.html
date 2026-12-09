@@ -4406,7 +4406,7 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - AUD + LABELS - EDIT LABELS AT BOTTOM BRO
+// LAST CODE - AUD + LABELS + RETURN AUTO-CLEAR - EDIT LABELS AT BOTTOM BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP - FIX SAVE + DISPLAY BRO
 (function(){
@@ -4416,7 +4416,6 @@ function moveBankToCash(){
     if(v <= 0) return 0;
     return Math.ceil((v - 0.00001) / 0.05) * 0.05;
   };
-  // A. Fix DISPLAY bro - Total boxes + Cart lines bro
   function fixTotals(){
     try{
       document.querySelectorAll('.total, [id*="Total"], [id*="total"]').forEach(function(el){
@@ -4445,7 +4444,6 @@ function moveBankToCash(){
       });
     }catch(e){}
   }
-  // B. Fix SAVE bro - patch common total functions bro, so CHECKOUT saves $7.90 bro ✅
   ['getSaleTotal','getCartTotal','calcCartTotal','calcTotal','getTotal','cartTotal'].forEach(function(name){
     if(typeof window[name] === 'function' && !window[name]._aud5c){
       var orig = window[name];
@@ -4454,7 +4452,6 @@ function moveBankToCash(){
       window[name] = wrapped;
     }
   });
-  // C. Fix CART ARRAY bro - before CHECKOUT saves bro, round every line bro ✅
   function roundCartArrays(){
     try{
       ['cart','saleCart','cartItems','items'].forEach(function(k){
@@ -4462,7 +4459,6 @@ function moveBankToCash(){
         if(Array.isArray(arr)){
           arr.forEach(function(it){
             if(!it) return;
-            // qty * price -> round up bro
             var q = parseFloat(it.qty ?? it.quantity ?? it.Qty) || 0;
             var p = parseFloat(it.price ?? it.sellPrice ?? it.SellPrice) || 0;
             if(q && p){
@@ -4476,17 +4472,13 @@ function moveBankToCash(){
       });
     }catch(e){}
   }
-  // D. Intercept CHECKOUT bro - in CAPTURE bro, BEFORE original save bro ✅
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
     if(btn && /CHECKOUT/i.test(btn.innerText || '')){
       roundCartArrays();
       fixTotals();
-      // Give bro, 50ms bro, for original handler bro, to read rounded cart bro
     }
   }, true);
-  // E. Fix 1st POPUP bro - alert() bro, recalc Change from ROUNDED total bro ✅
-  // If alert says $2.13 bro, it came from raw 7.88 bro, we fix it to $2.10 bro ✅
   var _origAlert = window.alert;
   window.alert = function(msg){
     try{
@@ -4494,20 +4486,15 @@ function moveBankToCash(){
       if(/No Coins/i.test(s)){
         var m = s.match(/\$(\d+\.\d{2})/);
         if(m){
-          var rawChange = parseFloat(m[1]);
-          // Change bro, should be from rounded total bro, so round UP change bro, to 0.05 bro
-          // 2.13 -> 2.15 would be WRONG bro, so we recalc: Cash Given - Rounded Total bro
           var cashEl = document.querySelector('input[placeholder*="10.00"], input[id*="Cash"], input[id*="cash"]');
           var cashGiven = cashEl ? parseFloat(cashEl.value) : NaN;
           var totalEl = document.body.innerText.match(/Cart Total:\s*\$(\d+\.\d{2})/);
           if(!isNaN(cashGiven) && totalEl){
             var roundedTotal = window.round5(parseFloat(totalEl[1]));
             var correctChange = window.round5(cashGiven - roundedTotal);
-            // Change bro, for Notepad bro, is Cash - Total, but if Cash is 10, Total 7.90, Change 2.10 bro ✅
-            // If correctChange is 0.05-step bro, use it bro
             s = s.replace(m[0], '$' + correctChange.toFixed(2));
           } else {
-            s = s.replace(m[0], '$' + window.round5(rawChange).toFixed(2));
+            s = s.replace(m[0], '$' + window.round5(parseFloat(m[1])).toFixed(2));
           }
         }
       }
@@ -4517,6 +4504,55 @@ function moveBankToCash(){
   document.addEventListener('input', function(){ setTimeout(fixTotals, 50); }, true);
   document.addEventListener('click', function(){ setTimeout(fixTotals, 100); }, true);
   setInterval(fixTotals, 1000);
+})();
+
+// 1B. RETURN AUTO-CLEAR BRO - WHEN REMAINING = 0, DELETE ITEM BRO ✅
+(function(){
+  if(window._returnClear) return; window._returnClear = true;
+  function clearZeroItems(){
+    try{
+      // Fix in-memory arrays bro
+      ['purchaseLog','purchases','stock','itemsBought'].forEach(function(k){
+        var arr = window[k];
+        if(Array.isArray(arr)){
+          for(var i=arr.length-1;i>=0;i--){
+            var it = arr[i];
+            var q = parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.Qty);
+            if(!isNaN(q) && q <= 0){
+              arr.splice(i,1);
+            }
+          }
+        }
+      });
+      // Fix localStorage bro - purchaseLog bro
+      Object.keys(localStorage).forEach(function(k){
+        var v = localStorage.getItem(k);
+        if(!v || v.indexOf('Karatin') === -1 && v.indexOf('Bentin') === -1) return;
+        try{
+          var data = JSON.parse(v);
+          if(Array.isArray(data)){
+            var filtered = data.filter(function(it){
+              var q = parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.Qty);
+              if(!isNaN(q) && q <= 0) return false;
+              return true;
+            });
+            if(filtered.length !== data.length){
+              localStorage.setItem(k, JSON.stringify(filtered));
+            }
+          }
+        }catch(e){}
+      });
+    }catch(e){}
+  }
+  // After RETURN TO SUPPLIER bro, wait bro, then clear 0 bro ✅
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button') : null;
+    if(btn && /RETURN TO SUPPLIER/i.test(btn.innerText || '')){
+      setTimeout(clearZeroItems, 500);
+      setTimeout(clearZeroItems, 1500);
+      setTimeout(function(){ location.reload(); }, 1600);
+    }
+  }, true);
 })();
 
 // ============================================================
