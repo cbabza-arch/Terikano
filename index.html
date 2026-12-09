@@ -139,14 +139,7 @@ try{
           if(d){ applyCloudData(d); let el=document.getElementById('cloudLoadMsg'); if(el) el.innerText='☁️ Loaded your OLD data from terikano-3d137!'; }
           else { let el=document.getElementById('cloudLoadMsg'); if(el) el.innerText='☁️ Cloud empty - Fresh start!'; cloudLoaded=true; }
         });
-        cloudRef.on('value', snap=>{
-          let d=snap.val();
-          if(!d || isApplyingCloud) return;
-          if(d.updatedAt && d.updatedAt - lastCloudSave > 3000 && document.getElementById('mainApp') && !document.getElementById('mainApp').classList.contains('hidden')){
-            applyCloudData(d);
-            updateCloudStatus('☁️ Cloud: Auto-Updated from other phone ✅ '+new Date().toLocaleTimeString());
-          }
-        });
+        /* OLD DOUBLE OFF - NEW AT 2551 IS BOSS - cloudRef.on('value', snap=>{ let d=snap.val(); if(!d || isApplyingCloud) return; if(d.updatedAt && d.updatedAt - lastCloudSave > 3000 && document.getElementById('mainApp') && !document.getElementById('mainApp').classList.contains('hidden')){ applyCloudData(d); updateCloudStatus('☁️ Cloud: Auto-Updated from other phone ✅ '+new Date().toLocaleTimeString()); } }); */
       }
     });
   }
