@@ -2505,7 +2505,7 @@ window.applyCloudData=function(d){
     if(typeof renderHist==='function') renderHist();
     if(typeof render==='function') render();
   }catch(e){}
-  setTimeout(mergeStockFromPurchase,800);
+  // setTimeout(mergeStockFromPurchase,800);
   if(typeof bandUpdate==='function') bandUpdate();
 };
 
@@ -3030,9 +3030,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           try{ wallet = window.wallet; }catch(e){}
         }
       }
-      try{ if(purchEntry) purchEntry.qty = Math.max(0,(purchEntry.qty||0)-qty); }catch(e){}
-      if(typeof addHist==='function') addHist('RETURN','Purchase Return to Supplier: '+qty+' x '+name+' from '+supp+' - Refund $'+total.toFixed(2)+' ('+(isDebit?'DEBIT DOWN':' '+pay.toUpperCase()+' REFUND')+')', isDebit ? 0 : total);
-      try{ if(window.history&&window.history.length) window.history[0]._ts=Date.now(); }catch(e){}
+      // BRO-FIX RETURN: do NOT subtract here, mergeAndNet Line 3123 will subtract once. Do NOT count as Sales RETURN, use PURCHASE_RETURN with 0
+// try{ if(purchEntry) purchEntry.qty = Math.max(0,(purchEntry.qty||0)-qty); }catch(e){}
+      if(typeof addHist==='function') addHist('PURCHASE_RETURN','Purchase Return to Supplier: '+qty+' x '+name+' from '+supp+' - Refund $'+total.toFixed(2)+' ('+(isDebit?'DEBIT DOWN':' '+pay.toUpperCase()+' REFUND')+')', 0);      try{ if(window.history&&window.history.length) window.history[0]._ts=Date.now(); }catch(e){}
       if(qtyEl) qtyEl.value='1';
       if(sel) sel.selectedIndex=0;
       if(msg) msg.innerText='✅ Returned '+qty+' x '+name+' - Form auto cleared bro';
