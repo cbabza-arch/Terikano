@@ -4322,59 +4322,6 @@ function moveBankToCash(){
   try{ save(); }catch(e){}
   alert('Moved $'+a+' Bank → Cash');
 }
-    // SYNC BOTTOM CASH/BANK TO TOP - FIX $0 BOTTOM
-function syncBottomWallets(){
-  try{
-    let cash=(window.wallet&&window.wallet.cash)||0;
-    let bank=(window.wallet&&window.wallet.bank)||0;
-    // Try all possible bottom IDs
-    let idsCash=['capCash','capitalCash','bottomCash','walletCash2','cash2','cashBottom','cashDisplay2','dispCash'];
-    let idsBank=['capBank','capitalBank','bottomBank','walletBank2','bank2','bankBottom','bankDisplay2','dispBank'];
-    idsCash.forEach(function(id){ let el=document.getElementById(id); if(el) el.textContent='$'+cash.toFixed(2); });
-    idsBank.forEach(function(id){ let el=document.getElementById(id); if(el) el.textContent='$'+bank.toFixed(2); });
-    // Also fix by label - find CAPITAL boxes that show $0.00
-    document.querySelectorAll('div').forEach(function(box){
-      try{
-        let t=(box.textContent||'').trim();
-        if(box.children.length<=2 && box.querySelectorAll('div').length===0){
-          if(t==='Cash' || t.startsWith('Cash ')) {}
-        }
-      }catch(e){}
-    });
-    // Force: find all elements with $0.00 in CAPITAL section and replace 1st Cash, 2nd Bank
-    let capSection=null;
-    document.querySelectorAll('*').forEach(function(el){
-      if(el.textContent && el.textContent.includes('CAPITAL + WALLETS')) capSection=el.parentElement;
-    });
-    if(capSection){
-      let moneyEls=[...capSection.querySelectorAll('*')].filter(function(el){
-        return el.children.length===0 && el.textContent.trim().startsWith('$');
-      });
-      // moneyEls: [Cash $0, Bank $0, Coco, Credit, Debit, Net] - first 2 are Cash/Bank
-      if(moneyEls.length>=2){
-        moneyEls[0].textContent='$'+cash.toFixed(2);
-        moneyEls[1].textContent='$'+bank.toFixed(2);
-      }
-    }
-  }catch(e){}
-}
-// NO FLASH - UPDATE ONLY WHEN CHANGED
-let _lastCash=-1, _lastBank=-1;
-function syncBottomNoFlash(){
-  try{
-    let cash=(window.wallet&&window.wallet.cash)||0;
-    let bank=(window.wallet&&window.wallet.bank)||0;
-    if(cash===_lastCash && bank===_lastBank) return;
-    _lastCash=cash; _lastBank=bank;
-    syncBottomWallets();
-  }catch(e){}
-}
-setTimeout(syncBottomNoFlash, 500);
-// Call after move
-let _oldMove1=moveCashToBank;
-moveCashToBank=function(){ _oldMove1(); setTimeout(syncBottomNoFlash, 100); };
-let _oldMove2=moveBankToCash;
-moveBankToCash=function(){ _oldMove2(); setTimeout(syncBottomNoFlash, 100); };
 </script>
   </body>
 </html>
