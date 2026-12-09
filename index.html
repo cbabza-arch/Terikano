@@ -569,7 +569,7 @@ document.body.appendChild(s);
         id: Date.now(),
         name: n, cost: c, qty: q, total: tot,
         pay: pay, supplier: supp,
-        date: new Date().toLocaleString()
+        date: (typeof todayStr==='function' ? todayStr() : '07/12/2026')
       });
       saveLog();
       renderPurchaseLog();
@@ -4277,6 +4277,51 @@ setTimeout(function(){
   setTimeout(fix,6000);
   setTimeout(function(){ fix(); if(typeof save==='function') save(); },8000);
 })();
+    
+</script>
+  <script>
+// EXPIRY EMPTY BY DEFAULT - NO AUTO TODAY
+(function(){
+  function clearExp(){
+    try{
+      document.querySelectorAll('input[type="date"]').forEach(function(el){
+        let id=(el.id+' '+(el.name||'')+' '+(el.placeholder||'')).toLowerCase();
+        if(id.includes('exp') || id.includes('expiry')){
+          if(!el.dataset.userSet) el.value='';
+        }
+      });
+    }catch(e){}
+  }
+  clearExp();
+  setInterval(clearExp, 1000);
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.type==='date') e.target.dataset.userSet='1';
+  });
+})();
+    function moveCashToBank(){
+  let a=parseFloat(document.getElementById('moveAmt').value)||0;
+  if(a<=0){ alert('Enter Amount'); return; }
+  let c=(window.wallet&&window.wallet.cash)||0;
+  if(a>c){ alert('Not enough Cash - Cash is $'+c.toFixed(2)); return; }
+  window.wallet.cash=c-a;
+  window.wallet.bank=(window.wallet.bank||0)+a;
+  try{ addHist('TRANSFER','Cash → Bank',a); }catch(e){}
+  try{ updateWallet(); }catch(e){}
+  try{ save(); }catch(e){}
+  alert('Moved $'+a+' Cash → Bank');
+}
+function moveBankToCash(){
+  let a=parseFloat(document.getElementById('moveAmt').value)||0;
+  if(a<=0){ alert('Enter Amount'); return; }
+  let b=(window.wallet&&window.wallet.bank)||0;
+  if(a>b){ alert('Not enough Bank - Bank is $'+b.toFixed(2)); return; }
+  window.wallet.bank=b-a;
+  window.wallet.cash=(window.wallet.cash||0)+a;
+  try{ addHist('TRANSFER','Bank → Cash',a); }catch(e){}
+  try{ updateWallet(); }catch(e){}
+  try{ save(); }catch(e){}
+  alert('Moved $'+a+' Bank → Cash');
+}
 </script>
   </body>
 </html>
