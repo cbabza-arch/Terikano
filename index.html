@@ -4358,8 +4358,23 @@ function syncBottomWallets(){
     }
   }catch(e){}
 }
-setInterval(syncBottomWallets, 1000);
-setTimeout(syncBottomWallets, 500);
+// NO FLASH - UPDATE ONLY WHEN CHANGED
+let _lastCash=-1, _lastBank=-1;
+function syncBottomNoFlash(){
+  try{
+    let cash=(window.wallet&&window.wallet.cash)||0;
+    let bank=(window.wallet&&window.wallet.bank)||0;
+    if(cash===_lastCash && bank===_lastBank) return;
+    _lastCash=cash; _lastBank=bank;
+    syncBottomWallets();
+  }catch(e){}
+}
+setTimeout(syncBottomNoFlash, 500);
+// Call after move
+let _oldMove1=moveCashToBank;
+moveCashToBank=function(){ _oldMove1(); setTimeout(syncBottomNoFlash, 100); };
+let _oldMove2=moveBankToCash;
+moveBankToCash=function(){ _oldMove2(); setTimeout(syncBottomNoFlash, 100); };
 </script>
   </body>
 </html>
