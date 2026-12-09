@@ -253,7 +253,7 @@ function saveEdit(i){if(isStaff()){alert('Staff cannot Edit!');return;}let n=doc
 function quickClearance(i){if(isStaff()){alert('Staff cannot do Clearance! Only Owner!');return;}let it=stock[i],p=prompt('CLEARANCE for '+it.name+'? Normal $'+it.sell.toFixed(2),(it.sell*0.8).toFixed(2));if(p===null)return;let cp=parseFloat(p);if(isNaN(cp)||cp<=0){alert('Wrong');return;}it.clearPrice=cp;addHist('CLEARANCE','Set CLEARANCE '+it.name+' NOW $'+cp.toFixed(2),0);save();render();}
 function removeClearance(i){if(isStaff()){alert('Staff cannot remove Clearance!');return;}stock[i].clearPrice=0;addHist('CLEARANCE','Removed CLEARANCE '+stock[i].name,0);save();render();}
 function fillReturn(){let sel=document.getElementById('r_item'),it=stock.find(x=>x.name===sel.value);if(it)document.getElementById('r_price').value=(it.clearPrice>0?it.clearPrice:it.sell).toFixed(2);updateReturnTotal();}
-function getReturnTotal(){return (parseFloat(document.getElementById('r_price').value)||0)*(parseInt(document.getElementById('r_qty').value)||0);}
+function getReturnTotal(){return (parseFloat(document.getElementById('r_price').value)||0)*(parseFloat(document.getElementById('r_qty').value)||0);}
 function updateReturnTotal(){document.getElementById('returnTotal').innerText='Refund Total: $'+getReturnTotal().toFixed(2);if(document.getElementById('r_pay').value==='coco')autoReturnG1();else updateReturnCocoInfo();}
 document.getElementById('r_price').addEventListener('input',updateReturnTotal);document.getElementById('r_qty').addEventListener('input',updateReturnTotal);
 function showReturnBox(){let v=document.getElementById('r_pay').value;document.getElementById('returnCocoBox').classList.toggle('hidden',v!=='coco');document.getElementById('returnCreditBox').classList.toggle('hidden',v!=='credit');if(v==='coco')autoReturnG1();else updateReturnCocoInfo();}
@@ -3838,10 +3838,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     try{
       var q = document.getElementById('r_qty');
       if(q){
-        q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
+        q.type='number'; q.min='0.1'; q.step='0.1'; q.inputMode='numeric';
         q.addEventListener('input', function(){
-          if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
-        });
+          });
       }
     }catch(e){}
   }
@@ -4112,15 +4111,14 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     try{
       var q = document.getElementById('r_qty');
       if(q){
-        q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
+        q.type='number'; q.min='0.1'; q.step='0.1'; q.inputMode='numeric';
         q.addEventListener('input', function(){
-          if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
-        });
+          });
       }
     }catch(e){}
   }
   window.getReturnTotal = function(){
-    return (parseFloat(document.getElementById('r_price').value)||0) * (parseInt(document.getElementById('r_qty').value)||0);
+    return (parseFloat(document.getElementById('r_price').value)||0) * (parseFloat(document.getElementById('r_qty').value)||0);
   };
   window.updateReturnTotal = function(){
     try{ document.getElementById('returnTotal').innerText='Refund Total: $'+window.getReturnTotal().toFixed(2); }catch(e){}
@@ -4314,17 +4312,16 @@ function moveBankToCash(){
     try{
       var q = document.getElementById('r_qty');
       if(q){
-        q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
+        q.type='number'; q.min='0.1'; q.step='0.1'; q.inputMode='numeric';
         q.setAttribute('step','1');
         q.addEventListener('input', function(){
-          if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
           if(this.value.indexOf('-')!==-1) this.value = this.value.replace('-','');
         });
       }
     }catch(e){}
   }
   window.getReturnTotal = function(){
-    return (parseFloat(document.getElementById('r_price').value)||0) * (parseInt(document.getElementById('r_qty').value)||0);
+    return (parseFloat(document.getElementById('r_price').value)||0) * (parseFloat(document.getElementById('r_qty').value)||0);
   };
   document.addEventListener('click', function(){ setTimeout(forceInt, 100); }, true);
   document.addEventListener('input', function(e){
