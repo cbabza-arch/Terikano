@@ -274,7 +274,18 @@ document.getElementById('creditBal').innerText='$'+tc.toFixed(2);
 document.getElementById('debitBal').innerText='$'+td.toFixed(2);
 document.getElementById('netBal').innerText='$'+(wallet.cash+wallet.bank+tc-td).toFixed(2);
 }
-function setCapital(){let a=parseFloat(document.getElementById('capitalInput').value)||0;if(a<=0){alert('Enter Capital');return;}let to=document.getElementById('capitalTo').value.toLowerCase();wallet[to]+=a;addHist('CAPITAL','Capital to '+to.toUpperCase(),a);save();updateWallet();}function moveCashToBank(){let a=parseFloat(document.getElementById('moveAmt').value)||0;if(a<=0||a>wallet.cash){alert('Not enough Cash');return;}wallet.cash-=a;wallet.bank+=a;addHist('TRANSFER','Cash → Bank',a);save();updateWallet();}
+function setCapital(){
+  let a=parseFloat(document.getElementById('capitalInput').value)||0;
+  if(a<=0){alert('Enter Capital');return;}
+  let to=document.getElementById('capitalTo').value.toLowerCase();
+  if(to==='bank'){ wallet.bank=(wallet.bank||0)+a; }
+  else if(to==='cash'){ wallet.cash=(wallet.cash||0)+a; }
+  else { wallet[to]=(wallet[to]||0)+a; }
+  addHist('CAPITAL','Capital to '+to.toUpperCase(),a);
+  updateWallet();
+  if(typeof renderDashboard==='function') renderDashboard();
+  save();
+}
 function moveBankToCash(){let a=parseFloat(document.getElementById('moveAmt').value)||0;if(a<=0||a>wallet.bank){alert('Not enough Bank');return;}wallet.bank-=a;wallet.cash+=a;addHist('TRANSFER','Bank → Cash',a);save();updateWallet();}
 function sellToMills(){let kg=cocoKg(),val=millsVal();if(kg<=0){alert('No Coco');return;}wallet.cash+=val;let g1=wallet.g1,g2=wallet.g2;wallet.g1=0;wallet.g2=0;addHist('MILLS','Sold '+(g1+g2)+' coco = '+kg.toFixed(4)+'kg → CASH (Auto)',val);save();updateWallet();renderDashboard();alert('Sold '+kg.toFixed(4)+' kg for $'+val.toFixed(2));}
 document.getElementById('p_cost').addEventListener('input',function(){let s=document.getElementById('p_sell');if(s.dataset.overridden!=='1'){let c=parseFloat(this.value)||0;if(c>0)s.value=calcMySell(c);}});document.getElementById('p_sell').addEventListener('input',function(){this.dataset.overridden='1';});
