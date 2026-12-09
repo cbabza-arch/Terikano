@@ -4351,32 +4351,47 @@ function moveBankToCash(){
   setTimeout(function(){ try{ if(window.renderDashboard) window.renderDashboard(); }catch(e){} }, 500);
 })();
 </script>
+  
   <script>
-// BRO-LABELS-ONLY - NO FLICKER BRO
+// BRO-AUD-5C-ROUND-UP - ALWAYS UP TO NEAREST 0.05 BRO - MUST BE LAST
 (function(){
-  if(window._labelsOnly) return; window._labelsOnly = true;
-  var LABELS = { 'G1':'MOI', 'G2':'URA'};
-  function replaceLabels(){
+  if(window._aud5c) return; window._aud5c = true;
+  window.round5 = function(x){
+    var v = parseFloat(x)||0;
+    if(v <= 0) return 0;
+    return Math.ceil((v - 0.00001) / 0.05) * 0.05;
+  };
+  function fixTotals(){
     try{
-      var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
-      for(var i=0;i<all.length;i++){
-        var el = all[i];
-        for(var j=0;j<el.childNodes.length;j++){
-          var n = el.childNodes[j];
-          if(n.nodeType === 3){
-            var t = n.nodeValue || '', orig = t;
-            for(var old in LABELS){
-              t = t.replace(new RegExp('\\b'+old+'\\b','g'), LABELS[old]);
-            }
-            if(t!==orig) n.nodeValue = t;
+      document.querySelectorAll('.total, [id*="Total"], [id*="total"]').forEach(function(el){
+        var t = el.innerText || '';
+        var m = t.match(/\$(\d+\.\d{2})/);
+        if(m){
+          var oldVal = parseFloat(m[1]);
+          var newVal = window.round5(oldVal);
+          if(Math.abs(newVal - oldVal) > 0.001){
+            el.innerText = t.replace(m[0], '$' + newVal.toFixed(2));
           }
         }
-      }
+      });
     }catch(e){}
   }
-  // RUN ONCE BRO - NO INTERVAL BRO
-  setTimeout(replaceLabels, 1000);
-  // NO OBSERVER BRO - NO LOOP BRO - RUN ONCE ONLY BRO
+  var _origGetSaleTotal = window.getSaleTotal;
+  if(typeof _origGetSaleTotal === 'function'){
+    window.getSaleTotal = function(){
+      return window.round5(_origGetSaleTotal.apply(this, arguments));
+    };
+  }
+  var _origGetReturnTotal = window.getReturnTotal;
+  if(typeof _origGetReturnTotal === 'function'){
+    window.getReturnTotal = function(){
+      return window.round5(_origGetReturnTotal.apply(this, arguments));
+    };
+  }
+  document.addEventListener('input', function(){ setTimeout(fixTotals, 50); }, true);
+  document.addEventListener('click', function(){ setTimeout(fixTotals, 100); }, true);
+  setInterval(fixTotals, 1000);
+  console.log('AUD 5C ROUND UP ON BRO');
 })();
 </script>
   <script>
@@ -4432,5 +4447,33 @@ function moveBankToCash(){
   console.log('FULL BACKUP FIX ON BRO');
 })();
   </script>
+  <script>
+// BRO-LABELS-ONLY - NO FLICKER BRO
+(function(){
+  if(window._labelsOnly) return; window._labelsOnly = true;
+  var LABELS = { 'G1':'MOI', 'G2':'URA'};
+  function replaceLabels(){
+    try{
+      var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
+      for(var i=0;i<all.length;i++){
+        var el = all[i];
+        for(var j=0;j<el.childNodes.length;j++){
+          var n = el.childNodes[j];
+          if(n.nodeType === 3){
+            var t = n.nodeValue || '', orig = t;
+            for(var old in LABELS){
+              t = t.replace(new RegExp('\\b'+old+'\\b','g'), LABELS[old]);
+            }
+            if(t!==orig) n.nodeValue = t;
+          }
+        }
+      }
+    }catch(e){}
+  }
+  // RUN ONCE BRO - NO INTERVAL BRO
+  setTimeout(replaceLabels, 1000);
+  // NO OBSERVER BRO - NO LOOP BRO - RUN ONCE ONLY BRO
+})();
+</script>
   </body>
 </html>
