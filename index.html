@@ -4379,5 +4379,58 @@ function moveBankToCash(){
   // NO OBSERVER BRO - NO LOOP BRO - RUN ONCE ONLY BRO
 })();
 </script>
+  <script>
+// BRO-FULL-BACKUP-RESTORE - ALL DATA BACK BRO - MUST BE LAST
+(function(){
+  if(window._fullBackupFix) return; window._fullBackupFix = true;
+  // Make sure getAllData includes EVERYTHING bro
+  var _origGet = window.getAllData;
+  if(typeof _origGet === 'function'){
+    window.getAllData = function(){
+      var d = _origGet.apply(this, arguments) || {};
+      try{
+        if(typeof stock !== 'undefined') d.stock = stock;
+        if(typeof wallet !== 'undefined') d.wallet = wallet;
+        if(typeof credits !== 'undefined') d.credits = credits;
+        if(typeof debits !== 'undefined') d.debits = debits;
+        if(typeof history !== 'undefined') d.history = history;
+        if(typeof notes !== 'undefined') d.notes = notes;
+        if(typeof badDebts !== 'undefined') d.badDebts = badDebts;
+        if(typeof purchaseLog !== 'undefined') d.purchaseLog = purchaseLog;
+        if(typeof cart !== 'undefined') d.cart = cart;
+        if(typeof storeName !== 'undefined') d.storeName = storeName;
+        if(typeof openingStockVal !== 'undefined') d.openingStockVal = openingStockVal;
+        if(typeof ownerPass !== 'undefined') d.ownerPass = ownerPass;
+        if(typeof staffPass !== 'undefined') d.staffPass = staffPass;
+      }catch(e){}
+      return d;
+    };
+  }
+  // Make sure import restores EVERYTHING + re-renders ALL bro
+  var _origApply = window.applyCloudData;
+  if(typeof _origApply === 'function'){
+    window.applyCloudData = function(d){
+      var r = _origApply.apply(this, arguments);
+      try{
+        if(d){
+          if(d.purchaseLog) window.purchaseLog = d.purchaseLog;
+          if(d.cart) window.cart = d.cart;
+          if(typeof render === 'function') render();
+          if(typeof renderHist === 'function') renderHist();
+          if(typeof renderLedger === 'function') renderLedger();
+          if(typeof renderStaffLedger === 'function') renderStaffLedger();
+          if(typeof renderPL === 'function') renderPL();
+          if(typeof renderBalanceSheet === 'function') renderBalanceSheet();
+          if(typeof renderDashboard === 'function') renderDashboard();
+          if(typeof fillPersonList === 'function') fillPersonList();
+          if(typeof updateWallet === 'function') updateWallet();
+        }
+      }catch(e){}
+      return r;
+    };
+  }
+  console.log('FULL BACKUP FIX ON BRO');
+})();
+  </script>
   </body>
 </html>
