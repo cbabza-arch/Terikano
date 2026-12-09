@@ -2774,13 +2774,13 @@ window.calcCocoNumbers=function(list){
   return {perCoco:perCoco,totalCocoIn:totalCocoIn,totalCocoVal:totalCocoVal,millsCash:millsCash,millsCost:millsCost,millsCocoOut:millsCocoOut,cocoInterest:millsCash-millsCost,unsoldCoco:unsoldCoco,closingCocoCost:unsoldCoco*perCoco};
 };
 window.calcPLData=function(list){
-  var salesStore=0,mills=0,tips=0,purchStore=0,purchCoco=0,expenses=0,returns=0,bad=0;
-  list.forEach(function(h){ if(h.type==='SALE')salesStore+=h.amount; if(h.type==='CREDIT')salesStore+=h.amount; if(h.type==='MILLS')mills+=h.amount; if(h.type==='TIPS')tips+=h.amount; if(h.type==='PURCHASE')purchStore+=Math.abs(h.amount); if(h.type==='DEBIT')purchStore+=h.amount; if(h.type==='EXPENSE')expenses+=Math.abs(h.amount); if(h.type==='RETURN')returns+=Math.abs(h.amount); if(h.type==='BAD DEBT')bad+=Math.abs(h.amount); });
+  var salesStore=0,mills=0,tips=0,purchStore=0,purchCoco=0,expenses=0,returns=0,bad=0,purchRet=0;
+  list.forEach(function(h){ if(h.type==='SALE')salesStore+=h.amount; if(h.type==='CREDIT')salesStore+=h.amount; if(h.type==='MILLS')mills+=h.amount; if(h.type==='TIPS')tips+=h.amount; if(h.type==='PURCHASE')purchStore+=Math.abs(h.amount); if(h.type==='DEBIT')purchStore+=h.amount; if(h.type==='EXPENSE')expenses+=Math.abs(h.amount); if(h.type==='RETURN')returns+=Math.abs(h.amount); if(h.type==='PURCHASE_RETURN')purchRet+=Math.abs(h.amount); if(h.type==='BAD DEBT')bad+=Math.abs(h.amount); });
   var cn=calcCocoNumbers(list); var totalIncome=salesStore+cn.cocoInterest+tips-returns;
   var closingStore=0,closingQty=0; stock.forEach(function(it){ closingStore+=it.cost*it.qty; closingQty+=it.qty; });
-  var opening=plFilter==='today'?0:openingStockVal; var purchasesTotal=purchStore+purchCoco; var closingTotal=closingStore+cn.closingCocoCost;
+  var opening=plFilter==='today'?0:openingStockVal; var purchasesTotal=purchStore+purchCoco-purchRet; var closingTotal=closingStore+cn.closingCocoCost;
   var cogs=opening+purchasesTotal-closingTotal; if(cogs<0)cogs=0; var gross=totalIncome-cogs; var totalExp=expenses+bad; var net=gross-totalExp;
-  return {salesStore:salesStore,mills:mills,millsCash:cn.millsCash,millsCost:cn.millsCost,cocoInterest:cn.cocoInterest,cocoUnsoldQty:cn.unsoldCoco,perCoco:cn.perCoco,tips:tips,totalIncome:totalIncome,purchStore:purchStore,purchCoco:purchCoco,purchasesTotal:purchasesTotal,opening:opening,closingStore:closingStore,closingCoco:cn.closingCocoCost,closingTotal:closingTotal,cogs:cogs,gross:gross,expenses:expenses,bad:bad,totalExp:totalExp,net:net,returns:returns,closingQty:closingQty};
+  return {salesStore:salesStore,mills:mills,millsCash:cn.millsCash,millsCost:cn.millsCost,cocoInterest:cn.cocoInterest,cocoUnsoldQty:cn.unsoldCoco,perCoco:cn.perCoco,tips:tips,totalIncome:totalIncome,purchStore:purchStore,purchCoco:purchCoco,purchasesTotal:purchasesTotal,opening:opening,closingStore:closingStore,closingCoco:cn.closingCocoCost,closingTotal:closingTotal,cogs:cogs,gross:gross,expenses:expenses,bad:bad,totalExp:totalExp,net:net,returns:returns,closingQty:closingQty,purchRet:purchRet};
 };
 window.renderPL=function(periodLabel){
   var list=plFilter==='today'?history.filter(function(h){return h.date===todayStr();}):history; var d=calcPLData(list); var label=periodLabel||(plFilter==='today'?'Today '+todayStr():'All/2026'); var gen=new Date().toLocaleString();
