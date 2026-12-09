@@ -4218,5 +4218,23 @@ setTimeout(function(){
   }catch(e){}
 }, 2000);
 </script>
+  <script>
+setTimeout(function(){
+  try{
+    if(wallet && wallet.bank===0 && history && history.length>0){
+      let b=0, c=0;
+      history.forEach(function(h){
+        let d=(h.detail||'').toUpperCase();
+        if(d.includes('BANK')) b+=h.amount;
+        if(d.includes('CASH')) c+=h.amount;
+      });
+      if(b!==0){ wallet.bank=b; }
+      if(c!==0){ wallet.cash=c; }
+      if(typeof updateWallet==='function') updateWallet();
+      if(typeof save==='function') save();
+    }
+  }catch(e){}
+}, 2000);
+</script>
   </body>
 </html>
