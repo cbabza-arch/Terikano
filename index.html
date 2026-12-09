@@ -4406,8 +4406,7 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - AUD + LABELS + RETURN + MERGE - PASTE OVER OLD LAST CODE BRO
-// AUTO-REMOVE IF 0 - AUTO-MERGE IF SAME ITEM BRO - NO RELOAD BRO
+// LAST CODE - AUD + LABELS + RETURN + MERGE + NOTEPAD CLEAR - PASTE OVER OLD LAST CODE BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP BRO
 (function(){
@@ -4508,7 +4507,6 @@ function moveBankToCash(){
 })();
 
 // 1B. RETURN + MERGE BRO - AUTO-REMOVE IF 0 - AUTO-MERGE IF SAME BRO ✅
-// NO DELETE ALL - NO RELOAD - NO CLOSE BRO ✅
 (function(){
   if(window._returnMerge) return; window._returnMerge = true;
   function getName(it){
@@ -4522,7 +4520,6 @@ function moveBankToCash(){
   }
   function mergeAndClean(arr){
     if(!Array.isArray(arr)) return arr;
-    // MERGE bro - same name + same price -> 1 line bro ✅
     var map = {};
     var order = [];
     arr.forEach(function(it){
@@ -4530,13 +4527,10 @@ function moveBankToCash(){
       if(!map[key]){
         map[key] = it;
         order.push(key);
-        // Ensure qty field bro
         if(it.qty === undefined && it.quantity !== undefined) it.qty = it.quantity;
       } else {
         var first = map[key];
-        var addQ = getQty(it);
-        var curQ = getQty(first);
-        var newQ = curQ + addQ;
+        var newQ = getQty(first) + getQty(it);
         first.qty = newQ;
         if(first.quantity !== undefined) first.quantity = newQ;
         if(first.remaining !== undefined) first.remaining = newQ;
@@ -4550,32 +4544,25 @@ function moveBankToCash(){
       }
     });
     var merged = order.map(function(k){ return map[k]; });
-    // REMOVE IF 0 bro - ONLY that item bro ✅, keep others bro ✅
-    var cleaned = merged.filter(function(it){
-      return getQty(it) > 0;
-    });
-    return cleaned;
+    return merged.filter(function(it){ return getQty(it) > 0; });
   }
   function syncAll(){
     try{
-      // In-memory bro
       ['purchaseLog','purchases','stock','itemsBought'].forEach(function(key){
         var arr = window[key];
         if(Array.isArray(arr)){
           var cleaned = mergeAndClean(arr);
-          // Replace in place bro, so original logic still sees same array bro ✅
           arr.length = 0;
           cleaned.forEach(function(it){ arr.push(it); });
         }
       });
-      // localStorage bro - ONLY purchase / stock keys bro, ONLY that item bro
       Object.keys(localStorage).forEach(function(k){
         if(!/purchase|bought|buy|stock/i.test(k)) return;
         try{
           var data = JSON.parse(localStorage.getItem(k));
           if(!Array.isArray(data)) return;
           var cleaned = mergeAndClean(data);
-          if(cleaned.length !== data.length || JSON.stringify(cleaned) !== JSON.stringify(data)){
+          if(JSON.stringify(cleaned) !== JSON.stringify(data)){
             localStorage.setItem(k, JSON.stringify(cleaned));
           }
         }catch(e){}
@@ -4590,6 +4577,60 @@ function moveBankToCash(){
     if(btn && /RETURN TO SUPPLIER|ADD|PURCHASE|SAVE/i.test(btn.innerText || '')){
       setTimeout(syncAll, 500);
       setTimeout(syncAll, 1500);
+    }
+  }, true);
+})();
+
+// 1C. NOTEPAD CLEAR BRO - WHEN CLEAR DATA, ALSO CLEAR NOTEPAD BRO ✅
+// FIXED INSIDE BRO - NO RELOAD BRO - NO CLOSE BRO ✅
+(function(){
+  if(window._notepadClear) return; window._notepadClear = true;
+  function clearNotepad(){
+    try{
+      // 1. Clear in-memory bro
+      ['notepad','notes','note','memo','notepadItems','notepadData','changeNotepad'].forEach(function(k){
+        if(Array.isArray(window[k])) window[k].length = 0;
+        if(typeof window[k] === 'string') window[k] = '';
+        if(typeof window[k] === 'number') window[k] = 0;
+      });
+      // 2. Clear localStorage bro - any key with notepad / note / memo bro ✅
+      Object.keys(localStorage).forEach(function(k){
+        if(/notepad|note|memo/i.test(k)){
+          localStorage.removeItem(k);
+        }
+      });
+      // 3. Clear display bro - Notepad box bro, without reload bro ✅
+      document.querySelectorAll('[id*="Notepad"], [id*="notepad"], [id*="Note"], [id*="note"], [class*="notepad"], [class*="Notepad"]').forEach(function(el){
+        // Only if it looks like notepad bro, with $ or Change bro
+        var t = el.innerText || '';
+        if(/Notepad|No Coins|Change/i.test(t)){
+          // If it's a list bro, empty it bro, if it's a total bro, set to $0.00 bro
+          if(el.children.length > 0 && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA'){
+            // Keep title bro, clear items bro - safest: set total to 0 bro
+            el.innerHTML = el.innerHTML.replace(/\$\d+\.\d{2}/g, '$0.00');
+          }
+          if(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.value = '';
+        }
+      });
+      // 4. Also clear any element that says "Notepad" total bro
+      document.querySelectorAll('div, span, td').forEach(function(el){
+        if(el.children.length > 0) return;
+        var t = el.innerText || '';
+        if(/Notepad/i.test(t) && /\$\d+\.\d{2}/.test(t)){
+          el.innerText = t.replace(/\$\d+\.\d{2}/g, '$0.00');
+        }
+      });
+    }catch(e){}
+  }
+  // When bro, you press bro, CLEAR / CLEAR DATA / RESET / CLEAR ALL bro ✅
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button') : null;
+    if(!btn) return;
+    var txt = (btn.innerText || '').toUpperCase();
+    if(/CLEAR DATA|CLEAR ALL|RESET|CLEAR/.test(txt)){
+      // Wait bro, for original CLEAR bro, to finish bro ✅, then clear Notepad bro ✅
+      setTimeout(clearNotepad, 500);
+      setTimeout(clearNotepad, 1500);
       // NO reload bro ❌ - app stays OPEN bro ✅
     }
   }, true);
