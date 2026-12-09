@@ -33,7 +33,7 @@
 <h1>🏪 <span class="storeNameTxt">TERIKANO STORE</span></h1>
 <div id="cloudStatusLogin" class="small" style="color:#00e676">☁️ Cloud: Connecting to terikano-3d137...</div>
 <div class="small">Who are you bro?</div><br>
-<div class="row"><div><button class="btn-gold" id="roleOwnerBtn" onclick="setRole('owner')">👑 MAIN ACC</button></div><div><button class="btn-blue" id="roleStaffBtn" onclick="setRole('staff')">👤 STAFF</button></div></div>
+<div class="row"><div><button class="btn-gold" id="roleOwnerBtn" onclick="setRole('owner')">👑 MAIN ACC</button></div><div><button class="btn-blue" id="roleStaffBtn" onclick="setRole('staff')">👤 DAILY SALES</button></div></div>
 <div id="roleInfo" class="small">Owner sees EVERYTHING. Staff sees ONLY Sale, Stock (View Only), Ledger (Daily Sales), Credit, Notepad.</div><br>
 <label>Password</label><input id="loginPass" type="password" placeholder="Enter Password">
 <button class="btn-green" onclick="doLogin()">🔓 LOGIN</button>
@@ -44,7 +44,7 @@
 <div id="mainApp" class="hidden">
 <h1>💰 <span class="storeNameTxt">TERIKANO STORE</span> - <span id="whoIs">OWNER</span></h1>
 <div id="cloudStatus" class="cloudBox">☁️ Cloud: terikano-3d137 - Connecting...</div>
-<div id="staffBanner" class="staffBanner hidden">👤 DAILY SALES MODE - You can ONLY: Sale, Stock (View Only), Ledger (Your Sales Today), Credit</div>
+<div id="staffBanner" class="staffBanner hidden">👤 STAFF MODE - You can ONLY: Sale, Stock (View Only), Ledger (Your Sales Today), Credit</div>
 <div class="row"><div><button class="btn-red" onclick="doLogout()">🚪 LOGOUT</button></div><div><button class="btn-grey" onclick="toggleDash()">👁️ Hide / Show Dashboard</button></div></div>
 <div class="row"><div><button class="btn-green" onclick="manualCloudSync()">☁️ SYNC NOW</button></div><div><button class="btn-blue" onclick="loadFromCloud()">⬇️ LOAD FROM CLOUD</button></div></div>
 <div id="expiryAlertArea"></div><div id="lowStockAlertArea"></div><div id="clearanceAlertArea"></div>
