@@ -4406,7 +4406,7 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - AUD + LABELS + RETURN + MERGE + NOTEPAD CLEAR - PASTE OVER OLD LAST CODE BRO
+// LAST CODE - AUD + LABELS + RETURN + MERGE + NOTEPAD + FILTER ALL - PASTE OVER OLD LAST CODE BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP BRO
 (function(){
@@ -4506,27 +4506,19 @@ function moveBankToCash(){
   setInterval(fixTotals, 1000);
 })();
 
-// 1B. RETURN + MERGE BRO - AUTO-REMOVE IF 0 - AUTO-MERGE IF SAME BRO ✅
+// 1B. RETURN + MERGE BRO ✅
 (function(){
   if(window._returnMerge) return; window._returnMerge = true;
-  function getName(it){
-    return ((it.name || it.item || it.product || it.title || '') + '').toLowerCase().trim();
-  }
-  function getQty(it){
-    return parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.remainingQty ?? 0) || 0;
-  }
-  function getPrice(it){
-    return parseFloat(it.price ?? it.sellPrice ?? it.SellPrice ?? it.cost ?? 0) || 0;
-  }
+  function getName(it){ return ((it.name || it.item || it.product || it.title || '') + '').toLowerCase().trim(); }
+  function getQty(it){ return parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.remainingQty ?? 0) || 0; }
+  function getPrice(it){ return parseFloat(it.price ?? it.sellPrice ?? it.SellPrice ?? it.cost ?? 0) || 0; }
   function mergeAndClean(arr){
     if(!Array.isArray(arr)) return arr;
-    var map = {};
-    var order = [];
+    var map = {}; var order = [];
     arr.forEach(function(it){
       var key = getName(it) + '|' + getPrice(it).toFixed(2);
       if(!map[key]){
-        map[key] = it;
-        order.push(key);
+        map[key] = it; order.push(key);
         if(it.qty === undefined && it.quantity !== undefined) it.qty = it.quantity;
       } else {
         var first = map[key];
@@ -4569,50 +4561,37 @@ function moveBankToCash(){
       });
     }catch(e){}
   }
-  setTimeout(syncAll, 1000);
-  setTimeout(syncAll, 2000);
-  setInterval(syncAll, 3000);
+  setTimeout(syncAll, 1000); setTimeout(syncAll, 2000); setInterval(syncAll, 3000);
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
     if(btn && /RETURN TO SUPPLIER|ADD|PURCHASE|SAVE/i.test(btn.innerText || '')){
-      setTimeout(syncAll, 500);
-      setTimeout(syncAll, 1500);
+      setTimeout(syncAll, 500); setTimeout(syncAll, 1500);
     }
   }, true);
 })();
 
-// 1C. NOTEPAD CLEAR BRO - WHEN CLEAR DATA, ALSO CLEAR NOTEPAD BRO ✅
-// FIXED INSIDE BRO - NO RELOAD BRO - NO CLOSE BRO ✅
+// 1C. NOTEPAD CLEAR BRO ✅
 (function(){
   if(window._notepadClear) return; window._notepadClear = true;
   function clearNotepad(){
     try{
-      // 1. Clear in-memory bro
       ['notepad','notes','note','memo','notepadItems','notepadData','changeNotepad'].forEach(function(k){
         if(Array.isArray(window[k])) window[k].length = 0;
         if(typeof window[k] === 'string') window[k] = '';
         if(typeof window[k] === 'number') window[k] = 0;
       });
-      // 2. Clear localStorage bro - any key with notepad / note / memo bro ✅
       Object.keys(localStorage).forEach(function(k){
-        if(/notepad|note|memo/i.test(k)){
-          localStorage.removeItem(k);
-        }
+        if(/notepad|note|memo/i.test(k)){ localStorage.removeItem(k); }
       });
-      // 3. Clear display bro - Notepad box bro, without reload bro ✅
       document.querySelectorAll('[id*="Notepad"], [id*="notepad"], [id*="Note"], [id*="note"], [class*="notepad"], [class*="Notepad"]').forEach(function(el){
-        // Only if it looks like notepad bro, with $ or Change bro
         var t = el.innerText || '';
         if(/Notepad|No Coins|Change/i.test(t)){
-          // If it's a list bro, empty it bro, if it's a total bro, set to $0.00 bro
           if(el.children.length > 0 && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA'){
-            // Keep title bro, clear items bro - safest: set total to 0 bro
             el.innerHTML = el.innerHTML.replace(/\$\d+\.\d{2}/g, '$0.00');
           }
           if(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.value = '';
         }
       });
-      // 4. Also clear any element that says "Notepad" total bro
       document.querySelectorAll('div, span, td').forEach(function(el){
         if(el.children.length > 0) return;
         var t = el.innerText || '';
@@ -4622,18 +4601,96 @@ function moveBankToCash(){
       });
     }catch(e){}
   }
-  // When bro, you press bro, CLEAR / CLEAR DATA / RESET / CLEAR ALL bro ✅
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
     if(!btn) return;
     var txt = (btn.innerText || '').toUpperCase();
     if(/CLEAR DATA|CLEAR ALL|RESET|CLEAR/.test(txt)){
-      // Wait bro, for original CLEAR bro, to finish bro ✅, then clear Notepad bro ✅
-      setTimeout(clearNotepad, 500);
-      setTimeout(clearNotepad, 1500);
-      // NO reload bro ❌ - app stays OPEN bro ✅
+      setTimeout(clearNotepad, 500); setTimeout(clearNotepad, 1500);
     }
   }, true);
+})();
+
+// 1D. FILTER BRO - ALL + CASH + BANK + DEBIT + CREDIT + COCO BRO ✅ - FIXED INSIDE BRO
+(function(){
+  if(window._cashBankFilter2) return; window._cashBankFilter2 = true;
+  var OPTIONS = ['All','Cash','Bank','Debit','Credit','Coco'];
+  function getTarget(){
+    var found = null;
+    document.querySelectorAll('select').forEach(function(s){
+      var opts = (s.innerText || '').toUpperCase();
+      if(opts.indexOf('CASH') !== -1 && opts.indexOf('BANK') !== -1){
+        found = s;
+      }
+    });
+    return found;
+  }
+  function ensureOptions(){
+    try{
+      var target = getTarget();
+      if(!target) return;
+      // Add bro, missing options bro, All / Debit / Credit / Coco bro ✅
+      OPTIONS.forEach(function(opt){
+        var exists = false;
+        for(var i=0;i<target.options.length;i++){
+          if(target.options[i].text.toUpperCase() === opt.toUpperCase()) exists = true;
+        }
+        if(!exists){
+          var o = document.createElement('option');
+          o.value = opt; o.text = opt;
+          target.appendChild(o);
+        }
+      });
+    }catch(e){}
+  }
+  function applyFilter(){
+    try{
+      ensureOptions();
+      var target = getTarget();
+      if(!target) return;
+      var val = (target.value || '').toUpperCase().trim();
+      if(!val && target.options[target.selectedIndex]) val = target.options[target.selectedIndex].text.toUpperCase().trim();
+      document.querySelectorAll('table').forEach(function(tbl){
+        var head = (tbl.innerText || '').toUpperCase();
+        if(head.indexOf('DETAIL') === -1) return;
+        var rows = tbl.querySelectorAll('tr');
+        rows.forEach(function(row, idx){
+          if(idx === 0) return;
+          var txt = (row.innerText || '').toUpperCase();
+          if(val === 'ALL' || val === '' || val === 'ALL HISTORY'){
+            row.style.display = '';
+            return;
+          }
+          // Coco bro, matches COCO / G1 / G2 / TOKAMAREWE bro ✅
+          // Debit bro, matches DEBIT bro ✅, Credit bro, matches CREDIT bro ✅
+          // Cash bro, matches CASH bro ✅, Bank bro, matches BANK bro ✅
+          var keyword = val;
+          if(keyword === 'COCO'){
+            if(txt.indexOf('COCO') !== -1 || txt.indexOf('G1') !== -1 || txt.indexOf('G2') !== -1){
+              row.style.display = '';
+            } else {
+              row.style.display = 'none';
+            }
+          } else {
+            if(txt.indexOf(keyword) !== -1){
+              row.style.display = '';
+            } else {
+              row.style.display = 'none';
+            }
+          }
+        });
+      });
+    }catch(e){}
+  }
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.tagName === 'SELECT'){
+      setTimeout(applyFilter, 100); setTimeout(applyFilter, 500);
+    }
+  }, true);
+  document.addEventListener('click', function(){ setTimeout(applyFilter, 500); }, true);
+  setInterval(applyFilter, 2000);
+  setTimeout(applyFilter, 1000);
+  setTimeout(ensureOptions, 1000);
 })();
 
 // ============================================================
