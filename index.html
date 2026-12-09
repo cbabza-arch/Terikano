@@ -4247,5 +4247,36 @@ setTimeout(function(){
   }catch(e){}
 }, 2000);
 </script>
+  <script>
+// INSERT ONLY - RUNS LAST - FIXES ALL
+(function(){
+  function fix(){
+    try{
+      if(!window.wallet) return;
+      if(window.wallet.Bank!==undefined){ window.wallet.bank=(window.wallet.bank||0)+(window.wallet.Bank||0); delete window.wallet.Bank; }
+      if(window.wallet.Cash!==undefined){ window.wallet.cash=(window.wallet.cash||0)+(window.wallet.Cash||0); delete window.wallet.Cash; }
+      if(window.wallet.bank===undefined || isNaN(window.wallet.bank)) window.wallet.bank=0;
+      if(window.wallet.cash===undefined || isNaN(window.wallet.cash)) window.wallet.cash=0;
+      if(window.wallet.bank===0 && window.history && window.history.length>0){
+        let b=0, c=0;
+        window.history.forEach(function(h){
+          let d=(h.detail||'').toUpperCase();
+          if(d.includes('BANK')) b+=h.amount;
+          if(d.includes('CASH')) c+=h.amount;
+        });
+        if(b!==0) window.wallet.bank=b;
+        if(c!==0) window.wallet.cash=c;
+      }
+      if(typeof updateWallet==='function') updateWallet();
+      if(typeof renderDashboard==='function') renderDashboard();
+    }catch(e){}
+  }
+  fix();
+  setTimeout(fix,1500);
+  setTimeout(fix,3500);
+  setTimeout(fix,6000);
+  setTimeout(function(){ fix(); if(typeof save==='function') save(); },8000);
+})();
+</script>
   </body>
 </html>
