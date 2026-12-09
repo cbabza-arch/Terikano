@@ -3837,7 +3837,12 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   function fixQtyInput(){
     try{
       var q = document.getElementById('r_qty');
-      if(q){ q.type='number'; q.min='0.1'; q.step='0.1'; }
+      if(q){
+        q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
+        q.addEventListener('input', function(){
+          if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
+        });
+      }
     }catch(e){}
   }
 
@@ -3958,7 +3963,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   setTimeout(applyAll, 500);
   setTimeout(applyAll, 2000);
   setTimeout(applyAll, 4000);
-  setInterval(fixQtyInput, 3000);
+  setTimeout(fixQtyInput, 500);
   document.addEventListener('input', function(e){
     if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal();
   }, true);
@@ -4072,15 +4077,10 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
 <script>
-// BRO-LABELS-ONLY - ONLY LABEL BRO
+// BRO-LABELS-ONLY - NO FLICKER BRO
 (function(){
   if(window._labelsOnly) return; window._labelsOnly = true;
-
-  var LABELS = {
-    'G1': 'MOI',
-    'G2': 'URA',
-  };
-
+  var LABELS = { 'G1':'MOI', 'G2':'URA' };
   function replaceLabels(){
     try{
       var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
@@ -4099,9 +4099,17 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       }
     }catch(e){}
   }
-
+  // RUN ONCE BRO - NO INTERVAL BRO
   setTimeout(replaceLabels, 1000);
-  setInterval(replaceLabels, 2000);
+  // RUN ONLY WHEN NEW TEXT ADDED BRO - NOT EVERY 2 SEC BRO
+  var _timer = null;
+  try{
+    var obs = new MutationObserver(function(){
+      if(_timer) return;
+      _timer = setTimeout(function(){ _timer = null; replaceLabels(); }, 500);
+    });
+    obs.observe(document.body, {childList:true, subtree:true, characterData:true});
+  }catch(e){}
 })();
 </script>
   <script>
@@ -4112,7 +4120,12 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   function fixQtyInput(){
     try{
       var q = document.getElementById('r_qty');
-      if(q){ q.type='number'; q.min='0.1'; q.step='0.1'; q.inputMode='decimal'; }
+      if(q){
+        q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
+        q.addEventListener('input', function(){
+          if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
+        });
+      }
     }catch(e){}
   }
 
@@ -4179,7 +4192,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   try{ doReturn = fixedDoReturn; }catch(e){}
   setTimeout(fixQtyInput, 500);
   setTimeout(fixQtyInput, 2000);
-  setInterval(fixQtyInput, 3000);
+  setTimeout(fixQtyInput, 500);
   document.addEventListener('input', function(e){
     if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal();
   }, true);
