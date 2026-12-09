@@ -4101,22 +4101,13 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   }
   // RUN ONCE BRO - NO INTERVAL BRO
   setTimeout(replaceLabels, 1000);
-  // RUN ONLY WHEN NEW TEXT ADDED BRO - NOT EVERY 2 SEC BRO
-  var _timer = null;
-  try{
-    var obs = new MutationObserver(function(){
-      if(_timer) return;
-      _timer = setTimeout(function(){ _timer = null; replaceLabels(); }, 500);
-    });
-    obs.observe(document.body, {childList:true, subtree:true, characterData:true});
-  }catch(e){}
+  // NO OBSERVER BRO - NO LOOP BRO - RUN ONCE ONLY BRO
 })();
 </script>
   <script>
-// BRO-FIX-RETURN-DECIMAL-ONLY - ALREADY FIXED ONE BRO
+// BRO-FIX-RETURN-INTEGER - FIXED BRO
 (function(){
   if(window._fixReturnDecOnly) return; window._fixReturnDecOnly = true;
-
   function fixQtyInput(){
     try{
       var q = document.getElementById('r_qty');
@@ -4128,21 +4119,22 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       }
     }catch(e){}
   }
-
   window.getReturnTotal = function(){
-    return (parseFloat(document.getElementById('r_price').value)||0) * (parseFloat(document.getElementById('r_qty').value)||0);
+    return (parseFloat(document.getElementById('r_price').value)||0) * (parseInt(document.getElementById('r_qty').value)||0);
   };
-
   window.updateReturnTotal = function(){
     try{ document.getElementById('returnTotal').innerText='Refund Total: $'+window.getReturnTotal().toFixed(2); }catch(e){}
     try{ if(document.getElementById('r_pay').value==='coco' && window.autoReturnG1) autoReturnG1(); else if(window.updateReturnCocoInfo) updateReturnCocoInfo(); }catch(e){}
   };
-
   function fixedDoReturn(){
+    try{
+      var _q = document.getElementById('r_qty');
+      if(_q && _q.value.indexOf('.')!==-1) _q.value = _q.value.split('.')[0];
+    }catch(e){}
     var item = (document.getElementById('r_item').value||'').trim();
     if(!item){ alert('Select Item'); return; }
     var price = parseFloat(document.getElementById('r_price').value)||0;
-    var qty = parseFloat(document.getElementById('r_qty').value)||0;
+    var qty = parseInt(document.getElementById('r_qty').value)||0;
     var tot = price * qty;
     var pay = document.getElementById('r_pay').value;
     var reason = (document.getElementById('r_reason').value||'').trim()||'Return';
@@ -4187,19 +4179,17 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     if(window.updateReturnTotal) updateReturnTotal();
     alert('RETURN DONE!');
   }
-
   window.doReturn = fixedDoReturn;
   try{ doReturn = fixedDoReturn; }catch(e){}
   setTimeout(fixQtyInput, 500);
   setTimeout(fixQtyInput, 2000);
-  setTimeout(fixQtyInput, 500);
   document.addEventListener('input', function(e){
     if(e.target && (e.target.id==='r_qty' || e.target.id==='r_price')) window.updateReturnTotal();
   }, true);
-  console.log('RETURN DECIMAL ONLY ON - 1.5 works bro');
+  console.log('RETURN INTEGER ONLY ON - NO DECIMAL BRO');
 })();
 </script>
-  <script>
+<script>
 // FINAL WALLET FIX - MUST BE LAST
 (function(){
   function fix(){
@@ -4212,7 +4202,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
         window.wallet.bank = (window.wallet.bank||0) + window.wallet.Bank;
         delete window.wallet.Bank;
       }
-      // make both same object
       try{ window.wallet = wallet; }catch(e){}
       if(typeof updateWallet==='function') updateWallet();
       if(typeof renderDashboard==='function') renderDashboard();
@@ -4224,7 +4213,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   setTimeout(function(){ fix(); if(typeof save==='function') save(); }, 5000);
 })();
 </script>
-  <script>
+<script>
 setTimeout(function(){
   try{
     if(wallet && wallet.bank===0 && history && history.length>0){
@@ -4242,25 +4231,7 @@ setTimeout(function(){
   }catch(e){}
 }, 2000);
 </script>
-  <script>
-setTimeout(function(){
-  try{
-    if(wallet && wallet.bank===0 && history && history.length>0){
-      let b=0, c=0;
-      history.forEach(function(h){
-        let d=(h.detail||'').toUpperCase();
-        if(d.includes('BANK')) b+=h.amount;
-        if(d.includes('CASH')) c+=h.amount;
-      });
-      if(b!==0){ wallet.bank=b; }
-      if(c!==0){ wallet.cash=c; }
-      if(typeof updateWallet==='function') updateWallet();
-      if(typeof save==='function') save();
-    }
-  }catch(e){}
-}, 2000);
-</script>
-  <script>
+<script>
 // INSERT ONLY - RUNS LAST - FIXES ALL
 (function(){
   function fix(){
@@ -4290,9 +4261,8 @@ setTimeout(function(){
   setTimeout(fix,6000);
   setTimeout(function(){ fix(); if(typeof save==='function') save(); },8000);
 })();
-    
 </script>
-  <script>
+<script>
 // EXPIRY EMPTY BY DEFAULT - NO AUTO TODAY
 (function(){
   function clearExp(){
@@ -4311,7 +4281,7 @@ setTimeout(function(){
     if(e.target && e.target.type==='date') e.target.dataset.userSet='1';
   });
 })();
-    function moveCashToBank(){
+function moveCashToBank(){
   let a=parseFloat(document.getElementById('moveAmt').value)||0;
   if(a<=0){ alert('Enter Amount'); return; }
   let c=(window.wallet&&window.wallet.cash)||0;
@@ -4336,19 +4306,16 @@ function moveBankToCash(){
   alert('Moved $'+a+' Bank → Cash');
 }
 </script>
-  <script>
+<script>
 // BRO-FINAL-RETURN-INTEGER + MOI-URA-NO-FLICKER - MUST BE VERY LAST BRO
 (function(){
   if(window._finalIntMoi) return; window._finalIntMoi = true;
-
-  // --- 1. RETURN QTY NO DECIMAL BRO ---
   function forceInt(){
     try{
       var q = document.getElementById('r_qty');
       if(q){
         q.type='number'; q.min='1'; q.step='1'; q.inputMode='numeric';
         q.setAttribute('step','1');
-        // If user types 1.5 -> cut to 1 bro, INSTANT bro
         q.addEventListener('input', function(){
           if(this.value.indexOf('.')!==-1) this.value = this.value.split('.')[0];
           if(this.value.indexOf('-')!==-1) this.value = this.value.replace('-','');
@@ -4356,11 +4323,9 @@ function moveBankToCash(){
       }
     }catch(e){}
   }
-  // Override TOTAL bro - LAST WINS BRO
   window.getReturnTotal = function(){
     return (parseFloat(document.getElementById('r_price').value)||0) * (parseInt(document.getElementById('r_qty').value)||0);
   };
-  // Force on every click bro - no interval bro
   document.addEventListener('click', function(){ setTimeout(forceInt, 100); }, true);
   document.addEventListener('input', function(e){
     if(e.target && e.target.id==='r_qty'){
@@ -4370,11 +4335,17 @@ function moveBankToCash(){
   }, true);
   setTimeout(forceInt, 500);
   setTimeout(forceInt, 2000);
-
-  // --- 2. MOI / URA NO FLICKER BRO - RUN ONCE BRO ---
+  var _origDoReturn = window.doReturn;
+  window.doReturn = function(){
+    try{
+      var q = document.getElementById('r_qty');
+      if(q && q.value.indexOf('.')!==-1) q.value = q.value.split('.')[0];
+    }catch(e){}
+    return _origDoReturn.apply(this, arguments);
+  };
+  try{ doReturn = window.doReturn; }catch(e){}
   function fixLabelsOnce(){
     try{
-      // Buttons bro only - NOT whole page bro, so NO fight bro
       document.querySelectorAll('button').forEach(function(b){
         var t = b.innerText||'';
         if(t==='AUTO: G1') b.innerText='AUTO: MOI';
@@ -4390,7 +4361,6 @@ function moveBankToCash(){
     }catch(e){}
   }
   setTimeout(fixLabelsOnce, 1000);
-  // NO setInterval BRO - NO MutationObserver BRO - NO LOOP BRO
 })();
 </script>
   </body>
