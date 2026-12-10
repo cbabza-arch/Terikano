@@ -4406,8 +4406,8 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - REAL ACC - FILTER NO FLASH - PASTE OVER OLD LAST CODE BRO
-// FILTER USES OWN TABLE - NO FIGHT WITH APP BRO - NO FLASH BRO
+// LAST CODE - REAL ACC - SEPARATE FILTER - PASTE OVER OLD LAST CODE BRO
+// Pay Credit With = ONLY FOR PAYING BRO - Filter History = ONLY FOR FILTER BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP BRO
 (function(){
@@ -4574,40 +4574,15 @@ function moveBankToCash(){
   }, true);
 })();
 
-// 1D. FILTER BRO - OWN TABLE - NO FLASH BRO ✅ - FIXED BRO
+// 1D. FILTER BRO - SEPARATE DROPDOWN BRO ✅ - FIXED BRO - NO EMPTY BRO
+// Pay Credit With bro, DON'T TOUCH bro ❌ - New "Filter History" bro, ONLY for filter bro ✅
 (function(){
-  if(window._historyFilterOwn) return; window._historyFilterOwn = true;
+  if(window._historyFilterSep) return; window._historyFilterSep = true;
   var OPTIONS = ['All','Cash','Bank','Debit','Credit','Coco'];
   if(!window._historyFilterVal) window._historyFilterVal = 'All';
   var _myDiv = null;
+  var _mySelect = null;
   var _lastHTML = '';
-  function getTarget(){
-    var all = document.querySelectorAll('select');
-    for(var i=0;i<all.length;i++){
-      var s = all[i];
-      var parentText = (s.parentElement ? s.parentElement.innerText : '') + ' ' + (s.closest('div') ? s.closest('div').innerText : '');
-      if(/Pay Credit/i.test(parentText)){ return s; }
-    }
-    for(var j=0;j<all.length;j++){
-      var s2 = all[j];
-      var opts = (s2.innerText || '').toUpperCase();
-      var near = (s2.parentElement ? s2.parentElement.innerText : '').toUpperCase();
-      if(opts.indexOf('CASH') !== -1 && opts.indexOf('BANK') !== -1 && near.indexOf('PERSON LEDGER') === -1 && near.indexOf('SUPPLIER') === -1){ return s2; }
-    }
-    return null;
-  }
-  function ensureOptions(){
-    try{
-      var target = getTarget(); if(!target) return;
-      if(target._optsAdded) return;
-      OPTIONS.forEach(function(opt){
-        var exists = false;
-        for(var i=0;i<target.options.length;i++){ if(target.options[i].text.toUpperCase() === opt.toUpperCase()) exists = true; }
-        if(!exists){ var o = document.createElement('option'); o.value = opt; o.text = opt; target.appendChild(o); }
-      });
-      target._optsAdded = true;
-    }catch(e){}
-  }
   function getHistoryTable(){
     var found = null;
     document.querySelectorAll('table').forEach(function(tbl){
@@ -4621,6 +4596,37 @@ function moveBankToCash(){
     });
     return found;
   }
+  function ensureMySelect(){
+    try{
+      var tbl = getHistoryTable(); if(!tbl) return;
+      if(_mySelect && document.contains(_mySelect)) return;
+      // Create bro, NEW bar bro, ABOVE History table bro ✅
+      var bar = document.createElement('div');
+      bar.id = 'bro-filter-bar';
+      bar.style.cssText = 'display:flex;gap:8px;align-items:center;padding:8px;background:#1f2937;border-radius:8px;margin:8px 0;color:#fff;font-size:13px;';
+      bar.innerHTML = '<span>Filter History:</span>';
+      var sel = document.createElement('select');
+      sel.id = 'bro-filter-select';
+      sel.style.cssText = 'padding:6px 10px;border-radius:6px;background:#facc15;color:#000;font-weight:bold;border:none;';
+      OPTIONS.forEach(function(opt){
+        var o = document.createElement('option'); o.value = opt; o.text = opt;
+        if(opt.toUpperCase() === (window._historyFilterVal || 'All').toUpperCase()) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', function(){
+        window._historyFilterVal = sel.value;
+        _lastHTML = '';
+        render();
+      });
+      bar.appendChild(sel);
+      var hint = document.createElement('span');
+      hint.style.cssText = 'font-size:11px;color:#aaa;';
+      hint.innerText = 'Pay Credit With below is ONLY for paying, NOT for filter';
+      bar.appendChild(hint);
+      tbl.parentNode.insertBefore(bar, tbl);
+      _mySelect = sel;
+    }catch(e){}
+  }
   function matches(txt, val){
     var t = (txt || '').toUpperCase();
     if(val === 'ALL' || val === '' || val === 'ALL HISTORY') return true;
@@ -4629,18 +4635,19 @@ function moveBankToCash(){
   }
   function render(){
     try{
-      ensureOptions();
+      ensureMySelect();
       var val = (window._historyFilterVal || 'All').toUpperCase().trim();
       var tbl = getHistoryTable();
       if(!tbl) return;
-      // If All bro, show ORIGINAL bro, hide MY table bro ✅ - NO flash bro ✅
+      // Keep MY select bro, in sync bro ✅
+      if(_mySelect && _mySelect.value.toUpperCase() !== val){
+        for(var i=0;i<_mySelect.options.length;i++){ if(_mySelect.options[i].value.toUpperCase() === val){ _mySelect.selectedIndex = i; break; } }
+      }
       if(val === 'ALL' || val === '' || val === 'ALL HISTORY'){
         tbl.style.display = '';
         if(_myDiv) _myDiv.style.display = 'none';
         return;
       }
-      // If Filtered bro, hide ORIGINAL bro ✅, show MY table bro ✅
-      // Build MY table bro, from ORIGINAL rows bro, ONLY matching bro ✅
       var rows = tbl.querySelectorAll('tr');
       var html = '<table style="width:100%;border-collapse:collapse;background:#111;color:#fff;font-size:13px;"><thead><tr style="background:#facc15;color:#000;"><th style="padding:8px;text-align:left;">Time</th><th style="padding:8px;text-align:left;">Type</th><th style="padding:8px;text-align:left;">Detail</th><th style="padding:8px;text-align:right;">Amount</th><th style="padding:8px;text-align:center;">Return</th></tr></thead><tbody>';
       var count = 0;
@@ -4648,26 +4655,22 @@ function moveBankToCash(){
         if(idx === 0) return;
         var txt = row.innerText || '';
         if(!matches(txt, val)) return;
-        // Copy cells bro ✅
         var cells = row.querySelectorAll('td, th');
         html += '<tr style="border-bottom:1px solid #333;">';
         cells.forEach(function(c){
-          var align = 'left';
           var cellTxt = c.innerText || '';
-          if(cellTxt.indexOf('$') !== -1) align = 'right';
+          var align = (cellTxt.indexOf('$') !== -1) ? 'right' : 'left';
           html += '<td style="padding:8px;text-align:' + align + ';">' + c.innerHTML + '</td>';
         });
         html += '</tr>';
         count++;
       });
       if(count === 0){
-        html += '<tr><td colspan="5" style="padding:12px;text-align:center;color:#aaa;">No ' + val + ' entries</td></tr>';
+        html += '<tr><td colspan="5" style="padding:12px;text-align:center;color:#aaa;">No ' + val + ' entries - Try All</td></tr>';
       }
       html += '</tbody></table>';
-      html += '<div style="padding:6px;font-size:12px;color:#aaa;">Showing ' + count + ' ' + val + ' entries - Filter: ' + val + '</div>';
-      // ONLY update bro, if CHANGED bro ✅, to stop flicker bro ✅
-      if(html === _lastHTML) {
-        // Still ensure visibility bro ✅
+      html += '<div style="padding:6px;font-size:12px;color:#aaa;">Showing ' + count + ' ' + val + ' entries</div>';
+      if(html === _lastHTML){
         tbl.style.display = 'none';
         if(_myDiv) _myDiv.style.display = '';
         return;
@@ -4684,28 +4687,14 @@ function moveBankToCash(){
       tbl.style.display = 'none';
     }catch(e){}
   }
-  document.addEventListener('change', function(e){
-    if(e.target && e.target.tagName === 'SELECT'){
-      var target = getTarget();
-      if(e.target === target){
-        var v = (e.target.value || '').toUpperCase().trim();
-        if(!v && e.target.options[e.target.selectedIndex]) v = e.target.options[e.target.selectedIndex].text.toUpperCase().trim();
-        if(v){ window._historyFilterVal = v; window._historyFilterUserPicked = true; }
-        // Reset bro, so next render bro, updates bro ✅
-        _lastHTML = '';
-        setTimeout(render, 50);
-      }
-    }
+  document.addEventListener('click', function(){
+    // When user clicks History / Daily Report bro, re-render bro ✅
+    setTimeout(function(){ _lastHTML = ''; render(); }, 500);
   }, true);
-  // When App re-draws bro, we do NOT fight bro ✅ - we just re-render MY table bro, debounced bro ✅
-  var _deb = null;
-  function schedule(){
-    if(_deb) clearTimeout(_deb);
-    _deb = setTimeout(function(){ _lastHTML = ''; render(); }, 500);
-  }
-  document.addEventListener('click', function(){ setTimeout(schedule, 300); }, true);
-  setTimeout(function(){ ensureOptions(); render(); }, 1000);
-  // NO MutationObserver on body bro ❌ - NO setInterval bro ❌ - NO flicker bro ✅
+  setTimeout(function(){ ensureMySelect(); render(); }, 1000);
+  // NO MutationObserver bro ❌, NO setInterval bro ❌, NO flicker bro ✅
+  // RESTORE bro: Pay Credit With bro, MUST go back bro, to Cash / Bank bro ✅, NOT All / Coco bro ❌
+  // We do NOT touch bro, Pay Credit With bro ✅, so it stays bro, as App wants bro ✅
 })();
 
 // 1E. REAL ACC LEDGER BRO ✅ - DEBTORS / CREDITORS BRO
