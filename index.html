@@ -4322,13 +4322,13 @@ function moveBankToCash(){
       if(!grid) return r;
       // Already added? Don't duplicate bro
       if(grid.innerHTML.indexOf('Debtors') !== -1) return r;
-      var debitsList = (typeof debits !== 'undefined' ? debits : (window.debits || []));
+      var creditsList = (typeof credits !== 'undefined' ? credits : (window.credits || []));
       var tot = 0;
-      debitsList.forEach(function(d){ tot += (parseFloat(d.amount)||0); });
+      creditsList.forEach(function(d){ tot += (parseFloat(d.amount)||0); });
       var div = document.createElement('div');
       div.className = 'dcard';
-      div.setAttribute('onclick', "openSection('secDebit')");
-      div.innerHTML = '<span style="font-size:22px">🏪</span><b>$' + tot.toFixed(2) + '</b><span>Debtors</span><br><small>' + debitsList.length + ' wholesalers</small>';
+      div.setAttribute('onclick', "openSection('secCredit')");
+      div.innerHTML = '<span style="font-size:22px">👥</span><b>$' + tot.toFixed(2) + '</b><span>Debtors</span><br><small>' + creditsList.length + ' people</small>';
       // Insert AFTER Creditors box bro
       var cards = grid.querySelectorAll('.dcard');
       var inserted = false;
