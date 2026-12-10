@@ -411,5 +411,21 @@ setTimeout(function(){
   });
 },1000);
 </script>
+  <script>
+(function(){
+  window.save = function(){
+    try{ if(window.getAllData) localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(window.getAllData())); }catch(e){}
+    try{ if(typeof cloudRef !== 'undefined' && cloudRef && window.cloudReady){ cloudRef.set(window.getAllData()); } }catch(e){}
+  };
+  setInterval(function(){
+    try{
+      if(typeof cloudRef !== 'undefined' && cloudRef && window.cloudReady){
+        var bak = localStorage.getItem('Terikano_REAL_BACKUP');
+        if(bak) cloudRef.set(JSON.parse(bak));
+      }
+    }catch(e){}
+  }, 10000);
+})();
+</script>
   </body>
 </html>
