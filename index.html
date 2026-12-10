@@ -4406,8 +4406,8 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - REAL ACC - DEBTORS / CREDITORS - STICKY FILTER - PASTE OVER OLD LAST CODE BRO
-// NO INTERVAL - NO FLICKER - FILTER STAYS BRO - MutationObserver BRO
+// LAST CODE - REAL ACC - FILTER NO FLASH - PASTE OVER OLD LAST CODE BRO
+// FILTER USES OWN TABLE - NO FIGHT WITH APP BRO - NO FLASH BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP BRO
 (function(){
@@ -4574,14 +4574,13 @@ function moveBankToCash(){
   }, true);
 })();
 
-// 1D. FILTER BRO - STICKY - MutationObserver BRO ✅ - FIXED BRO
-// Shows CORRECT data bro, STAYS bro ✅, NOT back to ALL bro ❌
+// 1D. FILTER BRO - OWN TABLE - NO FLASH BRO ✅ - FIXED BRO
 (function(){
-  if(window._historyFilterSticky) return; window._historyFilterSticky = true;
+  if(window._historyFilterOwn) return; window._historyFilterOwn = true;
   var OPTIONS = ['All','Cash','Bank','Debit','Credit','Coco'];
-  // Store filter bro, SEPARATE bro, from dropdown bro ✅, so App re-draw bro, does NOT lose bro ✅
   if(!window._historyFilterVal) window._historyFilterVal = 'All';
-  var _isApplying = false;
+  var _myDiv = null;
+  var _lastHTML = '';
   function getTarget(){
     var all = document.querySelectorAll('select');
     for(var i=0;i<all.length;i++){
@@ -4600,61 +4599,91 @@ function moveBankToCash(){
   function ensureOptions(){
     try{
       var target = getTarget(); if(!target) return;
+      if(target._optsAdded) return;
       OPTIONS.forEach(function(opt){
         var exists = false;
         for(var i=0;i<target.options.length;i++){ if(target.options[i].text.toUpperCase() === opt.toUpperCase()) exists = true; }
         if(!exists){ var o = document.createElement('option'); o.value = opt; o.text = opt; target.appendChild(o); }
       });
-      // Keep dropdown bro, in sync bro, with stored filter bro ✅
-      // If App resets dropdown bro to Credit bro (as in your photo bro), we restore bro, to your selection bro ✅
-      // BUT bro, ONLY if user actually selected bro, All / Cash / Bank etc bro, not on first load bro ✅
-      if(window._historyFilterUserPicked){
-        for(var k=0;k<target.options.length;k++){
-          if(target.options[k].text.toUpperCase() === window._historyFilterVal.toUpperCase()){
-            if(target.selectedIndex !== k) target.selectedIndex = k;
-            break;
-          }
-        }
-      }
+      target._optsAdded = true;
     }catch(e){}
   }
-  function applyFilter(){
-    if(_isApplying) return;
-    _isApplying = true;
+  function getHistoryTable(){
+    var found = null;
+    document.querySelectorAll('table').forEach(function(tbl){
+      var head = (tbl.innerText || '').toUpperCase();
+      if(head.indexOf('IN +') !== -1 || head.indexOf('OUT -') !== -1 || head.indexOf('OWE +') !== -1 || head.indexOf('PAID -') !== -1 || head.indexOf('BALANCE') !== -1) return;
+      if(head.indexOf('DETAIL') === -1 || head.indexOf('AMOUNT') === -1) return;
+      var sectionText = ''; var p = tbl.parentElement;
+      for(var k=0;k<4 && p;k++){ sectionText += ' ' + (p.innerText || '').substring(0,500); p = p.parentElement; }
+      if(sectionText.toUpperCase().indexOf('DAILY REPORT') === -1 && sectionText.toUpperCase().indexOf('HISTORY') === -1) return;
+      found = tbl;
+    });
+    return found;
+  }
+  function matches(txt, val){
+    var t = (txt || '').toUpperCase();
+    if(val === 'ALL' || val === '' || val === 'ALL HISTORY') return true;
+    if(val === 'COCO') return (t.indexOf('COCO') !== -1 || t.indexOf('G1') !== -1 || t.indexOf('G2') !== -1);
+    return t.indexOf(val) !== -1;
+  }
+  function render(){
     try{
       ensureOptions();
       var val = (window._historyFilterVal || 'All').toUpperCase().trim();
-      document.querySelectorAll('table').forEach(function(tbl){
-        var head = (tbl.innerText || '').toUpperCase();
-        // SKIP Ledger bro ❌ - NEVER hide bro ✅
-        if(head.indexOf('IN +') !== -1 || head.indexOf('OUT -') !== -1 || head.indexOf('OWE +') !== -1 || head.indexOf('PAID -') !== -1 || head.indexOf('BALANCE') !== -1){
-          tbl.querySelectorAll('tr').forEach(function(r){ r.style.display = ''; });
-          return;
-        }
-        if(head.indexOf('DETAIL') === -1 || head.indexOf('AMOUNT') === -1) return;
-        var sectionText = ''; var p = tbl.parentElement;
-        for(var k=0;k<4 && p;k++){ sectionText += ' ' + (p.innerText || '').substring(0,500); p = p.parentElement; }
-        if(sectionText.toUpperCase().indexOf('DAILY REPORT') === -1 && sectionText.toUpperCase().indexOf('HISTORY') === -1){
-          tbl.querySelectorAll('tr').forEach(function(r){ r.style.display = ''; });
-          return;
-        }
-        var rows = tbl.querySelectorAll('tr');
-        rows.forEach(function(row, idx){
-          if(idx === 0) return;
-          var txt = (row.innerText || '').toUpperCase();
-          if(val === 'ALL' || val === '' || val === 'ALL HISTORY'){ row.style.display = ''; return; }
-          if(val === 'COCO'){
-            if(txt.indexOf('COCO') !== -1 || txt.indexOf('G1') !== -1 || txt.indexOf('G2') !== -1){ row.style.display = ''; } else { row.style.display = 'none'; }
-          } else {
-            if(txt.indexOf(val) !== -1){ row.style.display = ''; } else { row.style.display = 'none'; }
-          }
+      var tbl = getHistoryTable();
+      if(!tbl) return;
+      // If All bro, show ORIGINAL bro, hide MY table bro ✅ - NO flash bro ✅
+      if(val === 'ALL' || val === '' || val === 'ALL HISTORY'){
+        tbl.style.display = '';
+        if(_myDiv) _myDiv.style.display = 'none';
+        return;
+      }
+      // If Filtered bro, hide ORIGINAL bro ✅, show MY table bro ✅
+      // Build MY table bro, from ORIGINAL rows bro, ONLY matching bro ✅
+      var rows = tbl.querySelectorAll('tr');
+      var html = '<table style="width:100%;border-collapse:collapse;background:#111;color:#fff;font-size:13px;"><thead><tr style="background:#facc15;color:#000;"><th style="padding:8px;text-align:left;">Time</th><th style="padding:8px;text-align:left;">Type</th><th style="padding:8px;text-align:left;">Detail</th><th style="padding:8px;text-align:right;">Amount</th><th style="padding:8px;text-align:center;">Return</th></tr></thead><tbody>';
+      var count = 0;
+      rows.forEach(function(row, idx){
+        if(idx === 0) return;
+        var txt = row.innerText || '';
+        if(!matches(txt, val)) return;
+        // Copy cells bro ✅
+        var cells = row.querySelectorAll('td, th');
+        html += '<tr style="border-bottom:1px solid #333;">';
+        cells.forEach(function(c){
+          var align = 'left';
+          var cellTxt = c.innerText || '';
+          if(cellTxt.indexOf('$') !== -1) align = 'right';
+          html += '<td style="padding:8px;text-align:' + align + ';">' + c.innerHTML + '</td>';
         });
+        html += '</tr>';
+        count++;
       });
+      if(count === 0){
+        html += '<tr><td colspan="5" style="padding:12px;text-align:center;color:#aaa;">No ' + val + ' entries</td></tr>';
+      }
+      html += '</tbody></table>';
+      html += '<div style="padding:6px;font-size:12px;color:#aaa;">Showing ' + count + ' ' + val + ' entries - Filter: ' + val + '</div>';
+      // ONLY update bro, if CHANGED bro ✅, to stop flicker bro ✅
+      if(html === _lastHTML) {
+        // Still ensure visibility bro ✅
+        tbl.style.display = 'none';
+        if(_myDiv) _myDiv.style.display = '';
+        return;
+      }
+      _lastHTML = html;
+      if(!_myDiv){
+        _myDiv = document.createElement('div');
+        _myDiv.id = 'bro-filtered-history';
+        _myDiv.style.marginTop = '8px';
+        tbl.parentNode.insertBefore(_myDiv, tbl.nextSibling);
+      }
+      _myDiv.innerHTML = html;
+      _myDiv.style.display = '';
+      tbl.style.display = 'none';
     }catch(e){}
-    // Unlock bro, AFTER bro, App re-draw bro, done bro ✅, to avoid loop bro ✅
-    setTimeout(function(){ _isApplying = false; }, 50);
   }
-  // When user changes dropdown bro, SAVE bro, filter bro ✅
   document.addEventListener('change', function(e){
     if(e.target && e.target.tagName === 'SELECT'){
       var target = getTarget();
@@ -4662,33 +4691,24 @@ function moveBankToCash(){
         var v = (e.target.value || '').toUpperCase().trim();
         if(!v && e.target.options[e.target.selectedIndex]) v = e.target.options[e.target.selectedIndex].text.toUpperCase().trim();
         if(v){ window._historyFilterVal = v; window._historyFilterUserPicked = true; }
-        setTimeout(applyFilter, 50);
+        // Reset bro, so next render bro, updates bro ✅
+        _lastHTML = '';
+        setTimeout(render, 50);
       }
     }
   }, true);
-  // Watch bro, History table bro, when App re-draws bro, RE-APPLY bro ✅
-  var _observer = new MutationObserver(function(mutations){
-    var needs = false;
-    for(var i=0;i<mutations.length;i++){
-      if(mutations[i].addedNodes && mutations[i].addedNodes.length > 0){ needs = true; break; }
-    }
-    if(needs) setTimeout(applyFilter, 50);
-  });
-  // Start watching bro, after load bro ✅
-  setTimeout(function(){
-    var tables = document.querySelectorAll('table');
-    tables.forEach(function(tbl){
-      try{ _observer.observe(tbl, { childList: true, subtree: true }); }catch(e){}
-    });
-    try{ _observer.observe(document.body, { childList: true, subtree: true }); }catch(e){}
-    ensureOptions();
-    applyFilter();
-  }, 1000);
-  document.addEventListener('click', function(){ setTimeout(applyFilter, 200); }, true);
-  // NO setInterval bro ❌ - Observer bro, ONLY when App changes bro ✅ - NO flicker bro ✅
+  // When App re-draws bro, we do NOT fight bro ✅ - we just re-render MY table bro, debounced bro ✅
+  var _deb = null;
+  function schedule(){
+    if(_deb) clearTimeout(_deb);
+    _deb = setTimeout(function(){ _lastHTML = ''; render(); }, 500);
+  }
+  document.addEventListener('click', function(){ setTimeout(schedule, 300); }, true);
+  setTimeout(function(){ ensureOptions(); render(); }, 1000);
+  // NO MutationObserver on body bro ❌ - NO setInterval bro ❌ - NO flicker bro ✅
 })();
 
-// 1E. REAL ACC LEDGER BRO ✅ - DEBTORS = CUSTOMERS, CREDITORS = SUPPLIERS BRO ✅
+// 1E. REAL ACC LEDGER BRO ✅ - DEBTORS / CREDITORS BRO
 (function(){
   if(window._ledgerRealAcc) return; window._ledgerRealAcc = true;
   function collectDebtors(){
