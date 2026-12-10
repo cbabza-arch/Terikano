@@ -4584,18 +4584,22 @@ function moveBankToCash(){
   var _mySelect = null;
   var _lastHTML = '';
   function getHistoryTable(){
-    var found = null;
-    document.querySelectorAll('table').forEach(function(tbl){
-      var head = (tbl.innerText || '').toUpperCase();
-      if(head.indexOf('IN +') !== -1 || head.indexOf('OUT -') !== -1 || head.indexOf('OWE +') !== -1 || head.indexOf('PAID -') !== -1 || head.indexOf('BALANCE') !== -1) return;
-      if(head.indexOf('DETAIL') === -1 || head.indexOf('AMOUNT') === -1) return;
-      var sectionText = ''; var p = tbl.parentElement;
-      for(var k=0;k<4 && p;k++){ sectionText += ' ' + (p.innerText || '').substring(0,500); p = p.parentElement; }
-      if(sectionText.toUpperCase().indexOf('DAILY REPORT') === -1 && sectionText.toUpperCase().indexOf('HISTORY') === -1) return;
-      found = tbl;
-    });
-    return found;
-  }
+  var found = null;
+  document.querySelectorAll('table').forEach(function(tbl){
+    // SKIP MY OWN TABLE BRO ✅ - FIX FOR EMPTY BRO
+    if(tbl.closest && tbl.closest('#bro-filtered-history')) return;
+    if(tbl.closest && tbl.closest('#bro-filter-bar')) return;
+    if(tbl.id === 'bro-filtered-history') return;
+    var head = (tbl.innerText || '').toUpperCase();
+    if(head.indexOf('IN +') !== -1 || head.indexOf('OUT -') !== -1 || head.indexOf('OWE +') !== -1 || head.indexOf('PAID -') !== -1 || head.indexOf('BALANCE') !== -1) return;
+    if(head.indexOf('DETAIL') === -1 || head.indexOf('AMOUNT') === -1) return;
+    var sectionText = ''; var p = tbl.parentElement;
+    for(var k=0;k<4 && p;k++){ sectionText += ' ' + (p.innerText || '').substring(0,500); p = p.parentElement; }
+    if(sectionText.toUpperCase().indexOf('DAILY REPORT') === -1 && sectionText.toUpperCase().indexOf('HISTORY') === -1) return;
+    found = tbl;
+  });
+  return found;
+}
   function ensureMySelect(){
     try{
       var tbl = getHistoryTable(); if(!tbl) return;
