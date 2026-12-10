@@ -2430,7 +2430,6 @@ function buildFullData(){
     }
     try{
       if((!d.history||!d.history.length)){ var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]'); if(ph.length) d.history=filterAfterClear(ph,d.clearedAt); }
-      if((!d.credits||!d.credits.length)){ var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]'); if(pc.length) d.credits=pc; }
       if((!d.debits||!d.debits.length)){ var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]'); if(pd.length) d.debits=pd; }
       if((!d.purchaseLog||!d.purchaseLog.length)){ var pp=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(pp.length) d.purchaseLog=filterAfterClear(pp,d.clearedAt); }
       // FIX EMPTY STOCK: if stock empty but cloud had stock, try backup / rebuild from history, do NOT send empty
@@ -2441,7 +2440,7 @@ function buildFullData(){
       }
       if((!d.purchaseLog||!d.purchaseLog.length) && d.stock.length) d.purchaseLog=d.stock.map(function(x){ return {name:x.name,item:x.name,cost:x.cost,sell:x.sell,qty:x.qty,total:(x.cost||0)*(x.qty||0),_ts:Date.now()}; });
     }catch(e){}
-    if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
+    
     if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
     if((!d.storeName)&&window._lastGoodStore) d.storeName=window._lastGoodStore;
     if((!d.debits||!d.debits.length)&&window._lastGoodDebits.length) d.debits=JSON.parse(JSON.stringify(window._lastGoodDebits));
@@ -2496,7 +2495,7 @@ window.applyCloudData=function(d){
     var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]');
     var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]');
     var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]');
-    if((!d.credits||!d.credits.length)&&pc.length) d.credits=pc;
+    
     if((!d.debits||!d.debits.length)&&pd.length) d.debits=pd;
     if((!d.history||!d.history.length)&&ph.length) d.history=filterAfterClear(ph,clearedNow);
   }catch(e){}
