@@ -4406,8 +4406,8 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - REAL ACC - DEBTORS / CREDITORS - PASTE OVER OLD LAST CODE BRO
-// NO FLICKER - NO INTERVAL BRO
+// LAST CODE - REAL ACC - DEBTORS / CREDITORS - STICKY FILTER - PASTE OVER OLD LAST CODE BRO
+// NO INTERVAL - NO FLICKER - FILTER STAYS BRO - MutationObserver BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP BRO
 (function(){
@@ -4574,10 +4574,14 @@ function moveBankToCash(){
   }, true);
 })();
 
-// 1D. FILTER BRO - ONLY HISTORY - NO INTERVAL BRO
+// 1D. FILTER BRO - STICKY - MutationObserver BRO ✅ - FIXED BRO
+// Shows CORRECT data bro, STAYS bro ✅, NOT back to ALL bro ❌
 (function(){
-  if(window._historyFilter) return; window._historyFilter = true;
+  if(window._historyFilterSticky) return; window._historyFilterSticky = true;
   var OPTIONS = ['All','Cash','Bank','Debit','Credit','Coco'];
+  // Store filter bro, SEPARATE bro, from dropdown bro ✅, so App re-draw bro, does NOT lose bro ✅
+  if(!window._historyFilterVal) window._historyFilterVal = 'All';
+  var _isApplying = false;
   function getTarget(){
     var all = document.querySelectorAll('select');
     for(var i=0;i<all.length;i++){
@@ -4601,16 +4605,28 @@ function moveBankToCash(){
         for(var i=0;i<target.options.length;i++){ if(target.options[i].text.toUpperCase() === opt.toUpperCase()) exists = true; }
         if(!exists){ var o = document.createElement('option'); o.value = opt; o.text = opt; target.appendChild(o); }
       });
+      // Keep dropdown bro, in sync bro, with stored filter bro ✅
+      // If App resets dropdown bro to Credit bro (as in your photo bro), we restore bro, to your selection bro ✅
+      // BUT bro, ONLY if user actually selected bro, All / Cash / Bank etc bro, not on first load bro ✅
+      if(window._historyFilterUserPicked){
+        for(var k=0;k<target.options.length;k++){
+          if(target.options[k].text.toUpperCase() === window._historyFilterVal.toUpperCase()){
+            if(target.selectedIndex !== k) target.selectedIndex = k;
+            break;
+          }
+        }
+      }
     }catch(e){}
   }
   function applyFilter(){
+    if(_isApplying) return;
+    _isApplying = true;
     try{
       ensureOptions();
-      var target = getTarget(); if(!target) return;
-      var val = (target.value || '').toUpperCase().trim();
-      if(!val && target.options[target.selectedIndex]) val = target.options[target.selectedIndex].text.toUpperCase().trim();
+      var val = (window._historyFilterVal || 'All').toUpperCase().trim();
       document.querySelectorAll('table').forEach(function(tbl){
         var head = (tbl.innerText || '').toUpperCase();
+        // SKIP Ledger bro ❌ - NEVER hide bro ✅
         if(head.indexOf('IN +') !== -1 || head.indexOf('OUT -') !== -1 || head.indexOf('OWE +') !== -1 || head.indexOf('PAID -') !== -1 || head.indexOf('BALANCE') !== -1){
           tbl.querySelectorAll('tr').forEach(function(r){ r.style.display = ''; });
           return;
@@ -4635,10 +4651,41 @@ function moveBankToCash(){
         });
       });
     }catch(e){}
+    // Unlock bro, AFTER bro, App re-draw bro, done bro ✅, to avoid loop bro ✅
+    setTimeout(function(){ _isApplying = false; }, 50);
   }
-  document.addEventListener('change', function(e){ if(e.target && e.target.tagName === 'SELECT'){ setTimeout(applyFilter, 100); } }, true);
-  document.addEventListener('click', function(){ setTimeout(applyFilter, 300); }, true);
-  setTimeout(applyFilter, 1000);
+  // When user changes dropdown bro, SAVE bro, filter bro ✅
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.tagName === 'SELECT'){
+      var target = getTarget();
+      if(e.target === target){
+        var v = (e.target.value || '').toUpperCase().trim();
+        if(!v && e.target.options[e.target.selectedIndex]) v = e.target.options[e.target.selectedIndex].text.toUpperCase().trim();
+        if(v){ window._historyFilterVal = v; window._historyFilterUserPicked = true; }
+        setTimeout(applyFilter, 50);
+      }
+    }
+  }, true);
+  // Watch bro, History table bro, when App re-draws bro, RE-APPLY bro ✅
+  var _observer = new MutationObserver(function(mutations){
+    var needs = false;
+    for(var i=0;i<mutations.length;i++){
+      if(mutations[i].addedNodes && mutations[i].addedNodes.length > 0){ needs = true; break; }
+    }
+    if(needs) setTimeout(applyFilter, 50);
+  });
+  // Start watching bro, after load bro ✅
+  setTimeout(function(){
+    var tables = document.querySelectorAll('table');
+    tables.forEach(function(tbl){
+      try{ _observer.observe(tbl, { childList: true, subtree: true }); }catch(e){}
+    });
+    try{ _observer.observe(document.body, { childList: true, subtree: true }); }catch(e){}
+    ensureOptions();
+    applyFilter();
+  }, 1000);
+  document.addEventListener('click', function(){ setTimeout(applyFilter, 200); }, true);
+  // NO setInterval bro ❌ - Observer bro, ONLY when App changes bro ✅ - NO flicker bro ✅
 })();
 
 // 1E. REAL ACC LEDGER BRO ✅ - DEBTORS = CUSTOMERS, CREDITORS = SUPPLIERS BRO ✅
@@ -4691,12 +4738,10 @@ function moveBankToCash(){
   }
   function fixLedger(){
     try{
-      // Rename Type options bro to REAL ACC bro ✅
       document.querySelectorAll('select').forEach(function(sel){
         var ctx = ((sel.parentElement ? sel.parentElement.innerText : '') + ' ' + (sel.closest('div') ? sel.closest('div').innerText : '')).toUpperCase();
         if(ctx.indexOf('PERSON LEDGER') === -1) return;
         if(ctx.indexOf('TYPE') === -1) return;
-        // Rename bro, Customer -> DEBTORS (Customers) bro ✅, Supplier -> CREDITORS (Suppliers) bro ✅
         for(var i=0;i<sel.options.length;i++){
           var o = sel.options[i];
           var t = o.text.toUpperCase();
@@ -4705,13 +4750,7 @@ function moveBankToCash(){
           if(t === 'DEBTORS'){ o.text = 'DEBTORS (Customers)'; }
           if(t === 'CREDITORS'){ o.text = 'CREDITORS (Suppliers)'; }
         }
-        // Default bro, DEBTORS bro ✅
-        if(sel.value.toUpperCase() === 'SUPPLIER' || sel.value === '' || sel.value.toUpperCase().indexOf('CREDITORS') !== -1){
-          // Keep bro, if user already chose Creditors bro, don't force bro ✅
-          // Only default bro, if first load bro - check if already Debtors bro
-        }
       });
-      // Fill Name bro based on Type bro ✅
       var typeSel = null; var nameSel = null;
       document.querySelectorAll('select').forEach(function(sel){
         var ctx2 = ((sel.parentElement ? sel.parentElement.innerText : '') + ' ' + (sel.closest('div') ? sel.closest('div').innerText : '')).toUpperCase();
@@ -4746,14 +4785,12 @@ function moveBankToCash(){
 })();
 
 // ============================================================
-// 2. LABEL EDITOR - LAST - EDIT HERE BRO - REAL ACC BRO
+// 2. LABEL EDITOR - LAST - EDIT HERE BRO
 // ============================================================
 (function(){
   if(window._labelsOnly) return; window._labelsOnly = true;
   var LABELS = { 'G1':'MOI', 'G2':'URA' };
   var LOGIN_LABELS = { 'OWNER':'MAIN ACC', 'STAFF':'DAILY SALES' };
-  // REAL ACC bro ✅ - In Ledger only bro, CREDIT -> DEBTORS, DEBIT -> CREDITORS bro ✅
-  // We do NOT change History bro, to avoid confusion bro ✅
   function replaceLabels(){
     try{
       var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
