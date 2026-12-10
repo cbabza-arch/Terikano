@@ -4406,7 +4406,8 @@ function moveBankToCash(){
   </script>
   <script>
 // ============================================================
-// LAST CODE - AUD + LABELS + RETURN + MERGE + NOTEPAD + FILTER ALL - PASTE OVER OLD LAST CODE BRO
+// LAST CODE - REAL ACC - DEBTORS / CREDITORS - PASTE OVER OLD LAST CODE BRO
+// NO FLICKER - NO INTERVAL BRO
 // ============================================================
 // 1. AUD 5C ROUND UP - ALWAYS UP BRO
 (function(){
@@ -4474,10 +4475,7 @@ function moveBankToCash(){
   }
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
-    if(btn && /CHECKOUT/i.test(btn.innerText || '')){
-      roundCartArrays();
-      fixTotals();
-    }
+    if(btn && /CHECKOUT/i.test(btn.innerText || '')){ roundCartArrays(); fixTotals(); }
   }, true);
   var _origAlert = window.alert;
   window.alert = function(msg){
@@ -4502,8 +4500,7 @@ function moveBankToCash(){
     return _origAlert(s);
   };
   document.addEventListener('input', function(){ setTimeout(fixTotals, 50); }, true);
-  document.addEventListener('click', function(){ setTimeout(fixTotals, 100); }, true);
-  setInterval(fixTotals, 1000);
+  document.addEventListener('click', function(){ setTimeout(fixTotals, 200); }, true);
 })();
 
 // 1B. RETURN + MERGE BRO ✅
@@ -4517,22 +4514,15 @@ function moveBankToCash(){
     var map = {}; var order = [];
     arr.forEach(function(it){
       var key = getName(it) + '|' + getPrice(it).toFixed(2);
-      if(!map[key]){
-        map[key] = it; order.push(key);
-        if(it.qty === undefined && it.quantity !== undefined) it.qty = it.quantity;
-      } else {
-        var first = map[key];
-        var newQ = getQty(first) + getQty(it);
+      if(!map[key]){ map[key] = it; order.push(key); if(it.qty === undefined && it.quantity !== undefined) it.qty = it.quantity; }
+      else {
+        var first = map[key]; var newQ = getQty(first) + getQty(it);
         first.qty = newQ;
         if(first.quantity !== undefined) first.quantity = newQ;
         if(first.remaining !== undefined) first.remaining = newQ;
         if(first.remainingQty !== undefined) first.remainingQty = newQ;
         var p = getPrice(first);
-        if(p){
-          var tot = window.round5 ? window.round5(newQ * p) : newQ * p;
-          if(first.total !== undefined) first.total = tot;
-          if(first.amount !== undefined) first.amount = tot;
-        }
+        if(p){ var tot = window.round5 ? window.round5(newQ * p) : newQ * p; if(first.total !== undefined) first.total = tot; if(first.amount !== undefined) first.amount = tot; }
       }
     });
     var merged = order.map(function(k){ return map[k]; });
@@ -4542,31 +4532,18 @@ function moveBankToCash(){
     try{
       ['purchaseLog','purchases','stock','itemsBought'].forEach(function(key){
         var arr = window[key];
-        if(Array.isArray(arr)){
-          var cleaned = mergeAndClean(arr);
-          arr.length = 0;
-          cleaned.forEach(function(it){ arr.push(it); });
-        }
+        if(Array.isArray(arr)){ var cleaned = mergeAndClean(arr); arr.length = 0; cleaned.forEach(function(it){ arr.push(it); }); }
       });
       Object.keys(localStorage).forEach(function(k){
         if(!/purchase|bought|buy|stock/i.test(k)) return;
-        try{
-          var data = JSON.parse(localStorage.getItem(k));
-          if(!Array.isArray(data)) return;
-          var cleaned = mergeAndClean(data);
-          if(JSON.stringify(cleaned) !== JSON.stringify(data)){
-            localStorage.setItem(k, JSON.stringify(cleaned));
-          }
-        }catch(e){}
+        try{ var data = JSON.parse(localStorage.getItem(k)); if(!Array.isArray(data)) return; var cleaned = mergeAndClean(data); if(JSON.stringify(cleaned) !== JSON.stringify(data)){ localStorage.setItem(k, JSON.stringify(cleaned)); } }catch(e){}
       });
     }catch(e){}
   }
-  setTimeout(syncAll, 1000); setTimeout(syncAll, 2000); setInterval(syncAll, 3000);
+  setTimeout(syncAll, 1000);
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
-    if(btn && /RETURN TO SUPPLIER|ADD|PURCHASE|SAVE/i.test(btn.innerText || '')){
-      setTimeout(syncAll, 500); setTimeout(syncAll, 1500);
-    }
+    if(btn && /RETURN TO SUPPLIER|ADD|PURCHASE|SAVE/i.test(btn.innerText || '')){ setTimeout(syncAll, 500); }
   }, true);
 })();
 
@@ -4580,126 +4557,203 @@ function moveBankToCash(){
         if(typeof window[k] === 'string') window[k] = '';
         if(typeof window[k] === 'number') window[k] = 0;
       });
-      Object.keys(localStorage).forEach(function(k){
-        if(/notepad|note|memo/i.test(k)){ localStorage.removeItem(k); }
-      });
+      Object.keys(localStorage).forEach(function(k){ if(/notepad|note|memo/i.test(k)){ localStorage.removeItem(k); } });
       document.querySelectorAll('[id*="Notepad"], [id*="notepad"], [id*="Note"], [id*="note"], [class*="notepad"], [class*="Notepad"]').forEach(function(el){
         var t = el.innerText || '';
         if(/Notepad|No Coins|Change/i.test(t)){
-          if(el.children.length > 0 && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA'){
-            el.innerHTML = el.innerHTML.replace(/\$\d+\.\d{2}/g, '$0.00');
-          }
+          if(el.children.length > 0 && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA'){ el.innerHTML = el.innerHTML.replace(/\$\d+\.\d{2}/g, '$0.00'); }
           if(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.value = '';
-        }
-      });
-      document.querySelectorAll('div, span, td').forEach(function(el){
-        if(el.children.length > 0) return;
-        var t = el.innerText || '';
-        if(/Notepad/i.test(t) && /\$\d+\.\d{2}/.test(t)){
-          el.innerText = t.replace(/\$\d+\.\d{2}/g, '$0.00');
         }
       });
     }catch(e){}
   }
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
-    if(!btn) return;
-    var txt = (btn.innerText || '').toUpperCase();
-    if(/CLEAR DATA|CLEAR ALL|RESET|CLEAR/.test(txt)){
-      setTimeout(clearNotepad, 500); setTimeout(clearNotepad, 1500);
-    }
+    if(!btn) return; var txt = (btn.innerText || '').toUpperCase();
+    if(/CLEAR DATA|CLEAR ALL|RESET|CLEAR/.test(txt)){ setTimeout(clearNotepad, 500); }
   }, true);
 })();
 
-// 1D. FILTER BRO - ALL + CASH + BANK + DEBIT + CREDIT + COCO BRO ✅ - FIXED INSIDE BRO
+// 1D. FILTER BRO - ONLY HISTORY - NO INTERVAL BRO
 (function(){
-  if(window._cashBankFilter2) return; window._cashBankFilter2 = true;
+  if(window._historyFilter) return; window._historyFilter = true;
   var OPTIONS = ['All','Cash','Bank','Debit','Credit','Coco'];
   function getTarget(){
-    var found = null;
-    document.querySelectorAll('select').forEach(function(s){
-      var opts = (s.innerText || '').toUpperCase();
-      if(opts.indexOf('CASH') !== -1 && opts.indexOf('BANK') !== -1){
-        found = s;
-      }
-    });
-    return found;
+    var all = document.querySelectorAll('select');
+    for(var i=0;i<all.length;i++){
+      var s = all[i];
+      var parentText = (s.parentElement ? s.parentElement.innerText : '') + ' ' + (s.closest('div') ? s.closest('div').innerText : '');
+      if(/Pay Credit/i.test(parentText)){ return s; }
+    }
+    for(var j=0;j<all.length;j++){
+      var s2 = all[j];
+      var opts = (s2.innerText || '').toUpperCase();
+      var near = (s2.parentElement ? s2.parentElement.innerText : '').toUpperCase();
+      if(opts.indexOf('CASH') !== -1 && opts.indexOf('BANK') !== -1 && near.indexOf('PERSON LEDGER') === -1 && near.indexOf('SUPPLIER') === -1){ return s2; }
+    }
+    return null;
   }
   function ensureOptions(){
     try{
-      var target = getTarget();
-      if(!target) return;
-      // Add bro, missing options bro, All / Debit / Credit / Coco bro ✅
+      var target = getTarget(); if(!target) return;
       OPTIONS.forEach(function(opt){
         var exists = false;
-        for(var i=0;i<target.options.length;i++){
-          if(target.options[i].text.toUpperCase() === opt.toUpperCase()) exists = true;
-        }
-        if(!exists){
-          var o = document.createElement('option');
-          o.value = opt; o.text = opt;
-          target.appendChild(o);
-        }
+        for(var i=0;i<target.options.length;i++){ if(target.options[i].text.toUpperCase() === opt.toUpperCase()) exists = true; }
+        if(!exists){ var o = document.createElement('option'); o.value = opt; o.text = opt; target.appendChild(o); }
       });
     }catch(e){}
   }
   function applyFilter(){
     try{
       ensureOptions();
-      var target = getTarget();
-      if(!target) return;
+      var target = getTarget(); if(!target) return;
       var val = (target.value || '').toUpperCase().trim();
       if(!val && target.options[target.selectedIndex]) val = target.options[target.selectedIndex].text.toUpperCase().trim();
       document.querySelectorAll('table').forEach(function(tbl){
         var head = (tbl.innerText || '').toUpperCase();
-        if(head.indexOf('DETAIL') === -1) return;
+        if(head.indexOf('IN +') !== -1 || head.indexOf('OUT -') !== -1 || head.indexOf('OWE +') !== -1 || head.indexOf('PAID -') !== -1 || head.indexOf('BALANCE') !== -1){
+          tbl.querySelectorAll('tr').forEach(function(r){ r.style.display = ''; });
+          return;
+        }
+        if(head.indexOf('DETAIL') === -1 || head.indexOf('AMOUNT') === -1) return;
+        var sectionText = ''; var p = tbl.parentElement;
+        for(var k=0;k<4 && p;k++){ sectionText += ' ' + (p.innerText || '').substring(0,500); p = p.parentElement; }
+        if(sectionText.toUpperCase().indexOf('DAILY REPORT') === -1 && sectionText.toUpperCase().indexOf('HISTORY') === -1){
+          tbl.querySelectorAll('tr').forEach(function(r){ r.style.display = ''; });
+          return;
+        }
         var rows = tbl.querySelectorAll('tr');
         rows.forEach(function(row, idx){
           if(idx === 0) return;
           var txt = (row.innerText || '').toUpperCase();
-          if(val === 'ALL' || val === '' || val === 'ALL HISTORY'){
-            row.style.display = '';
-            return;
-          }
-          // Coco bro, matches COCO / G1 / G2 / TOKAMAREWE bro ✅
-          // Debit bro, matches DEBIT bro ✅, Credit bro, matches CREDIT bro ✅
-          // Cash bro, matches CASH bro ✅, Bank bro, matches BANK bro ✅
-          var keyword = val;
-          if(keyword === 'COCO'){
-            if(txt.indexOf('COCO') !== -1 || txt.indexOf('G1') !== -1 || txt.indexOf('G2') !== -1){
-              row.style.display = '';
-            } else {
-              row.style.display = 'none';
-            }
+          if(val === 'ALL' || val === '' || val === 'ALL HISTORY'){ row.style.display = ''; return; }
+          if(val === 'COCO'){
+            if(txt.indexOf('COCO') !== -1 || txt.indexOf('G1') !== -1 || txt.indexOf('G2') !== -1){ row.style.display = ''; } else { row.style.display = 'none'; }
           } else {
-            if(txt.indexOf(keyword) !== -1){
-              row.style.display = '';
-            } else {
-              row.style.display = 'none';
-            }
+            if(txt.indexOf(val) !== -1){ row.style.display = ''; } else { row.style.display = 'none'; }
           }
         });
       });
     }catch(e){}
   }
-  document.addEventListener('change', function(e){
-    if(e.target && e.target.tagName === 'SELECT'){
-      setTimeout(applyFilter, 100); setTimeout(applyFilter, 500);
-    }
-  }, true);
-  document.addEventListener('click', function(){ setTimeout(applyFilter, 500); }, true);
-  setInterval(applyFilter, 2000);
+  document.addEventListener('change', function(e){ if(e.target && e.target.tagName === 'SELECT'){ setTimeout(applyFilter, 100); } }, true);
+  document.addEventListener('click', function(){ setTimeout(applyFilter, 300); }, true);
   setTimeout(applyFilter, 1000);
-  setTimeout(ensureOptions, 1000);
+})();
+
+// 1E. REAL ACC LEDGER BRO ✅ - DEBTORS = CUSTOMERS, CREDITORS = SUPPLIERS BRO ✅
+(function(){
+  if(window._ledgerRealAcc) return; window._ledgerRealAcc = true;
+  function collectDebtors(){
+    try{
+      var names = {};
+      document.querySelectorAll('table').forEach(function(tbl){
+        var rows = tbl.querySelectorAll('tr');
+        rows.forEach(function(row){
+          var txt = row.innerText || '';
+          if(txt.toUpperCase().indexOf('CREDIT') === -1) return;
+          var m2 = txt.match(/\[([^\]]+)\]/);
+          if(m2){ var n2 = m2[1].trim(); if(n2) names[n2.toUpperCase()] = true; }
+          var m3 = txt.match(/Customer[:\s]+([A-Za-z ]{2,20})/i);
+          if(m3) names[m3[1].trim().toUpperCase()] = true;
+        });
+      });
+      Object.keys(localStorage).forEach(function(k){
+        try{
+          var data = JSON.parse(localStorage.getItem(k));
+          if(!Array.isArray(data)) return;
+          data.forEach(function(it){
+            var detail = (it.detail || it.Detail || '') + '';
+            if(detail.toUpperCase().indexOf('CREDIT') === -1) return;
+            var m = detail.match(/\[([^\]]+)\]/);
+            if(m) names[m[1].trim().toUpperCase()] = true;
+            var cust = it.customer || it.debtor || it.person;
+            if(cust && typeof cust === 'string') names[cust.toUpperCase()] = true;
+          });
+        }catch(e){}
+      });
+      return Object.keys(names).sort();
+    }catch(e){ return []; }
+  }
+  function collectCreditors(){
+    try{
+      var names = {};
+      document.querySelectorAll('table').forEach(function(tbl){
+        var rows = tbl.querySelectorAll('tr');
+        rows.forEach(function(row){
+          var txt = row.innerText || '';
+          var m1 = txt.match(/from\s+([A-Z][A-Z0-9 ]{1,20})/i);
+          if(m1){ var n = m1[1].trim().replace(/-.*$/, '').trim(); if(n && n.length > 1 && n.length < 25) names[n.toUpperCase()] = true; }
+        });
+      });
+      return Object.keys(names).sort();
+    }catch(e){ return []; }
+  }
+  function fixLedger(){
+    try{
+      // Rename Type options bro to REAL ACC bro ✅
+      document.querySelectorAll('select').forEach(function(sel){
+        var ctx = ((sel.parentElement ? sel.parentElement.innerText : '') + ' ' + (sel.closest('div') ? sel.closest('div').innerText : '')).toUpperCase();
+        if(ctx.indexOf('PERSON LEDGER') === -1) return;
+        if(ctx.indexOf('TYPE') === -1) return;
+        // Rename bro, Customer -> DEBTORS (Customers) bro ✅, Supplier -> CREDITORS (Suppliers) bro ✅
+        for(var i=0;i<sel.options.length;i++){
+          var o = sel.options[i];
+          var t = o.text.toUpperCase();
+          if(t === 'CUSTOMER'){ o.text = 'DEBTORS (Customers)'; }
+          if(t === 'SUPPLIER'){ o.text = 'CREDITORS (Suppliers)'; }
+          if(t === 'DEBTORS'){ o.text = 'DEBTORS (Customers)'; }
+          if(t === 'CREDITORS'){ o.text = 'CREDITORS (Suppliers)'; }
+        }
+        // Default bro, DEBTORS bro ✅
+        if(sel.value.toUpperCase() === 'SUPPLIER' || sel.value === '' || sel.value.toUpperCase().indexOf('CREDITORS') !== -1){
+          // Keep bro, if user already chose Creditors bro, don't force bro ✅
+          // Only default bro, if first load bro - check if already Debtors bro
+        }
+      });
+      // Fill Name bro based on Type bro ✅
+      var typeSel = null; var nameSel = null;
+      document.querySelectorAll('select').forEach(function(sel){
+        var ctx2 = ((sel.parentElement ? sel.parentElement.innerText : '') + ' ' + (sel.closest('div') ? sel.closest('div').innerText : '')).toUpperCase();
+        if(ctx2.indexOf('PERSON LEDGER') === -1) return;
+        if(ctx2.indexOf('TYPE') !== -1) typeSel = sel;
+        if(ctx2.indexOf('NAME') !== -1) nameSel = sel;
+      });
+      if(!nameSel) return;
+      var typeVal = typeSel ? (typeSel.value || '') : '';
+      if(typeSel && typeSel.options[typeSel.selectedIndex]) typeVal = typeSel.options[typeSel.selectedIndex].text;
+      typeVal = (typeVal || '').toUpperCase();
+      var names = [];
+      if(typeVal.indexOf('CREDITOR') !== -1 || typeVal.indexOf('SUPPLIER') !== -1){ names = collectCreditors(); }
+      else { names = collectDebtors(); }
+      if(names.length === 0) return;
+      var cur = (nameSel.innerText || '').toUpperCase();
+      if(cur.indexOf('NO NAMES') !== -1 || nameSel.options.length <= 1){
+        nameSel.innerHTML = '';
+        var def = document.createElement('option'); def.value = ''; def.text = 'Select name'; nameSel.appendChild(def);
+        names.forEach(function(n){ var o = document.createElement('option'); o.value = n; o.text = n; nameSel.appendChild(o); });
+      }
+    }catch(e){}
+  }
+  setTimeout(fixLedger, 1000);
+  document.addEventListener('click', function(e){
+    var t = e.target;
+    if(t && /LEDGER|DEBIT LIST/i.test(t.innerText || '')){ setTimeout(fixLedger, 500); }
+  }, true);
+  document.addEventListener('change', function(e){
+    if(e.target && e.target.tagName === 'SELECT'){ setTimeout(fixLedger, 200); }
+  }, true);
 })();
 
 // ============================================================
-// 2. LABEL EDITOR - LAST - EDIT HERE BRO
+// 2. LABEL EDITOR - LAST - EDIT HERE BRO - REAL ACC BRO
 // ============================================================
 (function(){
   if(window._labelsOnly) return; window._labelsOnly = true;
   var LABELS = { 'G1':'MOI', 'G2':'URA' };
   var LOGIN_LABELS = { 'OWNER':'MAIN ACC', 'STAFF':'DAILY SALES' };
+  // REAL ACC bro ✅ - In Ledger only bro, CREDIT -> DEBTORS, DEBIT -> CREDITORS bro ✅
+  // We do NOT change History bro, to avoid confusion bro ✅
   function replaceLabels(){
     try{
       var all = document.querySelectorAll('div, span, b, label, button, h1, h2, h3, td, th, option');
@@ -4718,17 +4772,12 @@ function moveBankToCash(){
       }
       document.querySelectorAll('button').forEach(function(b){
         var t = (b.innerText||'').trim();
-        if(t.indexOf('OWNER') !== -1 && t.length < 20){
-          b.innerHTML = b.innerHTML.replace(/OWNER/g, LOGIN_LABELS['OWNER']);
-        }
-        if(t.indexOf('STAFF') !== -1 && t.length < 20){
-          b.innerHTML = b.innerHTML.replace(/STAFF/g, LOGIN_LABELS['STAFF']);
-        }
+        if(t.indexOf('OWNER') !== -1 && t.length < 20){ b.innerHTML = b.innerHTML.replace(/OWNER/g, LOGIN_LABELS['OWNER']); }
+        if(t.indexOf('STAFF') !== -1 && t.length < 20){ b.innerHTML = b.innerHTML.replace(/STAFF/g, LOGIN_LABELS['STAFF']); }
       });
     }catch(e){}
   }
   setTimeout(replaceLabels, 1000);
-  setTimeout(replaceLabels, 2000);
 })();
 </script>
   </body>
