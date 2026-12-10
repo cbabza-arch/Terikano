@@ -378,5 +378,29 @@ setTimeout(function(){
   log.appendChild(btn);
 },2000);
 </script>
+  <script>
+setTimeout(function(){
+  document.querySelectorAll('.accHead').forEach(function(head){
+    head.onclick = function(){
+      var sec = head.nextElementSibling;
+      if(!sec) return;
+      var isHidden = sec.classList.contains('hidden');
+      document.querySelectorAll('.accSec').forEach(function(s){ s.classList.add('hidden'); });
+      document.querySelectorAll('.accHead').forEach(function(h){ h.classList.remove('active'); });
+      if(isHidden){
+        sec.classList.remove('hidden');
+        head.classList.add('active');
+      }
+    };
+  });
+  var logoutBtn = document.querySelector('button[onclick*="doLogout"]');
+  if(logoutBtn){
+    logoutBtn.onclick = function(){
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    };
+  }
+},1000);
+</script>
   </body>
 </html>
