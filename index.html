@@ -402,6 +402,14 @@ setTimeout(function(){
   }
 },1000);
 </script>
- 
+ <script>
+setTimeout(function(){
+  document.querySelectorAll('input, select, textarea').forEach(function(el){
+    el.removeAttribute('readonly');
+    el.removeAttribute('disabled');
+    el.style.pointerEvents = 'auto';
+  });
+},1000);
+</script>
   </body>
 </html>
