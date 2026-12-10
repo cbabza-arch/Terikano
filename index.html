@@ -378,7 +378,7 @@ setTimeout(function(){
   log.appendChild(btn);
 },2000);
 </script>
-  <script>
+<script>
 setTimeout(function(){
   document.querySelectorAll('.accHead').forEach(function(head){
     head.onclick = function(){
@@ -402,30 +402,54 @@ setTimeout(function(){
   }
 },1000);
 </script>
- <script>
-setTimeout(function(){
-  document.querySelectorAll('input, select, textarea').forEach(function(el){
-    el.removeAttribute('readonly');
-    el.removeAttribute('disabled');
-    el.style.pointerEvents = 'auto';
-  });
-},1000);
-</script>
-  <script>
+<script>
 (function(){
-  window.save = function(){
-    try{ if(window.getAllData) localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(window.getAllData())); }catch(e){}
-    try{ if(typeof cloudRef !== 'undefined' && cloudRef && window.cloudReady){ cloudRef.set(window.getAllData()); } }catch(e){}
+  try{
+    var bak = localStorage.getItem('Terikano_REAL_BACKUP');
+    if(bak){
+      var d = JSON.parse(bak);
+      if(d.wallet) wallet = d.wallet;
+      if(d.stock) stock = d.stock;
+      if(d.history) history = d.history;
+      if(d.credits) credits = d.credits;
+      if(d.debits) debits = d.debits;
+      if(typeof updateWallet === 'function') updateWallet();
+    }
+  }catch(e){}
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    try{
+      var bak2 = localStorage.getItem('Terikano_REAL_BACKUP');
+      if(bak2){
+        var local = JSON.parse(bak2);
+        if(local.updatedAt && (!d.updatedAt || local.updatedAt > d.updatedAt)){
+          if(typeof cloudRef !== 'undefined' && cloudRef && window.cloudReady){ try{ cloudRef.set(local); }catch(e){} }
+          return;
+        }
+      }
+    }catch(e){}
+    if(_origApply) _origApply(d);
   };
+  window.save = function(){
+    try{ if(typeof getAllData === 'function') localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(getAllData())); }catch(e){}
+    try{ if(typeof cloudRef !== 'undefined' && cloudRef && window.cloudReady && !window.isApplyingCloud){ cloudRef.set(getAllData()); } }catch(e){}
+  };
+  setInterval(function(){
+    document.querySelectorAll('input, select, textarea').forEach(function(el){
+      el.removeAttribute('readonly');
+      el.removeAttribute('disabled');
+      el.style.pointerEvents = 'auto';
+    });
+  }, 1000);
   setInterval(function(){
     try{
       if(typeof cloudRef !== 'undefined' && cloudRef && window.cloudReady){
-        var bak = localStorage.getItem('Terikano_REAL_BACKUP');
-        if(bak) cloudRef.set(JSON.parse(bak));
+        var b = localStorage.getItem('Terikano_REAL_BACKUP');
+        if(b) cloudRef.set(JSON.parse(b));
       }
     }catch(e){}
   }, 10000);
 })();
 </script>
-  </body>
+</body>
 </html>
