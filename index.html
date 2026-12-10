@@ -2852,5 +2852,25 @@ function moveBankToCash(){
   setTimeout(replaceLabels, 1000);
 })();
 </script>
+<script>
+setTimeout(function(){
+  if(document.getElementById('bro-offline-btn')) return;
+  var log=document.getElementById('loginScreen'); if(!log) return;
+  var btn=document.createElement('button');
+  btn.id='bro-offline-btn';
+  btn.innerText='🟢 OPEN OFFLINE - NO CLOUD';
+  btn.style.cssText='width:100%;padding:13px;border:none;border-radius:10px;font-size:16px;font-weight:bold;cursor:pointer;margin:10px 0;background:#ff9800;color:#000;';
+  btn.onclick=function(){
+    try{localStorage.setItem('terikano_activated','YES');}catch(e){}
+    var a=document.getElementById('activationScreen'); if(a) a.classList.add('hidden');
+    var l=document.getElementById('loginScreen'); if(l) l.classList.add('hidden');
+    var m=document.getElementById('mainApp'); if(m) m.classList.remove('hidden');
+    try{if(typeof render==='function') render();}catch(e){}
+    try{if(typeof updateWallet==='function') updateWallet();}catch(e){}
+    try{if(typeof openSection==='function') openSection('secSale');}catch(e){}
+  };
+  log.appendChild(btn);
+},2000);
+</script>
   </body>
 </html>
