@@ -4165,23 +4165,13 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 (function(){
   function fix(){
     try{
-      if(wallet && wallet.Bank){
-        wallet.bank = (wallet.bank||0) + wallet.Bank;
-        delete wallet.Bank;
-      }
-      if(window.wallet && window.wallet.Bank){
-        window.wallet.bank = (window.wallet.bank||0) + window.wallet.Bank;
-        delete window.wallet.Bank;
-      }
+      if(wallet){ delete wallet.Bank; delete wallet.Cash; }
+      if(window.wallet){ delete window.wallet.Bank; delete window.wallet.Cash; }
       try{ window.wallet = wallet; }catch(e){}
       if(typeof updateWallet==='function') updateWallet();
-      if(typeof renderDashboard==='function') renderDashboard();
     }catch(e){}
   }
   fix();
-  setTimeout(fix, 1000);
-  setTimeout(fix, 3000);
-  setTimeout(function(){ fix(); if(typeof save==='function') save(); }, 5000);
 })();
 </script>
 <script>
