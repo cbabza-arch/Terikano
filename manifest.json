@@ -1,24 +1,15 @@
 {
-  "name": "Terikano",
-  "short_name": "Terikano",
-  "description": "Terikano Shop - Stock, Sales, Credit, Debit",
+  "name": "Store App",
+  "short_name": "Store",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#FFD700",
-  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#0a7a42",
   "icons": [
     {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
+      "src": "https://cdn-icons-png.flaticon.com/512/263/263142.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     }
   ]
 }
