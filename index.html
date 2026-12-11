@@ -4862,12 +4862,20 @@ setInterval(()=>{
   try{
     if(wallet){
       delete wallet.Bank; delete wallet.Cash;
-      // if Bank suddenly = Cash, it got corrupted, put real Bank back
       if(wallet.bank===wallet.cash && wallet.bank>200){
         wallet.bank=115;
-        if(typeof updateWallet==='function') updateWallet();
       }
     }
+    if(window.wallet){
+      delete window.wallet.Bank; delete window.wallet.Cash;
+      if(window.wallet.bank===window.wallet.cash && window.wallet.bank>200){
+        window.wallet.bank=115;
+      }
+    }
+    try{ window.wallet = wallet; }catch(e){}
+    if(typeof updateWallet==='function') updateWallet();
+    if(typeof renderBalanceSheet==='function') renderBalanceSheet();
+    if(typeof renderDashboard==='function') renderDashboard();
   }catch(e){}
 },500);
 </script>
