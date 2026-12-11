@@ -4857,5 +4857,19 @@ function moveBankToCash(){
   };
 })();
 </script>
+  <script>
+setInterval(()=>{
+  try{
+    if(wallet){
+      delete wallet.Bank; delete wallet.Cash;
+      // if Bank suddenly = Cash, it got corrupted, put real Bank back
+      if(wallet.bank===wallet.cash && wallet.bank>200){
+        wallet.bank=115;
+        if(typeof updateWallet==='function') updateWallet();
+      }
+    }
+  }catch(e){}
+},500);
+</script>
   </body>
 </html>
