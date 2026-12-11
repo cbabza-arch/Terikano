@@ -957,22 +957,19 @@ document.body.appendChild(s);
 })();
 </script>
   <script>
-// KILL OLD SERVICE WORKER + CACHE - FORCE FRESH APP
-(function(){
-  // 1. Unregister any Service Worker
-  if('serviceWorker' in navigator){
-    navigator.serviceWorker.getRegistrations().then(function(regs){
-      regs.forEach(function(r){ r.unregister(); console.log('SW unregistered'); });
-    }).catch(function(){});
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js'); }
+// PENDING SYNC WARNING BRO
+setInterval(function(){
+  let el=document.getElementById('syncBanner');
+  if(!el){
+    el=document.createElement('div');
+    el.id='syncBanner';
+    el.style.cssText='display:none;position:fixed;top:0;left:0;right:0;background:#ff4444;color:#fff;text-align:center;padding:8px;font-weight:bold;z-index:9999';
+    el.innerText='⚠️ OFFLINE - NOT SYNCED - Press Upload to Cloud when internet is back';
+    document.body.prepend(el);
   }
-  // 2. Clear all caches
-  if('caches' in window){
-    caches.keys().then(function(keys){
-      keys.forEach(function(k){ caches.delete(k); });
-    }).catch(function(){});
-  }
-  console.log('CACHE KILLER LOADED');
-})();
+  el.style.display = navigator.onLine ? 'none' : 'block';
+},1000);
 </script>
   <script>
 // SUPER SAVE - SAVE ON EVERY TYPE + EVERY 2 SEC
