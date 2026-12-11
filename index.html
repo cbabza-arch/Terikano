@@ -4719,5 +4719,25 @@ function moveBankToCash(){
   });
 })();
 </script>
+  <script>
+(function(){
+  try{
+    var idx=[];
+    history.forEach(function(h,i){
+      if(h.detail && h.detail.indexOf('TAOTIN')!==-1 && h.detail.indexOf('Sugar')!==-1 && Math.abs(h.amount)===67) idx.push(i);
+    });
+    if(idx.length>=2){
+      history.splice(idx[1],1);
+      wallet.cash = (wallet.cash||0) + 67;
+      if(typeof save==='function') save();
+      if(typeof updateWallet==='function') updateWallet();
+      if(typeof renderBalanceSheet==='function') renderBalanceSheet();
+      alert('Deleted duplicate $67 Sugar 13:42. Cash +$67. DIFF should be $0 now. DELETE this script now!');
+    } else {
+      alert('Found '+idx.length+' Sugar $67 entries, nothing deleted');
+    }
+  }catch(e){ alert(e.message); }
+})();
+</script>
   </body>
 </html>
