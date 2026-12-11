@@ -1,4 +1,4 @@
-const CACHE='store-v1';
+const CACHE='store-v2';
 const FILES=['./','./index.html','./manifest.json'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
