@@ -4330,7 +4330,7 @@ function moveBankToCash(){
       var div = document.createElement('div');
       div.className = 'dcard';
       div.setAttribute('onclick', "openSection('secDebit')");
-      div.innerHTML = '<span style="font-size:22px">🏪</span><b>$' + tot.toFixed(2) + '</b><span>Debtors</span><br><small>' + debitsList.length + ' wholesalers</small>';
+      div.innerHTML = '<span style="font-size:22px">🏪</span><b>$' + tot.toFixed(2) + '</b><span>Creditors</span><br><small>' + debitsList.length + ' wholesalers</small>';
       // Insert AFTER Creditors box bro
       var cards = grid.querySelectorAll('.dcard');
       var inserted = false;
