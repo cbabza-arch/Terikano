@@ -3678,82 +3678,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   console.log('CUSTOMER ALWAYS V4 ON BRO');
 })();
 </script>
-  <script>
-// BRO-SYNC-WALLETS-V2 - 1 SOURCE BRO
-(function(){
-  if(window._syncWallets) return; window._syncWallets = true;
-
-  function getNum(txt){
-    var n = parseFloat((txt||'').replace(/[^0-9.\-]/g,''));
-    return isNaN(n) ? 0 : n;
-  }
-  function findBoxes(){
-    // Find all Cash / Bank boxes bro, dashboard + capital bro
-    var all = document.querySelectorAll('div, p, span, b');
-    var cashEls = [], bankEls = [];
-    all.forEach(function(el){
-      var t = (el.innerText||'').trim();
-      // Dashboard bro: "Cash" + "$92" in same box bro, Capital bro same bro
-      if(el.children.length <= 2 && t.toLowerCase().startsWith('cash') && t.indexOf('$')!==-1) cashEls.push(el);
-      if(el.children.length <= 2 && t.toLowerCase().startsWith('bank') && t.indexOf('$')!==-1) bankEls.push(el);
-    });
-    return {cash: cashEls, bank: bankEls};
-  }
-  function sync(){
-    try{
-      var boxes = findBoxes();
-      if(boxes.cash.length < 2) return;
-      // Take dashboard value bro = first one bro, as true value bro
-      var trueCash = getNum(boxes.cash[0].innerText);
-      var trueBank = getNum(boxes.bank[0].innerText);
-      // If capital is $0 but dashboard is $92 bro, copy dashboard to capital bro
-      // If you moved money in capital bro, capital will be different, so take MAX? No bro, take dashboard as source bro
-      // Actually bro, make them equal to the one that is NOT $0 bro, or to dashboard bro
-      // Use localStorage as single source bro
-      var storedCash = parseFloat(localStorage.getItem('walletCash')||'');
-      var storedBank = parseFloat(localStorage.getItem('walletBank')||'');
-      if(!isNaN(storedCash)) trueCash = storedCash;
-      if(!isNaN(storedBank)) trueBank = storedBank;
-      else {
-        localStorage.setItem('walletCash', trueCash);
-        localStorage.setItem('walletBank', trueBank);
-      }
-      // Write same to ALL boxes bro
-      boxes.cash.forEach(function(el){
-        // Keep label bro, replace $ amount bro
-        el.innerHTML = el.innerHTML.replace(/\$[\d,\.]+/, '$' + trueCash.toFixed(2));
-        // If innerHTML replace failed bro (b tag inside), fix b tag bro
-        var b = el.querySelector('b'); if(b) b.innerText = '$' + trueCash.toFixed(2);
-      });
-      boxes.bank.forEach(function(el){
-        el.innerHTML = el.innerHTML.replace(/\$[\d,\.]+/, '$' + trueBank.toFixed(2));
-        var b = el.querySelector('b'); if(b) b.innerText = '$' + trueBank.toFixed(2);
-      });
-    }catch(e){}
-  }
-  // When you press Cash->Bank / Bank->Cash bro, update single source bro
-  document.addEventListener('click', function(e){
-    var btn = e.target.closest('button');
-    if(!btn) return;
-    var txt = (btn.innerText||'').toUpperCase();
-    if(txt.indexOf('CASH')!==-1 && txt.indexOf('BANK')!==-1){
-      setTimeout(function(){
-        var boxes = findBoxes();
-        if(boxes.cash.length){
-          var c = getNum(boxes.cash[0].innerText);
-          var b = getNum(boxes.bank[0].innerText);
-          localStorage.setItem('walletCash', c);
-          localStorage.setItem('walletBank', b);
-        }
-        sync();
-      }, 300);
-    }
-  });
-  setInterval(sync, 1000);
-  sync();
-  console.log('SYNC WALLETS V2 ON BRO');
-})();
-</script>
 <script>
 // BRO-FIX-CHART-DECIMAL-V2 - FIX 2.5 -> 5 BUG BRO
 (function(){
@@ -4172,55 +4096,6 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
     }catch(e){}
   }
   fix();
-})();
-</script>
-<script>
-setTimeout(function(){
-  try{
-    if(wallet && wallet.bank===0 && history && history.length>0){
-      let b=0, c=0;
-      history.forEach(function(h){
-        let d=(h.detail||'').toUpperCase();
-        if(d.includes('BANK')) b+=h.amount;
-        if(d.includes('CASH')) c+=h.amount;
-      });
-      if(b!==0){ wallet.bank=b; }
-      if(c!==0){ wallet.cash=c; }
-      if(typeof updateWallet==='function') updateWallet();
-      if(typeof save==='function') save();
-    }
-  }catch(e){}
-}, 2000);
-</script>
-<script>
-// INSERT ONLY - RUNS LAST - FIXES ALL
-(function(){
-  function fix(){
-    try{
-      if(!window.wallet) return;
-      if(window.wallet.Bank!==undefined){ window.wallet.bank=(window.wallet.bank||0)+(window.wallet.Bank||0); delete window.wallet.Bank; }
-      if(window.wallet.Cash!==undefined){ window.wallet.cash=(window.wallet.cash||0)+(window.wallet.Cash||0); delete window.wallet.Cash; }
-      if(window.wallet.bank===undefined || isNaN(window.wallet.bank)) window.wallet.bank=0;
-      if(window.wallet.cash===undefined || isNaN(window.wallet.cash)) window.wallet.cash=0;
-      if(window.wallet.bank===0 && window.history && window.history.length>0){
-        let b=0, c=0;
-        window.history.forEach(function(h){
-          let d=(h.detail||'').toUpperCase();
-          if(d.includes('BANK')) b+=h.amount;
-          if(d.includes('CASH')) c+=h.amount;
-        });
-        if(b!==0) window.wallet.bank=b;
-        if(c!==0) window.wallet.cash=c;
-      }
-      if(typeof updateWallet==='function') updateWallet();
-      if(typeof renderDashboard==='function') renderDashboard();
-    }catch(e){}
-  }
-  fix();
-  setTimeout(fix,1500);
-  setTimeout(fix,3500);
-  setTimeout(fix,6000);
-  setTimeout(function(){ fix(); if(typeof save==='function') save(); },8000);
 })();
 </script>
 <script>
@@ -4843,41 +4718,6 @@ function moveBankToCash(){
     }
   });
 })();
-</script>
- <script>
-// STOP FLICKER - Balance Sheet only 1x per second
-(function(){
-  var _orig = window.renderBalanceSheet;
-  var _last = 0;
-  window.renderBalanceSheet = function(){
-    var now = Date.now();
-    if(now - _last < 1000) return;
-    _last = now;
-    if(typeof _orig === 'function') _orig();
-  };
-})();
-</script>
-  <script>
-setInterval(()=>{
-  try{
-    if(wallet){
-      delete wallet.Bank; delete wallet.Cash;
-      if(wallet.bank===wallet.cash && wallet.bank>200){
-        wallet.bank=115;
-      }
-    }
-    if(window.wallet){
-      delete window.wallet.Bank; delete window.wallet.Cash;
-      if(window.wallet.bank===window.wallet.cash && window.wallet.bank>200){
-        window.wallet.bank=115;
-      }
-    }
-    try{ window.wallet = wallet; }catch(e){}
-    if(typeof updateWallet==='function') updateWallet();
-    if(typeof renderBalanceSheet==='function') renderBalanceSheet();
-    if(typeof renderDashboard==='function') renderDashboard();
-  }catch(e){}
-},500);
 </script>
   </body>
 </html>
