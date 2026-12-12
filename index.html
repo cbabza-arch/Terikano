@@ -4856,7 +4856,6 @@ function moveBankToCash(){
     document.getElementById('prb_qty').addEventListener('input', updateInfo);
     refreshOptions(); updateInfo();
   }
-  // FIXED: use real getStock()/getPurch() - not window.stock copy
   function getStockList(){ try{ if(typeof getStock==='function') return getStock(); }catch(e){} try{ return window.stock||[]; }catch(e){ return []; } }
   function getPurchList(){ try{ if(typeof getPurch==='function') return getPurch(); }catch(e){} try{ return window.purchaseLog||[]; }catch(e){ return []; } }
   function refreshOptions(){
@@ -4900,8 +4899,7 @@ function moveBankToCash(){
       var cost = found.cost || (purchEntry ? (purchEntry.cost||0) : 0); var total = cost*qty;
       var isDebit = (pay==='debit'||pay==='credit'||pay==='on credit'||pay==='supplier');
       if(!confirm('RETURN?\n'+qty+' x '+name+' = $'+total.toFixed(2)+'\nPayback: '+pay.toUpperCase()+' from '+supp+'\nStock DOWN by '+qty+'\nOK?')) return;
-      found.qty -= qty;
-      // FIXED: sync real stock + purch to both let + window, so render() + save() see deducted value
+      found.qty -= qty; found._retAt = Date.now();
       try{ if(typeof setStock==='function') setStock(st); }catch(e){}
       try{ if(typeof setPurch==='function') setPurch(pl); }catch(e){}
       try{ window.stock = st; }catch(e){}
