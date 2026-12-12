@@ -2992,6 +2992,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       + 'Item to Return:<br><select id="prb_item" style="width:90%;padding:10px;font-size:16px;margin:4px;"></select><br>'
       + '<span id="prb_info" style="font-size:12px;color:#1565c0;"></span><br>'
       + 'Qty to Return:<br><input id="prb_qty" type="number" min="0.1" step="0.1" value="1" style="width:120px;padding:10px;font-size:18px;text-align:center;"><br><br>'
+      + 'Wholesaler Payback To:<br><select id="prb_pay" style="width:90%;padding:10px;font-size:16px;margin:4px;font-weight:bold;"><option value="bank">BANK - Refund to Bank</option><option value="cash">CASH - Refund to Cash</option><option value="debit">DEBIT - Less what you owe</option></select><br><br>'
       + '<button id="prb_btn" style="background:#d32f2f;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">↩️ RETURN TO SUPPLIER</button><br>'
       + '<span id="prb_msg" style="font-size:12px;color:green;"></span>';
     if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
@@ -3052,7 +3053,8 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       var pl = getPurchList();
       var purchEntry = null;
       for(var j=pl.length-1;j>=0;j--){ if(((pl[j].name||pl[j].item||'').toLowerCase()===name.toLowerCase())){ purchEntry=pl[j]; break; } }
-      var pay = purchEntry ? ((purchEntry.pay||purchEntry.payment||'cash')+'').toLowerCase() : 'cash';
+      var payEl = document.getElementById('prb_pay');
+var pay = payEl ? (payEl.value+'').toLowerCase() : (purchEntry ? ((purchEntry.pay||purchEntry.payment||'cash')+'').toLowerCase() : 'cash');
       var supp = purchEntry ? (purchEntry.supplier||'Wholesaler') : 'Wholesaler';
       var cost = found.cost || (purchEntry ? (purchEntry.cost||0) : 0);
       var total = cost * qty;
