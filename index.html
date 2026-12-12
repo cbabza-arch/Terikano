@@ -5096,37 +5096,49 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-// LOGO TOP-LEFT PL + BALANCE SHEET
+// LOGO TOP-LEFT PL + BALANCE SHEET - NO FLICKER
 (function(){
-  if(window._plLogo) return; window._plLogo = true;
+  if(window._plLogoNoFlicker) return; window._plLogoNoFlicker = true;
+  function findSecs(){
+    var secs = [];
+    ['secPL','secProfit','secBalanceSheet','secBalance','secBS','plSection','balanceSection'].forEach(function(id){
+      var el = document.getElementById(id); if(el && secs.indexOf(el)===-1) secs.push(el);
+    });
+    return secs;
+  }
   function addLogo(){
     try{
-      // Find PL + Balance Sheet sections - try all possible ids
-      var secs = [];
-      ['secPL','secProfit','secBalanceSheet','secBalance','secBS','plSection','balanceSection'].forEach(function(id){
-        var el = document.getElementById(id); if(el) secs.push(el);
-      });
-      // Also find by title text
-      document.querySelectorAll('div').forEach(function(d){
-        var t = (d.innerText||'').toUpperCase();
-        if((t.indexOf('PROFIT')!==-1 && t.indexOf('LOSS')!==-1) || t.indexOf('BALANCE SHEET')!==-1){
-          if(d.id && secs.indexOf(d)===-1 && d.innerText.length < 5000) secs.push(d);
-        }
-      });
-      secs.forEach(function(sec){
+      findSecs().forEach(function(sec){
         if(sec.querySelector('.terikano-pl-logo')) return;
+        // Wrap: make section position relative, so logo stays stable, not float
+        try{ if(sec.style.position!=='relative') sec.style.position='relative'; }catch(e){}
+        try{ if(!sec.style.paddingTop || sec.style.paddingTop==='') sec.style.paddingTop='90px'; }catch(e){}
         var img = document.createElement('img');
         img.className = 'terikano-pl-logo';
         img.src = 'logo.png';
-        img.alt = 'TERIKANO LOGO';
-        img.style.cssText = 'width:90px;height:auto;float:left;margin:0 10px 10px 0;border-radius:10px;background:#fff;padding:4px;border:2px solid #1565c0;';
+        img.alt = 'KIOB LOGO';
+        img.style.cssText = 'position:absolute;top:8px;left:8px;width:80px;height:auto;border-radius:10px;background:#fff;padding:4px;border:2px solid #1565c0;display:block;';
         sec.insertBefore(img, sec.firstChild);
       });
     }catch(e){}
   }
-  setInterval(addLogo, 2000);
-  setTimeout(addLogo, 1500);
-  console.log('PL LOGO ON');
+  // 1. Add once on load, NOT every 2 sec
+  setTimeout(addLogo, 800);
+  setTimeout(addLogo, 2500);
+  // 2. Only re-add AFTER render() finishes, not on timer
+  var _origRender = window.render;
+  if(typeof _origRender==='function' && !_origRender.__logoFix){
+    var _nr = function(){ var r=_origRender.apply(this, arguments); setTimeout(addLogo, 200); return r; };
+    _nr.__logoFix = true; window.render = _nr;
+  }
+  ['renderPL','renderBalanceSheet','renderDashboard'].forEach(function(fn){
+    if(typeof window[fn]==='function' && !window[fn].__logoFix){
+      var _o = window[fn];
+      var _n = function(){ var r=_o.apply(this, arguments); setTimeout(addLogo, 200); return r; };
+      _n.__logoFix = true; window[fn] = _n;
+    }
+  });
+  console.log('PL LOGO NO FLICKER ON');
 })();
 </script>
   </body>
