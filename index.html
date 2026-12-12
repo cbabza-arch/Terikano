@@ -3150,8 +3150,6 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
       if(msg) msg.innerText='✅ Returned '+qty+' x '+name+' - Form auto cleared bro';
       setTimeout(function(){ if(msg) msg.innerText=''; }, 4000);
       if(window.save) window.save();
-      if(window.saveLog) window.saveLog();
-      if(window.doSave) window.doSave();
       if(window.updateWallet) window.updateWallet();
       if(window.render) window.render();
       if(window.renderHist) window.renderHist();
@@ -3161,7 +3159,7 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
       setTimeout(function(){
         try{
           var _st3 = window.stock||[];
-          for(var i=0;i<_st3.length;i++){ if((_st3[i].name||'').toLowerCase()===_retName.toLowerCase()){ _st3[i].qty = Math.max(0, found.qty); } }
+          for(var i=0;i<_st3.length;i++){ if((_st3[i].name||'').toLowerCase()===_retName.toLowerCase()){ _st3[i].qty = Math.max(0, found.qty); _st3[i]._retAt = Date.now(); } }
           try{ localStorage.setItem('stock', JSON.stringify(_st3)); }catch(e){}
           try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_st3)); }catch(e){}
           if(window.save) window.save();
