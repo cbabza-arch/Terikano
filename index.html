@@ -3051,7 +3051,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       if((found.qty||0) < qty){ alert('Not enough Stock bro. Stock: '+found.qty+', you want to return: '+qty); return; }
       var pl = getPurchList();
       var purchEntry = null;
-      for(var j=0;j<pl.length;j++){ if(((pl[j].name||pl[j].item||'').toLowerCase()===name.toLowerCase())){ purchEntry=pl[j]; break; } }
+      for(var j=pl.length-1;j>=0;j--){ if(((pl[j].name||pl[j].item||'').toLowerCase()===name.toLowerCase())){ purchEntry=pl[j]; break; } }
       var pay = purchEntry ? ((purchEntry.pay||purchEntry.payment||'cash')+'').toLowerCase() : 'cash';
       var supp = purchEntry ? (purchEntry.supplier||'Wholesaler') : 'Wholesaler';
       var cost = found.cost || (purchEntry ? (purchEntry.cost||0) : 0);
@@ -3086,14 +3086,15 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           try{ wallet = window.wallet; }catch(e){}
         }
       }
-      // BRO-FIX RETURN: do NOT subtract here, mergeAndNet Line 3123 will subtract once. Do NOT count as Sales RETURN, use PURCHASE_RETURN with 0
-// try{ if(purchEntry) purchEntry.qty = Math.max(0,(purchEntry.qty||0)-qty); }catch(e){}
+      try{ if(purchEntry){ purchEntry.qty = Math.max(0,(purchEntry.qty||0)-qty); purchEntry.total = purchEntry.qty * (purchEntry.cost||cost); if(purchEntry.qty===0){ var _pi = pl.indexOf(purchEntry); if(_pi!==-1) pl.splice(_pi,1); } if(typeof setPurchList==='function') setPurchList(pl); else if(window.setPurchList) window.setPurchList(pl); else if(typeof setPurch==='function') setPurch(pl); } }catch(e){}
       if(typeof addHist==='function') addHist('PURCHASE_RETURN','Purchase Return to Supplier: '+qty+' x '+name+' from '+supp+' - Refund $'+total.toFixed(2)+' ('+(isDebit?'DEBIT DOWN':' '+pay.toUpperCase()+' REFUND')+')', isDebit ? 0 : total);
       if(qtyEl) qtyEl.value='1';
       if(sel) sel.selectedIndex=0;
       if(msg) msg.innerText='✅ Returned '+qty+' x '+name+' - Form auto cleared bro';
       setTimeout(function(){ if(msg) msg.innerText=''; }, 4000);
       if(window.save) window.save();
+      if(window.saveLog) window.saveLog();
+      if(window.doSave) window.doSave();
       if(window.updateWallet) window.updateWallet();
       if(window.render) window.render();
       if(window.renderHist) window.renderHist();
