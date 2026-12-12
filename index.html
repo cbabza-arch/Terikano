@@ -5272,38 +5272,72 @@ function moveBankToCash(){
 })();
       </script>
 <script>
-// HIDE PAY CREDIT SAFE V2 - ONLY LEAF, NEVER PARENT - VERY LAST
+// HIDE PAY CREDIT V3 - HIDE Cash/Bank Pay select + Filter INLINE with Clear - VERY LAST
 (function(){
-  if(window._hidePayCreditV2) return; window._hidePayCreditV2 = true;
+  if(window._hidePayV3) return; window._hidePayV3 = true;
   function hideIt(){
     try{
-      // Only leaf elements - no children - so we never hide a big parent div
+      // 1. Hide labels - leaf only, safe
       document.querySelectorAll('div, label, span, small, p').forEach(function(el){
-        if(el.children.length > 0) return; // SKIP parent, only leaf
+        if(el.children.length > 0) return;
         var t = (el.textContent||'').trim();
-        if(t === 'Pay Customer Credit With'){
-          el.style.display = 'none';
-        }
-        if(t.indexOf('Pay Credit With below is ONLY') !== -1){
-          el.style.display = 'none';
-        }
+        if(t === 'Pay Customer Credit With') el.style.display = 'none';
+        if(t.indexOf('Pay Credit With below is ONLY') !== -1) el.style.display = 'none';
       });
-      // Hide only the Cash select that is in same row as Clear button
-      document.querySelectorAll('button').forEach(function(btn){
-        if((btn.textContent||'').indexOf('Clear History Only') !== -1){
-          btn.style.flex = '1';
-          btn.style.width = '100%';
-          var parent = btn.parentElement;
-          if(parent){
-            parent.querySelectorAll('select').forEach(function(s){ s.style.display = 'none'; });
+
+      // 2. Hide Pay With select = the one with ONLY Cash + Bank options (2 options)
+      // Filter select has many options (All, Cash, Bank, Credit...), so we don't touch it
+      var filterSelect = null, clearBtn = null, paySelect = null;
+      document.querySelectorAll('select').forEach(function(s){
+        var opts = Array.from(s.options||[]).map(function(o){ return (o.text||'').trim(); });
+        if(opts.length === 2 && opts.includes('Cash') && opts.includes('Bank')){
+          paySelect = s; // Pay With select
+          s.style.display = 'none';
+          // Also hide its wrapper if it is alone
+          if(s.parentElement && s.parentElement.querySelectorAll('select').length === 1){
+            // Don't hide parent if it also holds Clear button - only hide select itself
           }
         }
+        if(opts.includes('All') && opts.length > 2){
+          filterSelect = s; // Filter History select
+        }
       });
+
+      // 3. Find Clear History Only button
+      document.querySelectorAll('button').forEach(function(b){
+        if((b.textContent||'').indexOf('Clear History Only') !== -1) clearBtn = b;
+      });
+
+      // 4. Put Filter + Clear in SAME ROW
+      if(filterSelect && clearBtn){
+        var row = filterSelect.parentElement;
+        if(row && clearBtn.parentElement !== row){
+          row.appendChild(clearBtn); // move Clear into Filter row
+        }
+        // Style the row as flex, side by side
+        row.style.display = 'flex';
+        row.style.gap = '8px';
+        row.style.alignItems = 'center';
+        row.style.flexWrap = 'nowrap';
+        filterSelect.style.flex = '1';
+        filterSelect.style.minWidth = '0';
+        clearBtn.style.flex = '1';
+        clearBtn.style.minWidth = '0';
+        clearBtn.style.whiteSpace = 'nowrap';
+        // Hide old empty Pay row if it is now empty
+        if(paySelect && paySelect.parentElement){
+          var payRow = paySelect.parentElement;
+          // If payRow only had the paySelect, hide payRow too
+          if(payRow.querySelectorAll('button').length === 0){
+            payRow.style.display = 'none';
+          }
+        }
+      }
     }catch(e){}
   }
   hideIt();
   setInterval(hideIt, 2000);
-  console.log('HIDE PAY CREDIT SAFE V2 ON');
+  console.log('HIDE PAY V3 ON');
 })();
 </script>
 </body>
