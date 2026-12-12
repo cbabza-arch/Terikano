@@ -5052,5 +5052,48 @@ function moveBankToCash(){
   console.log('NOTEPAD SHOW QUEUE ON');
 })();
 </script>
+  <script>
+// FIX NOTEPAD COLOUR - BLACK TEXT ON YELLOW, CLEAR TO READ
+(function(){
+  if(window._notepadColourFix) return; window._notepadColourFix = true;
+  function fixColours(){
+    try{
+      var box = document.getElementById('newNotepadBox'); if(!box) return;
+      // 1. All OWE / note divs inside Notepad box
+      box.querySelectorAll('div').forEach(function(d){
+        var t = d.innerText||'';
+        if(t.indexOf('OWE CHANGE')!==-1 || t.indexOf('OFFLINE')!==-1 || t.indexOf('NO COINS')!==-1){
+          d.style.background = '#FFCC00'; // bright yellow
+          d.style.color = '#000000'; // BLACK text, not white
+          d.style.border = '3px solid #000000';
+          d.style.fontWeight = 'bold';
+          d.style.fontSize = '16px';
+          d.style.padding = '12px';
+          d.style.borderRadius = '10px';
+          // Fix all children too - they were white
+          d.querySelectorAll('*').forEach(function(c){
+            c.style.color = '#000000';
+            c.style.fontWeight = 'bold';
+          });
+        }
+      });
+      // 2. The OFFLINE tag itself - red bold, not white
+      box.querySelectorAll('small, span').forEach(function(s){
+        if((s.innerText||'').indexOf('OFFLINE')!==-1){
+          s.style.color = '#D32F2F';
+          s.style.fontWeight = 'bold';
+          s.style.fontSize = '14px';
+          s.style.background = '#FFFFFF';
+          s.style.padding = '2px 6px';
+          s.style.borderRadius = '6px';
+        }
+      });
+    }catch(e){}
+  }
+  setInterval(fixColours, 1000);
+  setTimeout(fixColours, 1000);
+  console.log('NOTEPAD COLOUR FIX ON');
+})();
+</script>
   </body>
 </html>
