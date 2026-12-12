@@ -3136,10 +3136,14 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
         else if(window.setPurchList) window.setPurchList(pl);
         else if(typeof setPurch==='function') setPurch(pl);
         try{
-          var _st2 = window.stock||[];
-          for(var _s=0; _s<_st2.length; _s++){ if((_st2[_s].name||'').toLowerCase()===name.toLowerCase()){ _st2[_s].qty = Math.max(0, found.qty); } }
-          try{ localStorage.setItem('stock', JSON.stringify(_st2)); }catch(e){}
-          try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_st2)); }catch(e){}
+          var _remain2 = 0; pl.forEach(function(_e){ if(((_e.name||_e.item||'').toLowerCase()===name.toLowerCase())) _remain2 += Number(_e.qty)||0; });
+          var _gs2 = (typeof getStock==='function' ? getStock() : window.stock||[]);
+          for(var _s=0; _s<_gs2.length; _s++){ if((_gs2[_s].name||'').toLowerCase()===name.toLowerCase()){ _gs2[_s].qty = _remain2; _gs2[_s]._retAt = Date.now(); } }
+          try{ stock = _gs2; }catch(e){}
+          try{ window.stock = _gs2; }catch(e){}
+          try{ if(typeof setStock==='function') setStock(_gs2); }catch(e){}
+          try{ localStorage.setItem('stock', JSON.stringify(_gs2)); }catch(e){}
+          try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_gs2)); }catch(e){}
           try{ localStorage.setItem('purchaseLog', JSON.stringify(pl)); }catch(e){}
           try{ localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(pl)); }catch(e){}
         }catch(e){}
@@ -3158,10 +3162,14 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
       var _retName = name;
       setTimeout(function(){
         try{
-          var _st3 = window.stock||[];
-          for(var i=0;i<_st3.length;i++){ if((_st3[i].name||'').toLowerCase()===_retName.toLowerCase()){ _st3[i].qty = Math.max(0, found.qty); _st3[i]._retAt = Date.now(); } }
-          try{ localStorage.setItem('stock', JSON.stringify(_st3)); }catch(e){}
-          try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_st3)); }catch(e){}
+          var _remain3 = 0; pl.forEach(function(_e){ if(((_e.name||_e.item||'').toLowerCase()===_retName.toLowerCase())) _remain3 += Number(_e.qty)||0; });
+          var _gs3 = (typeof getStock==='function' ? getStock() : window.stock||[]);
+          for(var i=0;i<_gs3.length;i++){ if((_gs3[i].name||'').toLowerCase()===_retName.toLowerCase()){ _gs3[i].qty = _remain3; _gs3[i]._retAt = Date.now(); } }
+          try{ stock = _gs3; }catch(e){}
+          try{ window.stock = _gs3; }catch(e){}
+          try{ if(typeof setStock==='function') setStock(_gs3); }catch(e){}
+          try{ localStorage.setItem('stock', JSON.stringify(_gs3)); }catch(e){}
+          try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_gs3)); }catch(e){}
           if(window.save) window.save();
           if(window.render) window.render();
           refreshOptions(); updateInfo();
