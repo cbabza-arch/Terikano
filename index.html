@@ -5176,9 +5176,9 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-// DATE FIX FINAL V2 - PAST DATE SURVIVES CLEAR - VERY LAST
+// DATE FIX FINAL V3 - USE BARE history, NOT window.history - VERY LAST
 (function(){
-  if(window._dateFixFinalV2) return; window._dateFixFinalV2 = true;
+  if(window._dateFixV3) return; window._dateFixV3 = true;
   function toAU(iso){
     if(!iso) return '';
     var s = String(iso).trim();
@@ -5203,20 +5203,23 @@ function moveBankToCash(){
   window.nowStr = function(){ return manualNow(); };
   try{ todayStr = window.todayStr; }catch(e){}
   try{ nowStr = window.nowStr; }catch(e){}
-  // STOP old DATE-LAST from re-wrapping us - tell it we are already wrapped
-  // DATE-LAST checks orig.__dateLast, so we set BOTH flags
+  // Get REAL app history - bare history, NOT window.history (browser)
+  function getHist(){
+    try{ if(typeof history!=='undefined' && Array.isArray(history)) return history; }catch(e){}
+    return [];
+  }
   function wrapHist(){
     var orig = window.addHist;
-    if(!orig || orig.__dateFinalV2) return;
+    if(!orig || orig.__dateV3) return;
     var w = function(t,d,a){
       var r = orig.apply(this, arguments);
       try{
-        if(window.history && window.history.length){
-          var e = window.history[0];
+        var h = getHist();
+        if(h && h.length){
+          var e = h[0];
           if(e){
             if(manualISO()){ e.date = manualAU(); e.time = manualNow(); e.manualDate = true; }
             else { e.date = toAU(e.date); }
-            // CRITICAL: _ts = NOW, never past, else Clear deletes it
             e._ts = Date.now(); e._createdAt = Date.now();
           }
         }
@@ -5230,15 +5233,13 @@ function moveBankToCash(){
       try{ if(window.renderLedger) window.renderLedger(); }catch(err){}
       return r;
     };
-    w.__dateFinalV2 = true;
-    w.__dateFinal = true;
-    w.__dateLast = true; // <-- stops DATE-LAST re-wrapping us
+    w.__dateV3 = true; w.__dateFinalV2 = true; w.__dateFinal = true; w.__dateLast = true;
     window.addHist = w;
     try{ addHist = w; }catch(err){}
   }
   function wrapPurch(){
     var orig = window.addPurchase;
-    if(!orig || orig.__dateFinalV2) return;
+    if(!orig || orig.__dateV3) return;
     var w = function(){
       var r = orig.apply(this, arguments);
       try{
@@ -5249,30 +5250,15 @@ function moveBankToCash(){
       }catch(err){}
       return r;
     };
-    w.__dateFinalV2 = true;
+    w.__dateV3 = true;
     window.addPurchase = w;
     try{ addPurchase = w; }catch(err){}
   }
   function normalizeOld(){
     try{
-      (window.history||[]).forEach(function(h){ if(h && h.date) h.date = toAU(h.date); });
+      getHist().forEach(function(h){ if(h && h.date) h.date = toAU(h.date); });
       (window.purchaseLog||[]).forEach(function(p){ if(p && p.date) p.date = toAU(p.date); });
     }catch(err){}
-  }
-  // STOP Clear from deleting past-date entries - keep manualDate entries even if date < clearedAt
-  var _origFilter = window.filterAfterClear;
-  if(typeof _origFilter==='function' && !_origFilter.__dateV2){
-    var _nf = function(list, cleared){
-      try{
-        var out = _origFilter.apply(this, arguments);
-        // Re-add manual entries that were wrongly deleted by _ts < clearedAt
-        (list||[]).forEach(function(it){
-          if(it && it.manualDate && out.indexOf(it)===-1) out.push(it);
-        });
-        return out;
-      }catch(err){ return _origFilter.apply(this, arguments); }
-    };
-    _nf.__dateV2 = true; window.filterAfterClear = _nf;
   }
   wrapHist(); wrapPurch(); normalizeOld();
   setInterval(function(){
@@ -5282,26 +5268,8 @@ function moveBankToCash(){
     try{ nowStr = window.nowStr; }catch(e){}
     wrapHist(); wrapPurch(); normalizeOld();
   }, 2000);
-  console.log('DATE FIX FINAL V2 ON');
+  console.log('DATE FIX V3 ON - BARE history');
 })();
       </script>
-  <script>
-// TEMP DEBUG PAST DATE - DELETE AFTER TEST
-(function(){
-  if(window._debugPast) return; window._debugPast = true;
-  var _o = window.addHist;
-  if(typeof _o==='function'){
-    window.addHist = function(t,d,a){
-      var r = _o.apply(this, arguments);
-      try{
-        var e = (window.history||[])[0];
-        alert('DEBUG PAST:\nManualDate='+(window.manualDate||'EMPTY')+'\nTodayStr='+todayStr()+'\nSaved History[0].date='+(e?e.date:'NO ENTRY')+'\nSaved History[0]._ts='+(e?e._ts:'')+'\nHistory len='+(window.history||[]).length+'\nPurchaseLog[0].date='+((window.purchaseLog||[])[0]?(window.purchaseLog||[])[0].date:'NO PURCH'));
-      }catch(err){}
-      return r;
-    };
-  }
-  console.log('DEBUG PAST ON');
-})();
-  </script>
   </body>
 </html>
