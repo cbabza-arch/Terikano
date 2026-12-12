@@ -5175,5 +5175,121 @@ function moveBankToCash(){
   console.log('LOGO INSIDE SHEET ON');
 })();
 </script>
+  <script>
+// DATE FIX FINAL - PAST DATE WORKS AFTER CLEAR - MUST BE VERY LAST
+(function(){
+  if(window._dateFixFinal) return; window._dateFixFinal = true;
+  function pad(n){ return (n<10?'0':'')+n; }
+  function toAU(iso){
+    // 2026-12-10 -> 10/12/2026, 10/12/2026 stays same
+    if(!iso) return '';
+    var s = String(iso).trim();
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m) return m[3]+'/'+m[2]+'/'+m[1];
+    return s;
+  }
+  function manualISO(){
+    try{ return window.manualDate || localStorage.getItem('TERIKANO_MANUAL_DATE') || ''; }catch(e){ return window.manualDate||''; }
+  }
+  function manualAU(){
+    var iso = manualISO();
+    if(iso) return toAU(iso);
+    return new Date().toLocaleDateString();
+  }
+  function manualNow(){
+    var iso = manualISO();
+    if(iso) return toAU(iso)+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    return new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  }
+  // 1. todayStr / nowStr = Manual date in AU format, always
+  window.todayStr = function(){ return manualAU(); };
+  window.nowStr = function(){ return manualNow(); };
+  try{ todayStr = window.todayStr; }catch(e){}
+  try{ nowStr = window.nowStr; }catch(e){}
+  // 2. Fix NEW history entry - Date = past, _ts = NOW (so Clear does NOT delete it)
+  function fixHistEntry(){
+    try{
+      if(!window.history || !window.history.length) return;
+      var e = window.history[0];
+      if(!e) return;
+      if(manualISO()){
+        e.date = manualAU();
+        e.time = manualNow();
+        e.manualDate = true;
+        // CRITICAL: _ts = creation time, NOT manual date, else Clear deletes it
+        e._ts = Date.now();
+        e._createdAt = Date.now();
+      } else {
+        e.date = toAU(e.date);
+      }
+    }catch(err){}
+  }
+  // 3. Wrap addHist - after original, fix date + _ts
+  function wrapHist(){
+    var orig = window.addHist;
+    if(!orig || orig.__dateFinal) return;
+    var w = function(t,d,a){
+      var r = orig.apply(this, arguments);
+      try{ fixHistEntry(); }catch(err){}
+      // Fix purchaseLog last entry too - same entry, same date
+      try{
+        if(window.purchaseLog && window.purchaseLog.length && manualISO()){
+          var p = window.purchaseLog[0];
+          if(p && !p._dateFixed){
+            p.date = manualAU();
+            p._ts = Date.now();
+            p._createdAt = Date.now();
+            p.manualDate = true;
+            p._dateFixed = true;
+          }
+        }
+      }catch(err){}
+      try{ if(window.save) window.save(); }catch(err){}
+      try{ if(window.renderHist) window.renderHist(); }catch(err){}
+      try{ if(window.renderLedger) window.renderLedger(); }catch(err){}
+      return r;
+    };
+    w.__dateFinal = true;
+    window.addHist = w;
+    try{ addHist = w; }catch(err){}
+  }
+  // 4. Wrap addPurchase - fix its purchaseLog date directly
+  function wrapPurch(){
+    var orig = window.addPurchase;
+    if(!orig || orig.__dateFinal) return;
+    var w = function(){
+      var r = orig.apply(this, arguments);
+      try{
+        if(window.purchaseLog && window.purchaseLog.length && manualISO()){
+          var p = window.purchaseLog[0];
+          if(p){ p.date = manualAU(); p._ts = Date.now(); p._createdAt = Date.now(); p.manualDate = true; }
+        }
+        if(window.save) window.save();
+      }catch(err){}
+      return r;
+    };
+    w.__dateFinal = true;
+    window.addPurchase = w;
+    try{ addPurchase = w; }catch(err){}
+  }
+  // 5. Normalize OLD entries - 2026-12-10 -> 10/12/2026, so they show in History/Ledger
+  function normalizeOld(){
+    try{
+      (window.history||[]).forEach(function(h){ if(h && h.date) h.date = toAU(h.date); });
+      (window.purchaseLog||[]).forEach(function(p){ if(p && p.date) p.date = toAU(p.date); });
+    }catch(err){}
+  }
+  wrapHist(); wrapPurch(); normalizeOld();
+  // Re-apply every 2 sec, so no later patch can overwrite todayStr again
+  setInterval(function(){
+    window.todayStr = function(){ return manualAU(); };
+    window.nowStr = function(){ return manualNow(); };
+    try{ todayStr = window.todayStr; }catch(e){}
+    try{ nowStr = window.nowStr; }catch(e){}
+    wrapHist(); wrapPurch(); normalizeOld();
+  }, 2000);
+  console.log('DATE FIX FINAL ON - PAST DATE AFTER CLEAR');
+})();
+  </script>
   </body>
 </html>
