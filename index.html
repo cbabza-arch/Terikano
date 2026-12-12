@@ -3424,12 +3424,15 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     }catch(e){}
   }
 
-  function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
-    if(window._oweBusy) return;
+    function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
     var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return;
     if((btn.innerText||'').toLowerCase().indexOf('checkout')===-1) return;
     var cb=findNC(); if(!cb||!cb.checked) return;
-    window._oweBusy=true; setTimeout(function(){ window._oweBusy=false; }, 5000);
+    // FIXED: NO _oweBusy 5 sec block - 2nd sale in 5 sec was blocked before
+    // Only block double-click on SAME click (500ms), not 2nd sale
+    var _now = Date.now();
+    if(window._lastCheckoutAt && (_now - window._lastCheckoutAt) < 500) return;
+    window._lastCheckoutAt = _now;
     var bt=document.body.innerText||''; var tot=0,ch=0,giv=0,nm='';
     var mt=bt.match(/Cart Total:\s*\$?([\d,]+\.\d{2})/); if(mt) tot=parseFloat(mt[1].replace(/,/g,''));
     var mc=bt.match(/Change:\s*\$?([\d,]+\.\d{2})/); if(mc) ch=parseFloat(mc[1].replace(/,/g,''));
@@ -5006,6 +5009,47 @@ function moveBankToCash(){
   setInterval(flush, 10000);
   window.addEventListener('online', function(){ setTimeout(flush, 2000); });
   console.log('OWE QUEUE FLUSH ON');
+})();
+</script>
+  <script>
+// FIX NOTEPAD V6 - SHOW OFFLINE QUEUE + ALLOW 2ND ENTRY FAST
+(function(){
+  if(window._notepadShowQueue) return; window._notepadShowQueue = true;
+  // 1. Never let _oweBusy block 2nd entry - clear it every 1 sec
+  setInterval(function(){ window._oweBusy = false; }, 1000);
+  function getQueue(){ try{ return JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]'); }catch(e){ return []; } }
+  // 2. Show queue in V6 box even offline - merge queue + cloud
+  function showQueue(){
+    try{
+      var q = getQueue(); if(!q.length) return;
+      var box = document.getElementById('newNotepadBox'); if(!box) return;
+      // Find the list area inside box - V6 renders divs there, we prepend queue if not already shown
+      q.forEach(function(it){
+        if(box.innerText && box.innerText.indexOf(it.text)!==-1) return;
+        var d = document.createElement('div');
+        d.style.cssText = 'background:#fff3cd;padding:10px;margin:6px 0;border-radius:8px;border:1px solid #ff9800;';
+        d.innerHTML = '<b>'+it.text+'</b><br><small>'+(it.date||'')+' - OFFLINE, WAITING SYNC</small>';
+        // Put at top of list, after title
+        var first = box.querySelector('div'); if(first && first.parentNode) first.parentNode.insertBefore(d, first.nextSibling);
+        else box.appendChild(d);
+      });
+      // Also push queue into old notes so it survives applyCloudData
+      try{
+        if(typeof notes!=='undefined'){
+          q.forEach(function(it){
+            if(!notes.some(function(n){ return n.text===it.text; })) notes.unshift({text:it.text,time:it.date,by:'OWNER'});
+          });
+          if(window.renderNotes) window.renderNotes();
+        }
+      }catch(e){}
+    }catch(e){}
+  }
+  setInterval(showQueue, 2000);
+  setTimeout(showQueue, 2000);
+  setTimeout(showQueue, 5000);
+  // 3. On online, flush queue fast, not 10 sec
+  window.addEventListener('online', function(){ setTimeout(showQueue, 1000); });
+  console.log('NOTEPAD SHOW QUEUE ON');
 })();
 </script>
   </body>
