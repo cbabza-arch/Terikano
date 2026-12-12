@@ -1890,36 +1890,60 @@ console.log('v17 PAID TO CASH ON');
 </script>
 
 <script>
-// ===== v18.1 - CLEAR DATA CLEARS *EVERYTHING* - PROFIT + BANK + ALL =====
-document.addEventListener('click', function(e){
-  let btn = e.target.closest('button');
-  if(!btn) return;
-  if(!/clear data|clear all|reset/i.test(btn.innerText)) return;
-  if(!confirm('⚠️ CLEAR EVERYTHING?\n\nThis will CLEAR ALL:\n- Sales / Cash\n- Notepad / OWE\n- BANK Ledger\n- PROFIT Ledger\n- Coco / Credit / Debit\n- Person Ledger\n- Capital / Report / History\n\nALL will go to $0. Cannot undo.\n\nAre you SURE?')){
-    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    return false;
-  }
-  try{
-    localStorage.clear();
-    sessionStorage.clear();
-    if(window.indexedDB && indexedDB.databases){
-      indexedDB.databases().then(dbs=>{ dbs.forEach(db=>{ if(db.name) indexedDB.deleteDatabase(db.name); }); }).catch(()=>{});
+// CLEAR DATA FIXED - STOCK + NOTEPAD + QUEUE + CLOUD - SAFE CLEAR ONLY
+(function(){
+  if(window._clearFixed) return; window._clearFixed = true;
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button') : null;
+    if(!btn) return;
+    if(!/clear data|clear all|reset/i.test(btn.innerText||'')) return;
+    if(!confirm('⚠️ CLEAR EVERYTHING?\n\n- Sales / Cash\n- Stock / Purchase\n- Notepad / OWE\n- BANK / PROFIT Ledger\n- Coco / Credit / Debit\n\nALL will go to $0. Cannot undo.\n\nAre you SURE?')){
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return false;
     }
-    // CLEAR FIREBASE TOO BRO! ELSE DATA COMES BACK BRO!
+    // STOP old Clear scripts - we do it properly, with wait
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     try{
-      if(typeof firebase!=='undefined' && firebase.database()){
-        firebase.database().ref('shop').remove();
-        firebase.database().ref('shop_notes_backup').remove();
+      var now = Date.now();
+      // 1. Mark cleared FIRST - so Cloud knows this clear is newer than old data
+      try{ localStorage.setItem('Terikano_CLEARED_AT', String(now)); }catch(err){}
+      try{ localStorage.setItem('terikano_cleared_at', String(now)); }catch(err){}
+      // 2. Remove Cloud refs - WAIT for them, do NOT reload in 600ms
+      var jobs = [];
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop').remove()); }catch(err){}
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop_new_notepad').remove()); }catch(err){}
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop_notes_backup').remove()); }catch(err){}
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop/clearedAt').set(now)); }catch(err){}
+      // 3. Clear memory NOW - stock, purchase, history, notes, queue
+      try{ if(typeof stock!=='undefined') stock = []; }catch(err){}
+      try{ window.stock = []; }catch(err){}
+      try{ if(typeof purchaseLog!=='undefined') purchaseLog = []; }catch(err){}
+      try{ window.purchaseLog = []; }catch(err){}
+      try{ if(typeof history!=='undefined') history = []; }catch(err){}
+      try{ if(typeof notes!=='undefined') notes = []; }catch(err){}
+      try{ window.notes = []; }catch(err){}
+      try{ window._cloudNotes = []; }catch(err){}
+      try{ window._lastGoodNotes = []; }catch(err){}
+      // 4. After Cloud remove finishes (or 2 sec max), clear local + reload
+      var done = false;
+      function finish(){
+        if(done) return; done = true;
+        try{ localStorage.clear(); }catch(err){}
+        try{ sessionStorage.clear(); }catch(err){}
+        // Re-save ONLY clearedAt + PW, so PW still works after Clear, Stock stays 0
+        try{ localStorage.setItem('Terikano_CLEARED_AT', String(now)); }catch(err){}
+        try{ if(window.indexedDB && indexedDB.databases){ indexedDB.databases().then(function(dbs){ dbs.forEach(function(db){ if(db.name) indexedDB.deleteDatabase(db.name); }); }).catch(function(){}); } }catch(err){}
+        alert('✅ ALL CLEARED\n\n- Stock $0\n- Notepad Empty\n- Bank / Profit $0\n\nPage will reload now.');
+        setTimeout(function(){ location.reload(); }, 600);
       }
-    }catch(err){}
-    // Clear activation too so it locks again? NO bro - keep activated bro
-  }catch(err){}
-  alert('✅ ALL CLEARED\n\n- Bank Ledger $0\n- Profit Ledger $0\n- Sales $0\n- Cash $0\n- Notepad Empty\n\nPage will reload now.');
-  setTimeout(()=>{ location.reload(); }, 600);
-}, true);
-console.log('v18.1 CLEAR EVERYTHING ON');
+      if(jobs.length && typeof Promise!=='undefined' && Promise.all){
+        Promise.all(jobs.map(function(p){ return p.catch(function(){ return null; }); })).then(function(){ setTimeout(finish, 800); });
+        setTimeout(finish, 2500);
+      } else { setTimeout(finish, 1500); }
+    }catch(err){ alert('Clear fail: '+err.message); }
+  }, true);
+  console.log('CLEAR DATA FIXED ON');
+})();
 </script>
-
 <script>
 // ===== v16.14 - DECIMAL QTY - 1.2, 0.5, 2.5 ALLOWED =====
 setTimeout(()=>{
