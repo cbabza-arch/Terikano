@@ -1007,8 +1007,7 @@ setInterval(function(){
 (function(){
   function superSave(){
     try{
-      if(window._clearing) return;
-      if(getClearedAt() && (!window.stock || !window.stock.length)) return;
+    
       var d = window.getAllData(); try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
       try{ localStorage.setItem('Terikano_BACKUP_v2', JSON.stringify(d)); }catch(e){}
       if(typeof cloudRef!=='undefined' && cloudRef){
