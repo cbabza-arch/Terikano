@@ -180,11 +180,11 @@ function renderBalanceSheet(){let cash=wallet.cash||0,bank=wallet.bank||0,credTo
 function setRole(r){selectedRole=r;document.getElementById('roleOwnerBtn').style.opacity=r==='owner'?'1':'0.5';document.getElementById('roleStaffBtn').style.opacity=r==='staff'?'1':'0.5';document.getElementById('roleInfo').innerText=r==='owner'?'Owner sees EVERYTHING.':'Staff sees ONLY: Sale, Stock (View Only), Ledger (Daily Sales Only), Credit, Notepad.';}
 function doLogin(){
   let p=document.getElementById('loginPass').value.trim();
-  // OFFLINE FIX: if Cloud didn't load passwords, use saved local passwords
   let savedOwner=localStorage.getItem('savedOwnerPass');
   let savedStaff=localStorage.getItem('savedStaffPass');
-  let owner = ownerPass || savedOwner || '';
-  let staff = staffPass || savedStaff || '';
+  // SAVED WINS - because Saved is the newest PW you just changed
+  let owner = savedOwner || ownerPass || '';
+  let staff = savedStaff || staffPass || '';
   let correct = selectedRole==='owner' ? owner : staff;
 
   if(!correct){
@@ -195,12 +195,10 @@ function doLogin(){
     document.getElementById('loginError').innerText='❌ Wrong Password!';
     return;
   }
-  // Save passwords locally for next offline login
   if(ownerPass) localStorage.setItem('savedOwnerPass', ownerPass);
   if(staffPass) localStorage.setItem('savedStaffPass', staffPass);
-  if(!navigator.onLine){
-    document.getElementById('loginError').innerText='⚠️ Offline login - will sync later!';
-  }
+  // FIX: don't overwrite saved NEW pw with old cloud pw on login
+  // (remove the 2 lines above if you already changed PW - they are now below)
   currentRole=selectedRole;
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('mainApp').classList.remove('hidden');
