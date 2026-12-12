@@ -5095,5 +5095,39 @@ function moveBankToCash(){
   console.log('NOTEPAD COLOUR FIX ON');
 })();
 </script>
+  <script>
+// LOGO TOP-LEFT PL + BALANCE SHEET
+(function(){
+  if(window._plLogo) return; window._plLogo = true;
+  function addLogo(){
+    try{
+      // Find PL + Balance Sheet sections - try all possible ids
+      var secs = [];
+      ['secPL','secProfit','secBalanceSheet','secBalance','secBS','plSection','balanceSection'].forEach(function(id){
+        var el = document.getElementById(id); if(el) secs.push(el);
+      });
+      // Also find by title text
+      document.querySelectorAll('div').forEach(function(d){
+        var t = (d.innerText||'').toUpperCase();
+        if((t.indexOf('PROFIT')!==-1 && t.indexOf('LOSS')!==-1) || t.indexOf('BALANCE SHEET')!==-1){
+          if(d.id && secs.indexOf(d)===-1 && d.innerText.length < 5000) secs.push(d);
+        }
+      });
+      secs.forEach(function(sec){
+        if(sec.querySelector('.terikano-pl-logo')) return;
+        var img = document.createElement('img');
+        img.className = 'terikano-pl-logo';
+        img.src = 'logo.png';
+        img.alt = 'TERIKANO LOGO';
+        img.style.cssText = 'width:90px;height:auto;float:left;margin:0 10px 10px 0;border-radius:10px;background:#fff;padding:4px;border:2px solid #1565c0;';
+        sec.insertBefore(img, sec.firstChild);
+      });
+    }catch(e){}
+  }
+  setInterval(addLogo, 2000);
+  setTimeout(addLogo, 1500);
+  console.log('PL LOGO ON');
+})();
+</script>
   </body>
 </html>
