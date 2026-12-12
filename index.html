@@ -2955,12 +2955,31 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
         var bn = JSON.parse(localStorage.getItem('terikano_notes_backup')||'[]');
         if(bn.length && (!cloud.notes || !cloud.notes.length)) cloud.notes = bn;
       }
+      // BRO-FIX: same for PurchaseLog + Stock - else Cloud wipes on refresh
+      if(cloud){
+        if((!cloud.purchaseLog || !cloud.purchaseLog.length) && window.purchaseLog && window.purchaseLog.length){ cloud.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog)); }
+        if(!cloud.purchaseLog || !cloud.purchaseLog.length){
+          var bp = JSON.parse(localStorage.getItem('terikano_purchaseLog_backup')||'[]');
+          if(bp.length) cloud.purchaseLog = bp;
+        }
+        if((!cloud.stock || !cloud.stock.length) && window.stock && window.stock.length){ cloud.stock = JSON.parse(JSON.stringify(window.stock)); }
+        if(!cloud.stock || !cloud.stock.length){
+          var bs = JSON.parse(localStorage.getItem('terikano_stock_backup')||'[]');
+          if(bs.length) cloud.stock = bs;
+        }
+      }
     }catch(e){}
     var r = _origApplyNotes ? _origApplyNotes(cloud) : null;
     try{ if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes)); }catch(e){}
+    try{ if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(window.purchaseLog)); }catch(e){}
+    try{ if(window.stock && window.stock.length) localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); }catch(e){}
     return r;
   };
   setInterval(function(){ try{ if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes)); }catch(e){} }, 2000);
+  setInterval(function(){
+    try{ if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(window.purchaseLog)); }catch(e){}
+    try{ if(window.stock && window.stock.length) localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); }catch(e){}
+  }, 2000);
   var _oldDelNote = window.deleteNote;
   window.deleteNote = function(i){
     try{
