@@ -4816,24 +4816,9 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-// BOSS-FIX - LAST SCRIPT WINS - Local Return Wins + Clear Wins
+// RETURN BOX ONLY - No save/clear/merge override, just dropdown
 (function(){
-  if(window._bossFixFinal) return; window._bossFixFinal = true;
-
-  // 1. mergeStock: LOCAL wins, not MAX. If local has item, use local qty (return lowered it)
-  window.mergeStock = function(l,c){
-    l = Array.isArray(l)?l:[]; c = Array.isArray(c)?c:[];
-    // If cleared, return empty
-    try{ if(Number(localStorage.getItem('Terikano_CLEARED_AT')||0) > 0 && !l.length && !c.length) return []; }catch(e){}
-    // If local has data, local is truth - return local as-is
-    if(l.length) return JSON.parse(JSON.stringify(l));
-    return JSON.parse(JSON.stringify(c));
-  };
-
-  // 2. STOP rebuild - history must NOT rebuild stock after Clear or Return
-  window.rebuildStockFromHistory = function(){ return []; };
-
-  // 3. Return box - keep dropdown only, no delete button
+  if(window._returnBoxOnly) return; window._returnBoxOnly = true;
   function findAnchor(){
     var btns = document.querySelectorAll('button');
     for(var i=0;i<btns.length;i++){
@@ -4849,7 +4834,7 @@ function moveBankToCash(){
     var box = document.createElement('div');
     box.id = 'purchReturnBox';
     box.style.cssText = 'border:2px solid #d32f2f;border-radius:10px;padding:12px;margin:12px 0;background:#ffebee;text-align:center;';
-    box.innerHTML = '<b style="font-size:16px;">↩️ PURCHASE RETURN - WRONG ITEM TO SUPPLIER</b><br><span style="font-size:12px;color:#666;">Select from dropdown - No delete button bro</span><br><br>'
+    box.innerHTML = '<b style="font-size:16px;">↩️ PURCHASE RETURN - WRONG ITEM TO SUPPLIER</b><br><span style="font-size:12px;color:#666;">Select from dropdown - No delete button</span><br><br>'
       + 'Item to Return:<br><select id="prb_item" style="width:90%;padding:10px;font-size:16px;margin:4px;"></select><br>'
       + '<span id="prb_info" style="font-size:12px;color:#1565c0;"></span><br>'
       + 'Qty to Return:<br><input id="prb_qty" type="number" min="0.1" step="0.1" value="1" style="width:120px;padding:10px;font-size:18px;text-align:center;"><br><br>'
@@ -4917,7 +4902,6 @@ function moveBankToCash(){
         for(var _j=pl.length-1;_j>=0 && _left>0;_j--){ var _e=pl[_j]; if(((_e.name||_e.item||'').toLowerCase()===name.toLowerCase())){ var _take=Math.min(Number(_e.qty)||0,_left); _e.qty=Math.max(0,(Number(_e.qty)||0)-_take); _e.total=_e.qty*(Number(_e.cost)||cost); _left-=_take; } }
         for(var _k=pl.length-1;_k>=0;_k--){ var _x=pl[_k]; if(((_x.name||_x.item||'').toLowerCase()===name.toLowerCase()) && (Number(_x.qty)||0)===0) pl.splice(_k,1); }
       }catch(e){}
-      try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(pl)); }catch(e){}
       if(typeof addHist==='function') addHist('PURCHASE_RETURN','Purchase Return: '+qty+' x '+name+' from '+supp+' - $'+total.toFixed(2), isDebit?0:total);
       if(qtyEl) qtyEl.value='1'; if(sel) sel.selectedIndex=0; if(msg) msg.innerText='✅ Returned '+qty+' x '+name;
       if(window.save) window.save();
@@ -4928,7 +4912,6 @@ function moveBankToCash(){
   }
   setTimeout(buildBox, 1200); setTimeout(buildBox, 3000);
   setInterval(function(){ try{ if(!_isSelecting) refreshOptions(); }catch(e){} }, 5000);
-  console.log('BOSS-FIX FINAL LOADED');
 })();
 </script>
   </body>
