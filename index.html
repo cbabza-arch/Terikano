@@ -1890,9 +1890,9 @@ console.log('v17 PAID TO CASH ON');
 </script>
 
 <script>
-// CLEAR DATA FIXED - STOCK + NOTEPAD + QUEUE + CLOUD - SAFE CLEAR ONLY
+// CLEAR DATA FIXED V2 - STOCK TOO - BLOCK RE-SAVE DURING CLEAR
 (function(){
-  if(window._clearFixed) return; window._clearFixed = true;
+  if(window._clearFixedV2) return; window._clearFixedV2 = true;
   document.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button') : null;
     if(!btn) return;
@@ -1900,36 +1900,40 @@ console.log('v17 PAID TO CASH ON');
     if(!confirm('⚠️ CLEAR EVERYTHING?\n\n- Sales / Cash\n- Stock / Purchase\n- Notepad / OWE\n- BANK / PROFIT Ledger\n- Coco / Credit / Debit\n\nALL will go to $0. Cannot undo.\n\nAre you SURE?')){
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); return false;
     }
-    // STOP old Clear scripts - we do it properly, with wait
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    // BLOCK all save() / intervals from re-saving Stock during Clear
+    window._isClearing = true;
     try{
       var now = Date.now();
-      // 1. Mark cleared FIRST - so Cloud knows this clear is newer than old data
       try{ localStorage.setItem('Terikano_CLEARED_AT', String(now)); }catch(err){}
-      try{ localStorage.setItem('terikano_cleared_at', String(now)); }catch(err){}
-      // 2. Remove Cloud refs - WAIT for them, do NOT reload in 600ms
-      var jobs = [];
-      try{ if(window.firebase) jobs.push(firebase.database().ref('shop').remove()); }catch(err){}
-      try{ if(window.firebase) jobs.push(firebase.database().ref('shop_new_notepad').remove()); }catch(err){}
-      try{ if(window.firebase) jobs.push(firebase.database().ref('shop_notes_backup').remove()); }catch(err){}
-      try{ if(window.firebase) jobs.push(firebase.database().ref('shop/clearedAt').set(now)); }catch(err){}
-      // 3. Clear memory NOW - stock, purchase, history, notes, queue
-      try{ if(typeof stock!=='undefined') stock = []; }catch(err){}
+      // 1. Kill Stock in memory + ALL backups NOW
+      try{ stock = []; }catch(err){}
       try{ window.stock = []; }catch(err){}
-      try{ if(typeof purchaseLog!=='undefined') purchaseLog = []; }catch(err){}
+      try{ purchaseLog = []; }catch(err){}
       try{ window.purchaseLog = []; }catch(err){}
-      try{ if(typeof history!=='undefined') history = []; }catch(err){}
-      try{ if(typeof notes!=='undefined') notes = []; }catch(err){}
+      try{ history = []; }catch(err){}
+      try{ window.history = []; }catch(err){}
+      try{ notes = []; }catch(err){}
       try{ window.notes = []; }catch(err){}
       try{ window._cloudNotes = []; }catch(err){}
       try{ window._lastGoodNotes = []; }catch(err){}
-      // 4. After Cloud remove finishes (or 2 sec max), clear local + reload
+      try{ wallet = {cash:0,bank:0,g1:0,g2:0}; }catch(err){}
+      try{ window.wallet = {cash:0,bank:0,g1:0,g2:0}; }catch(err){}
+      try{ credits = []; debits = []; badDebts = []; cart = []; }catch(err){}
+      // 2. Kill Stock in localStorage - ALL keys, not just clear()
+      ['stock','terikano_stock_backup','Terikano_REAL_BACKUP','terikano_stock','terikano_history','purchaseLog','terikano_credits','terikano_debits','terikano_owe_queue','terikano_notes_backup','terikano_notes_v3'].forEach(function(k){ try{ localStorage.removeItem(k); }catch(err){} });
+      // 3. Write EMPTY to Cloud - NOT remove(), set() is stronger, no re-add
+      var emptyData = {stock:[],purchaseLog:[],history:[],notes:[],credits:[],debits:[],badDebts:[],wallet:{cash:0,bank:0,g1:0,g2:0},clearedAt:now,updatedAt:now};
+      var jobs = [];
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop').set(emptyData)); }catch(err){}
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop_new_notepad').set({notes:[],updatedAt:now})); }catch(err){}
+      try{ if(window.firebase) jobs.push(firebase.database().ref('shop_notes_backup').set({notes:[],clearedAt:now})); }catch(err){}
+      // 4. After Cloud empty, clear local + reload - save() is blocked, so Stock cannot come back
       var done = false;
       function finish(){
         if(done) return; done = true;
         try{ localStorage.clear(); }catch(err){}
         try{ sessionStorage.clear(); }catch(err){}
-        // Re-save ONLY clearedAt + PW, so PW still works after Clear, Stock stays 0
         try{ localStorage.setItem('Terikano_CLEARED_AT', String(now)); }catch(err){}
         try{ if(window.indexedDB && indexedDB.databases){ indexedDB.databases().then(function(dbs){ dbs.forEach(function(db){ if(db.name) indexedDB.deleteDatabase(db.name); }); }).catch(function(){}); } }catch(err){}
         alert('✅ ALL CLEARED\n\n- Stock $0\n- Notepad Empty\n- Bank / Profit $0\n\nPage will reload now.');
@@ -1941,7 +1945,13 @@ console.log('v17 PAID TO CASH ON');
       } else { setTimeout(finish, 1500); }
     }catch(err){ alert('Clear fail: '+err.message); }
   }, true);
-  console.log('CLEAR DATA FIXED ON');
+  // Block save() while clearing - this is what re-saved Stock before
+  var _origSave = window.save;
+  if(typeof _origSave==='function' && !_origSave.__blockClear){
+    var _ns = function(){ if(window._isClearing) return; return _origSave.apply(this, arguments); };
+    _ns.__blockClear = true; window.save = _ns;
+  }
+  console.log('CLEAR DATA FIXED V2 ON');
 })();
 </script>
 <script>
