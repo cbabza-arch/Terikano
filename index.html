@@ -5272,35 +5272,30 @@ function moveBankToCash(){
 })();
       </script>
 <script>
-// HIDE PAY CREDIT BOX + NUISANCE LABEL - KEEP Clear + Filter - VERY LAST
+// HIDE PAY CREDIT SAFE V2 - ONLY LEAF, NEVER PARENT - VERY LAST
 (function(){
-  if(window._hidePayCredit) return; window._hidePayCredit = true;
+  if(window._hidePayCreditV2) return; window._hidePayCreditV2 = true;
   function hideIt(){
     try{
-      // 1. Hide "Pay Customer Credit With" label
+      // Only leaf elements - no children - so we never hide a big parent div
       document.querySelectorAll('div, label, span, small, p').forEach(function(el){
+        if(el.children.length > 0) return; // SKIP parent, only leaf
         var t = (el.textContent||'').trim();
         if(t === 'Pay Customer Credit With'){
           el.style.display = 'none';
         }
-        // 2. Hide nuisance note "Pay Credit With below is ONLY for paying..."
         if(t.indexOf('Pay Credit With below is ONLY') !== -1){
           el.style.display = 'none';
         }
       });
-      // 3. Hide the Cash dropdown next to Clear History Only (the Pay With select)
-      // Find Clear button, its sibling select is the Pay With select
+      // Hide only the Cash select that is in same row as Clear button
       document.querySelectorAll('button').forEach(function(btn){
         if((btn.textContent||'').indexOf('Clear History Only') !== -1){
-          // Make Clear button full width since Cash dropdown is gone
           btn.style.flex = '1';
           btn.style.width = '100%';
           var parent = btn.parentElement;
           if(parent){
-            // Hide select inside same row
             parent.querySelectorAll('select').forEach(function(s){ s.style.display = 'none'; });
-            parent.style.display = 'flex';
-            parent.style.gap = '0px';
           }
         }
       });
@@ -5308,7 +5303,7 @@ function moveBankToCash(){
   }
   hideIt();
   setInterval(hideIt, 2000);
-  console.log('HIDE PAY CREDIT ON');
+  console.log('HIDE PAY CREDIT SAFE V2 ON');
 })();
 </script>
 </body>
