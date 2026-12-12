@@ -2944,32 +2944,42 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
 })();
 </script>
  <script>
-// BRO-PATCH-COMPILED - NOTES KEEP + PURCHASE RETURN BOX ONLY
+// BRO-PATCH-COMPILED - NOTES KEEP + PURCHASE RETURN BOX ONLY - LOCAL WINS
 (function(){
   if(window._compiledNotesPurchReturn) return; window._compiledNotesPurchReturn = true;
   var _origApplyNotes = window.applyCloudData;
   window.applyCloudData = function(cloud){
+    // SAVE LOCAL FIRST - local is newest
+    var localNotes = null, localPurch = null, localStock = null;
+    try{ if(window.notes && window.notes.length) localNotes = JSON.parse(JSON.stringify(window.notes)); }catch(e){}
+    try{ if(window.purchaseLog && window.purchaseLog.length) localPurch = JSON.parse(JSON.stringify(window.purchaseLog)); }catch(e){}
+    try{ if(window.stock && window.stock.length) localStock = JSON.parse(JSON.stringify(window.stock)); }catch(e){}
     try{
-      if((!cloud.notes || !cloud.notes.length) && window.notes && window.notes.length){ cloud.notes = JSON.parse(JSON.stringify(window.notes)); }
-      if((!window.notes || !window.notes.length)){
-        var bn = JSON.parse(localStorage.getItem('terikano_notes_backup')||'[]');
-        if(bn.length && (!cloud.notes || !cloud.notes.length)) cloud.notes = bn;
-      }
-      // BRO-FIX: same for PurchaseLog + Stock - else Cloud wipes on refresh
       if(cloud){
-        if((!cloud.purchaseLog || !cloud.purchaseLog.length) && window.purchaseLog && window.purchaseLog.length){ cloud.purchaseLog = JSON.parse(JSON.stringify(window.purchaseLog)); }
-        if(!cloud.purchaseLog || !cloud.purchaseLog.length){
+        // If local empty, use backup
+        if(!localNotes){
+          var bn = JSON.parse(localStorage.getItem('terikano_notes_backup')||'[]');
+          if(bn.length && (!cloud.notes || !cloud.notes.length)) cloud.notes = bn;
+        }
+        if(!localPurch){
           var bp = JSON.parse(localStorage.getItem('terikano_purchaseLog_backup')||'[]');
-          if(bp.length) cloud.purchaseLog = bp;
+          if(bp.length && (!cloud.purchaseLog || !cloud.purchaseLog.length)) cloud.purchaseLog = bp;
         }
-        if((!cloud.stock || !cloud.stock.length) && window.stock && window.stock.length){ cloud.stock = JSON.parse(JSON.stringify(window.stock)); }
-        if(!cloud.stock || !cloud.stock.length){
+        if(!localStock){
           var bs = JSON.parse(localStorage.getItem('terikano_stock_backup')||'[]');
-          if(bs.length) cloud.stock = bs;
+          if(bs.length && (!cloud.stock || !cloud.stock.length)) cloud.stock = bs;
         }
+        // If local HAS data, force Cloud to use local - else return gets undone
+        if(localNotes) cloud.notes = localNotes;
+        if(localPurch) cloud.purchaseLog = localPurch;
+        if(localStock) cloud.stock = localStock;
       }
     }catch(e){}
     var r = _origApplyNotes ? _origApplyNotes(cloud) : null;
+    // After Cloud apply, put local back again - Cloud must not overwrite
+    try{ if(localNotes) window.notes = localNotes; }catch(e){}
+    try{ if(localPurch) window.purchaseLog = localPurch; }catch(e){}
+    try{ if(localStock) window.stock = localStock; }catch(e){}
     try{ if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes)); }catch(e){}
     try{ if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(window.purchaseLog)); }catch(e){}
     try{ if(window.stock && window.stock.length) localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); }catch(e){}
@@ -3077,6 +3087,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       var isDebit = (pay==='debit' || pay==='credit' || pay==='on credit' || pay==='supplier');
       if(!confirm('PURCHASE RETURN TO SUPPLIER?\n\n'+qty+' x '+name+'\nCost $'+cost.toFixed(2)+' x '+qty+' = $'+total.toFixed(2)+'\nPayback to: '+pay.toUpperCase()+' from '+supp+'\n\nStock will go DOWN by '+qty+'\n'+(isDebit ? 'DEBITS will go DOWN by $'+total.toFixed(2)+' (you owe less, no cash)' : 'Cash/Bank will go UP by $'+total.toFixed(2)+' (supplier refunds)')+'\n\nOK bro?')) return;
       found.qty -= qty;
+      // BRO-FIX: save lowered stock to backup IMMEDIATELY, so refresh uses lowered value
+      try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); }catch(e){}
+      try{ localStorage.setItem('stock', JSON.stringify(window.stock)); }catch(e){}
       if(isDebit){
         var reduced = 0;
         try{
@@ -3124,7 +3137,9 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           var _st2 = window.stock||[];
           for(var _s=0; _s<_st2.length; _s++){ if((_st2[_s].name||'').toLowerCase()===name.toLowerCase()){ _st2[_s].qty = Math.max(0, found.qty); } }
           try{ localStorage.setItem('stock', JSON.stringify(_st2)); }catch(e){}
+          try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_st2)); }catch(e){}
           try{ localStorage.setItem('purchaseLog', JSON.stringify(pl)); }catch(e){}
+          try{ localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(pl)); }catch(e){}
         }catch(e){}
       }catch(e){}
       if(typeof addHist==='function') addHist('PURCHASE_RETURN','Purchase Return to Supplier: '+qty+' x '+name+' from '+supp+' - Refund $'+total.toFixed(2)+' ('+(isDebit?'DEBIT DOWN':' '+pay.toUpperCase()+' REFUND')+')', isDebit ? 0 : total);
@@ -3146,6 +3161,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           var _st3 = window.stock||[];
           for(var i=0;i<_st3.length;i++){ if((_st3[i].name||'').toLowerCase()===_retName.toLowerCase()){ _st3[i].qty = Math.max(0, found.qty); } }
           try{ localStorage.setItem('stock', JSON.stringify(_st3)); }catch(e){}
+          try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(_st3)); }catch(e){}
           if(window.save) window.save();
           if(window.render) window.render();
           refreshOptions(); updateInfo();
