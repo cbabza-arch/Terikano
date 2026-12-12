@@ -5285,5 +5285,23 @@ function moveBankToCash(){
   console.log('DATE FIX FINAL V2 ON');
 })();
       </script>
+  <script>
+// TEMP DEBUG PAST DATE - DELETE AFTER TEST
+(function(){
+  if(window._debugPast) return; window._debugPast = true;
+  var _o = window.addHist;
+  if(typeof _o==='function'){
+    window.addHist = function(t,d,a){
+      var r = _o.apply(this, arguments);
+      try{
+        var e = (window.history||[])[0];
+        alert('DEBUG PAST:\nManualDate='+(window.manualDate||'EMPTY')+'\nTodayStr='+todayStr()+'\nSaved History[0].date='+(e?e.date:'NO ENTRY')+'\nSaved History[0]._ts='+(e?e._ts:'')+'\nHistory len='+(window.history||[]).length+'\nPurchaseLog[0].date='+((window.purchaseLog||[])[0]?(window.purchaseLog||[])[0].date:'NO PURCH'));
+      }catch(err){}
+      return r;
+    };
+  }
+  console.log('DEBUG PAST ON');
+})();
+  </script>
   </body>
 </html>
