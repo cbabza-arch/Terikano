@@ -5176,12 +5176,10 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-// DATE FIX FINAL - PAST DATE WORKS AFTER CLEAR - MUST BE VERY LAST
+// DATE FIX FINAL V2 - PAST DATE SURVIVES CLEAR - VERY LAST
 (function(){
-  if(window._dateFixFinal) return; window._dateFixFinal = true;
-  function pad(n){ return (n<10?'0':'')+n; }
+  if(window._dateFixFinalV2) return; window._dateFixFinalV2 = true;
   function toAU(iso){
-    // 2026-12-10 -> 10/12/2026, 10/12/2026 stays same
     if(!iso) return '';
     var s = String(iso).trim();
     var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -5201,47 +5199,30 @@ function moveBankToCash(){
     if(iso) return toAU(iso)+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
     return new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
   }
-  // 1. todayStr / nowStr = Manual date in AU format, always
   window.todayStr = function(){ return manualAU(); };
   window.nowStr = function(){ return manualNow(); };
   try{ todayStr = window.todayStr; }catch(e){}
   try{ nowStr = window.nowStr; }catch(e){}
-  // 2. Fix NEW history entry - Date = past, _ts = NOW (so Clear does NOT delete it)
-  function fixHistEntry(){
-    try{
-      if(!window.history || !window.history.length) return;
-      var e = window.history[0];
-      if(!e) return;
-      if(manualISO()){
-        e.date = manualAU();
-        e.time = manualNow();
-        e.manualDate = true;
-        // CRITICAL: _ts = creation time, NOT manual date, else Clear deletes it
-        e._ts = Date.now();
-        e._createdAt = Date.now();
-      } else {
-        e.date = toAU(e.date);
-      }
-    }catch(err){}
-  }
-  // 3. Wrap addHist - after original, fix date + _ts
+  // STOP old DATE-LAST from re-wrapping us - tell it we are already wrapped
+  // DATE-LAST checks orig.__dateLast, so we set BOTH flags
   function wrapHist(){
     var orig = window.addHist;
-    if(!orig || orig.__dateFinal) return;
+    if(!orig || orig.__dateFinalV2) return;
     var w = function(t,d,a){
       var r = orig.apply(this, arguments);
-      try{ fixHistEntry(); }catch(err){}
-      // Fix purchaseLog last entry too - same entry, same date
       try{
+        if(window.history && window.history.length){
+          var e = window.history[0];
+          if(e){
+            if(manualISO()){ e.date = manualAU(); e.time = manualNow(); e.manualDate = true; }
+            else { e.date = toAU(e.date); }
+            // CRITICAL: _ts = NOW, never past, else Clear deletes it
+            e._ts = Date.now(); e._createdAt = Date.now();
+          }
+        }
         if(window.purchaseLog && window.purchaseLog.length && manualISO()){
           var p = window.purchaseLog[0];
-          if(p && !p._dateFixed){
-            p.date = manualAU();
-            p._ts = Date.now();
-            p._createdAt = Date.now();
-            p.manualDate = true;
-            p._dateFixed = true;
-          }
+          if(p){ p.date = manualAU(); p._ts = Date.now(); p._createdAt = Date.now(); p.manualDate = true; }
         }
       }catch(err){}
       try{ if(window.save) window.save(); }catch(err){}
@@ -5249,14 +5230,15 @@ function moveBankToCash(){
       try{ if(window.renderLedger) window.renderLedger(); }catch(err){}
       return r;
     };
+    w.__dateFinalV2 = true;
     w.__dateFinal = true;
+    w.__dateLast = true; // <-- stops DATE-LAST re-wrapping us
     window.addHist = w;
     try{ addHist = w; }catch(err){}
   }
-  // 4. Wrap addPurchase - fix its purchaseLog date directly
   function wrapPurch(){
     var orig = window.addPurchase;
-    if(!orig || orig.__dateFinal) return;
+    if(!orig || orig.__dateFinalV2) return;
     var w = function(){
       var r = orig.apply(this, arguments);
       try{
@@ -5264,23 +5246,35 @@ function moveBankToCash(){
           var p = window.purchaseLog[0];
           if(p){ p.date = manualAU(); p._ts = Date.now(); p._createdAt = Date.now(); p.manualDate = true; }
         }
-        if(window.save) window.save();
       }catch(err){}
       return r;
     };
-    w.__dateFinal = true;
+    w.__dateFinalV2 = true;
     window.addPurchase = w;
     try{ addPurchase = w; }catch(err){}
   }
-  // 5. Normalize OLD entries - 2026-12-10 -> 10/12/2026, so they show in History/Ledger
   function normalizeOld(){
     try{
       (window.history||[]).forEach(function(h){ if(h && h.date) h.date = toAU(h.date); });
       (window.purchaseLog||[]).forEach(function(p){ if(p && p.date) p.date = toAU(p.date); });
     }catch(err){}
   }
+  // STOP Clear from deleting past-date entries - keep manualDate entries even if date < clearedAt
+  var _origFilter = window.filterAfterClear;
+  if(typeof _origFilter==='function' && !_origFilter.__dateV2){
+    var _nf = function(list, cleared){
+      try{
+        var out = _origFilter.apply(this, arguments);
+        // Re-add manual entries that were wrongly deleted by _ts < clearedAt
+        (list||[]).forEach(function(it){
+          if(it && it.manualDate && out.indexOf(it)===-1) out.push(it);
+        });
+        return out;
+      }catch(err){ return _origFilter.apply(this, arguments); }
+    };
+    _nf.__dateV2 = true; window.filterAfterClear = _nf;
+  }
   wrapHist(); wrapPurch(); normalizeOld();
-  // Re-apply every 2 sec, so no later patch can overwrite todayStr again
   setInterval(function(){
     window.todayStr = function(){ return manualAU(); };
     window.nowStr = function(){ return manualNow(); };
@@ -5288,8 +5282,8 @@ function moveBankToCash(){
     try{ nowStr = window.nowStr; }catch(e){}
     wrapHist(); wrapPurch(); normalizeOld();
   }, 2000);
-  console.log('DATE FIX FINAL ON - PAST DATE AFTER CLEAR');
+  console.log('DATE FIX FINAL V2 ON');
 })();
-  </script>
+      </script>
   </body>
 </html>
