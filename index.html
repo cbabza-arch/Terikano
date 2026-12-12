@@ -195,9 +195,7 @@ function doLogin(){
     document.getElementById('loginError').innerText='❌ Wrong Password!';
     return;
   }
-  if(ownerPass) localStorage.setItem('savedOwnerPass', ownerPass);
-  if(staffPass) localStorage.setItem('savedStaffPass', staffPass);
-  // FIX: don't overwrite saved NEW pw with old cloud pw on login
+    // FIX: don't overwrite saved NEW pw with old cloud pw on login
   // (remove the 2 lines above if you already changed PW - they are now below)
   currentRole=selectedRole;
   document.getElementById('loginScreen').classList.add('hidden');
@@ -3399,7 +3397,7 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
       if(!window._npLoaded){ window._npLoaded=true; loadCloud(function(l){ window._cloudNotes=l; renderList(l); }); }
     } else { b.style.display='none'; }
   }
-    function addOwe(ch,name,tot,giv){
+      function addOwe(ch,name,tot,giv){
     if(!ch||ch<=0.009) return;
     var _key=ch.toFixed(2)+'|'+(name||'').toLowerCase()+'|'+tot.toFixed(2);
     if(window._lastOweKey===_key && (Date.now()-window._lastOweTime)<10000) return;
@@ -3407,7 +3405,23 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
     var cust=(name||'').trim()||'Customer - NO NAME';
     var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
-    loadCloud(function(l){ if(l.length&&l[0].text===txt) return; l.unshift({text:txt,date:d}); saveCloud(l); window._cloudNotes=l; renderList(l); setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n'+txt); },800); });
+    var item={text:txt,date:d};
+    // 1. SAVE LOCALLY FIRST - works offline, never lost
+    try{
+      var q=JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
+      q.unshift(item); localStorage.setItem('terikano_owe_queue', JSON.stringify(q));
+      // Also to old notes, so both Notepads show it
+      try{ if(typeof notes!=='undefined'){ notes.unshift({text:txt,time:d,by:'OWNER'}); if(window.save) window.save(); if(window.renderNotes) window.renderNotes(); } }catch(e){}
+    }catch(e){}
+    // 2. Try Cloud, if offline it stays in queue, flushed later
+    try{
+      loadCloud(function(l){
+        if(l.length&&l[0].text===txt) return;
+        l.unshift(item); saveCloud(l);
+        try{ window._cloudNotes=l; renderList(l); }catch(e){}
+        setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n'+txt); },800);
+      });
+    }catch(e){}
   }
 
   function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
@@ -4925,6 +4939,73 @@ function moveBankToCash(){
   }
   setTimeout(buildBox, 1200); setTimeout(buildBox, 3000);
   setInterval(function(){ try{ if(!_isSelecting) refreshOptions(); }catch(e){} }, 5000);
+})();
+</script>
+  <script>
+// FIX PW - SAVED NEW PW WINS, NEVER OVERWRITE WITH OLD CLOUD PW
+(function(){
+  if(window._pwFix2) return; window._pwFix2 = true;
+  // 1. On Cloud apply, do NOT let old Cloud PW overwrite newer saved PW
+  var _origApply = window.applyCloudData;
+  if(typeof _origApply==='function'){
+    window.applyCloudData = function(d){
+      try{
+        var sO = null, sS = null;
+        try{ sO = localStorage.getItem('savedOwnerPass'); }catch(e){}
+        try{ sS = localStorage.getItem('savedStaffPass'); }catch(e){}
+        var r = _origApply.apply(this, arguments);
+        // Restore saved NEW PW after Cloud tried to overwrite it
+        try{ if(sO && ownerPass!==sO){ ownerPass = sO; window.ownerPass = sO; } }catch(e){}
+        try{ if(sS && staffPass!==sS){ staffPass = sS; window.staffPass = sS; } }catch(e){}
+        return r;
+      }catch(e){ return _origApply.apply(this, arguments); }
+    };
+  }
+  // 2. When PW is changed, save it + stamp time, so Cloud knows it is newer
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if(!b) return;
+    var t = (b.innerText||'').toLowerCase();
+    if(t.indexOf('password')!==-1 || t.indexOf('change pw')!==-1 || t.indexOf('save pw')!==-1 || t.indexOf('update pw')!==-1){
+      setTimeout(function(){
+        try{
+          if(typeof ownerPass!=='undefined' && ownerPass) localStorage.setItem('savedOwnerPass', ownerPass);
+          if(typeof staffPass!=='undefined' && staffPass) localStorage.setItem('savedStaffPass', staffPass);
+          localStorage.setItem('terikano_pw_changed_at', String(Date.now()));
+          if(window.save) window.save();
+        }catch(e){}
+      }, 500);
+    }
+  }, true);
+  console.log('PW FIX ON');
+})();
+</script>
+  <script>
+// FIX NOTEPAD QUEUE - FLUSH OFFLINE OWE NOTES WHEN BACK ONLINE
+(function(){
+  if(window._oweFlush) return; window._oweFlush = true;
+  function flush(){
+    try{
+      var q=JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
+      if(!q.length) return;
+      if(!navigator.onLine || !window.firebase) return;
+      firebase.database().ref('shop_new_notepad').once('value').then(function(s){
+        var v=s.val(); var l=(v&&v.notes)?v.notes:(Array.isArray(v)?v:[]);
+        var added=false;
+        q.slice().reverse().forEach(function(it){
+          if(!l.some(function(x){ return x.text===it.text; })){ l.unshift(it); added=true; }
+        });
+        if(!added){ localStorage.setItem('terikano_owe_queue','[]'); return; }
+        return firebase.database().ref('shop_new_notepad').set({notes:l,updatedAt:Date.now()}).then(function(){
+          localStorage.setItem('terikano_owe_queue','[]');
+          try{ window._cloudNotes=l; }catch(e){}
+        });
+      }).catch(function(){});
+    }catch(e){}
+  }
+  setInterval(flush, 10000);
+  window.addEventListener('online', function(){ setTimeout(flush, 2000); });
+  console.log('OWE QUEUE FLUSH ON');
 })();
 </script>
   </body>
