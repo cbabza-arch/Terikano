@@ -4817,7 +4817,7 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-// RETURN BOX ONLY - No save/clear/merge override, just dropdown
+// RETURN BOX ONLY - FIXED: uses real getStock()/setStock(), not window.stock copy
 (function(){
   if(window._returnBoxOnly) return; window._returnBoxOnly = true;
   function findAnchor(){
@@ -4849,8 +4849,9 @@ function moveBankToCash(){
     document.getElementById('prb_qty').addEventListener('input', updateInfo);
     refreshOptions(); updateInfo();
   }
-  function getStockList(){ try{ return window.stock||[]; }catch(e){ return []; } }
-  function getPurchList(){ try{ return window.purchaseLog||[]; }catch(e){ return []; } }
+  // FIXED: use real getStock()/getPurch() - not window.stock copy
+  function getStockList(){ try{ if(typeof getStock==='function') return getStock(); }catch(e){} try{ return window.stock||[]; }catch(e){ return []; } }
+  function getPurchList(){ try{ if(typeof getPurch==='function') return getPurch(); }catch(e){} try{ return window.purchaseLog||[]; }catch(e){ return []; } }
   function refreshOptions(){
     try{
       var sel = document.getElementById('prb_item'); if(!sel) return;
@@ -4893,6 +4894,11 @@ function moveBankToCash(){
       var isDebit = (pay==='debit'||pay==='credit'||pay==='on credit'||pay==='supplier');
       if(!confirm('RETURN?\n'+qty+' x '+name+' = $'+total.toFixed(2)+'\nPayback: '+pay.toUpperCase()+' from '+supp+'\nStock DOWN by '+qty+'\nOK?')) return;
       found.qty -= qty;
+      // FIXED: sync real stock + purch to both let + window, so render() + save() see deducted value
+      try{ if(typeof setStock==='function') setStock(st); }catch(e){}
+      try{ if(typeof setPurch==='function') setPurch(pl); }catch(e){}
+      try{ window.stock = st; }catch(e){}
+      try{ window.purchaseLog = pl; }catch(e){}
       if(isDebit){
         try{ if(window.debits && window.debits.length){ var red=0; for(var k=0;k<window.debits.length;k++){ var d=window.debits[k]; var take=Math.min(d.amount||0, total-red); d.amount=(d.amount||0)-take; red+=take; if(red>=total) break; } window.debits=window.debits.filter(function(x){ return (x.amount||0)>0.01; }); } }catch(e){}
       } else {
@@ -4902,9 +4908,10 @@ function moveBankToCash(){
         var _left=qty;
         for(var _j=pl.length-1;_j>=0 && _left>0;_j--){ var _e=pl[_j]; if(((_e.name||_e.item||'').toLowerCase()===name.toLowerCase())){ var _take=Math.min(Number(_e.qty)||0,_left); _e.qty=Math.max(0,(Number(_e.qty)||0)-_take); _e.total=_e.qty*(Number(_e.cost)||cost); _left-=_take; } }
         for(var _k=pl.length-1;_k>=0;_k--){ var _x=pl[_k]; if(((_x.name||_x.item||'').toLowerCase()===name.toLowerCase()) && (Number(_x.qty)||0)===0) pl.splice(_k,1); }
+        try{ if(typeof setPurch==='function') setPurch(pl); }catch(e){}
       }catch(e){}
       if(typeof addHist==='function') addHist('PURCHASE_RETURN','Purchase Return: '+qty+' x '+name+' from '+supp+' - $'+total.toFixed(2), isDebit?0:total);
-      if(qtyEl) qtyEl.value='1'; if(sel) sel.selectedIndex=0; if(msg) msg.innerText='✅ Returned '+qty+' x '+name;
+      if(qtyEl) qtyEl.value='1'; if(sel) sel.selectedIndex=0; if(msg) msg.innerText='✅ Returned '+qty+' x '+name+' - Stock now '+found.qty;
       if(window.save) window.save();
       if(window.render) window.render(); if(window.renderHist) window.renderHist(); if(window.renderLedger) window.renderLedger();
       refreshOptions(); updateInfo();
