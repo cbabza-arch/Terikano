@@ -1007,8 +1007,9 @@ setInterval(function(){
 (function(){
   function superSave(){
     try{
-      var d = window.getAllData();
-      try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
+      if(window._clearing) return;
+      if(getClearedAt() && (!window.stock || !window.stock.length)) return;
+      var d = window.getAllData(); try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(d)); }catch(e){}
       try{ localStorage.setItem('Terikano_BACKUP_v2', JSON.stringify(d)); }catch(e){}
       if(typeof cloudRef!=='undefined' && cloudRef){
         cloudRef.set(d).then(function(){
@@ -1057,8 +1058,8 @@ setInterval(function(){
       cloudRef.__guarded = true;
       cloudRef.set = function(data){
         try{
-          var isEmpty = data && data.wallet && data.wallet.cash===0 && data.wallet.bank===0 && (!data.stock || data.stock.length===0) && (!data.history || data.history.length===0);
-          if(isEmpty){
+                    var isEmpty = data && data.wallet && data.wallet.cash===0 && data.wallet.bank===0 && (!data.stock || data.stock.length===0) && (!data.history || data.history.length===0);
+          if(isEmpty && !getClearedAt() && !window._clearing){
             // Check if cloud already has real data - if yes, BLOCK this empty write
             console.log('BLOCKED EMPTY OVERWRITE - wallet $0 would erase $5000');
             try{ updateCloudStatus('☁️ Cloud: Blocked empty overwrite - your $5000 safe ✅'); }catch(e){}
@@ -2855,7 +2856,7 @@ window.renderBalanceSheet=function(){
   document.getElementById('bsMyob').innerHTML='<div class="myob"><div class="myob-head">BALANCE SHEET - as at '+dateStr+'</div><div class="myob-sec">ASSETS</div><div class="myob-sec" style="background:#fff">Current Assets</div>'+R('Cash in Hand',cash)+R('Cash at Bank',bank)+R('Accounts Receivable',credTot)+R('Inventory - Store ('+stockQty+' pcs)',stockCost)+R('Inventory - Coco Stock (Unsold '+cocoQtyBS+' coco)',cocoVal)+'<div class="myob-total"><span>Total Assets</span><span>$'+totalAssets.toFixed(2)+'</span></div>'+(debitTot>0?'<div class="myob-sec">LIABILITIES</div>'+R('Accounts Payable (Debit)',debitTot):'')+'<div class="myob-sec">EQUITY</div>'+R('Capital Introduced',cap)+R('Current Year Earnings (Net Profit)',netAll)+R('Less: Drawings',-draw)+'<div class="myob-total"><span>Total Equity</span><span>$'+totalEquity.toFixed(2)+'</span></div><div style="text-align:center;font-size:12px;margin-top:6px;color:'+(Math.abs(diff)<0.05?'green':'red')+';font-weight:bold">'+(Math.abs(diff)<0.05?'✅ BALANCED!':'⚠️ DIFF $'+diff.toFixed(2))+'</div><div class="myob-foot"><span>Prepared By<br><br>________________</span><span>STAMP HERE</span><span>Authorized<br><br>________________<br>'+dateStr+'</span></div><div style="font-size:12px;color:#666">'+storeName+'</div></div>';
 };
 // ---------- 12. LEDGER PHONE BACKUP LOOP ----------
-setInterval(function(){ try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); if(stock&&stock.length) localStorage.setItem('terikano_stock_backup',JSON.stringify(stock)); }catch(e){} },3000);
+setInterval(function(){ try{ if(window._clearing) return; if(getClearedAt() && (!stock || !stock.length)){ localStorage.removeItem('terikano_stock_backup'); localStorage.removeItem('terikano_history'); return; } if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); if(debits&&debits.length) localStorage.setItem('terikano_debits',JSON.stringify(debits)); if(history&&history.length) localStorage.setItem('terikano_history',JSON.stringify(history)); if(stock&&stock.length) localStorage.setItem('terikano_stock_backup',JSON.stringify(stock)); }catch(e){} },3000);
 setInterval(function(){ window._lastGoodNotes=[]; },2000);
 
 console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No Empty Wipe');
