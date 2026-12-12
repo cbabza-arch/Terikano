@@ -4815,5 +4815,121 @@ function moveBankToCash(){
   });
 })();
 </script>
+  <script>
+// BOSS-FIX - LAST SCRIPT WINS - Local Return Wins + Clear Wins
+(function(){
+  if(window._bossFixFinal) return; window._bossFixFinal = true;
+
+  // 1. mergeStock: LOCAL wins, not MAX. If local has item, use local qty (return lowered it)
+  window.mergeStock = function(l,c){
+    l = Array.isArray(l)?l:[]; c = Array.isArray(c)?c:[];
+    // If cleared, return empty
+    try{ if(Number(localStorage.getItem('Terikano_CLEARED_AT')||0) > 0 && !l.length && !c.length) return []; }catch(e){}
+    // If local has data, local is truth - return local as-is
+    if(l.length) return JSON.parse(JSON.stringify(l));
+    return JSON.parse(JSON.stringify(c));
+  };
+
+  // 2. STOP rebuild - history must NOT rebuild stock after Clear or Return
+  window.rebuildStockFromHistory = function(){ return []; };
+
+  // 3. Return box - keep dropdown only, no delete button
+  function findAnchor(){
+    var btns = document.querySelectorAll('button');
+    for(var i=0;i<btns.length;i++){
+      var t=(btns[i].innerText||'').toLowerCase();
+      if(t.indexOf('add purchase')!==-1 || t.indexOf('add to stock')!==-1) return btns[i];
+    }
+    return document.getElementById('mainApp') || document.body;
+  }
+  var _isSelecting = false;
+  function buildBox(){
+    if(document.getElementById('purchReturnBox')) return;
+    var anchor = findAnchor();
+    var box = document.createElement('div');
+    box.id = 'purchReturnBox';
+    box.style.cssText = 'border:2px solid #d32f2f;border-radius:10px;padding:12px;margin:12px 0;background:#ffebee;text-align:center;';
+    box.innerHTML = '<b style="font-size:16px;">↩️ PURCHASE RETURN - WRONG ITEM TO SUPPLIER</b><br><span style="font-size:12px;color:#666;">Select from dropdown - No delete button bro</span><br><br>'
+      + 'Item to Return:<br><select id="prb_item" style="width:90%;padding:10px;font-size:16px;margin:4px;"></select><br>'
+      + '<span id="prb_info" style="font-size:12px;color:#1565c0;"></span><br>'
+      + 'Qty to Return:<br><input id="prb_qty" type="number" min="0.1" step="0.1" value="1" style="width:120px;padding:10px;font-size:18px;text-align:center;"><br><br>'
+      + 'Wholesaler Payback To:<br><select id="prb_pay" style="width:90%;padding:10px;font-size:16px;margin:4px;font-weight:bold;"><option value="bank">BANK - Refund to Bank</option><option value="cash">CASH - Refund to Cash</option><option value="debit">DEBIT - Less what you owe</option></select><br><br>'
+      + '<button id="prb_btn" style="background:#d32f2f;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">↩️ RETURN TO SUPPLIER</button><br>'
+      + '<span id="prb_msg" style="font-size:12px;color:green;"></span>';
+    if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+    else document.body.appendChild(box);
+    document.getElementById('prb_btn').onclick = doPurchReturn;
+    document.getElementById('prb_item').addEventListener('change', updateInfo);
+    document.getElementById('prb_qty').addEventListener('input', updateInfo);
+    refreshOptions(); updateInfo();
+  }
+  function getStockList(){ try{ return window.stock||[]; }catch(e){ return []; } }
+  function getPurchList(){ try{ return window.purchaseLog||[]; }catch(e){ return []; } }
+  function refreshOptions(){
+    try{
+      var sel = document.getElementById('prb_item'); if(!sel) return;
+      if(_isSelecting) return;
+      var cur = sel.value; var st = getStockList();
+      var html = '<option value="">-- Select Wrong Item --</option>';
+      st.forEach(function(s){ var nm=s.name||''; if(!nm) return; html += '<option value="'+nm.replace(/"/g,'')+'">'+nm+' (Stock: '+(s.qty||0)+')</option>'; });
+      sel.innerHTML = html;
+      if(cur){ for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===cur){ sel.selectedIndex=i; break; } } }
+    }catch(e){}
+  }
+  function updateInfo(){
+    try{
+      var sel = document.getElementById('prb_item'); var info = document.getElementById('prb_info');
+      if(!sel || !info) return; var name = sel.value; if(!name){ info.innerText=''; return; }
+      var st = getStockList().find(function(x){ return (x.name||'').toLowerCase()===name.toLowerCase(); });
+      var pl = getPurchList().find(function(x){ return ((x.name||x.item||'').toLowerCase()===name.toLowerCase()); });
+      var payEl = document.getElementById('prb_pay'); var pay = payEl ? payEl.value : (pl ? (pl.pay||pl.payment||'cash') : 'cash');
+      var supp = pl ? (pl.supplier||'Wholesaler') : 'Wholesaler';
+      var cost = st ? (st.cost||0) : (pl ? (pl.cost||0) : 0);
+      var qty = parseFloat(document.getElementById('prb_qty').value)||1;
+      info.innerText = 'Stock: '+(st?st.qty:0)+' | Cost: $'+cost.toFixed(2)+' | Payback: '+pay.toUpperCase()+' from '+supp+' | Refund: '+(pay.toLowerCase()==='debit'?'DEBIT DOWN $'+(cost*qty).toFixed(2):'CASH/BANK + $'+(cost*qty).toFixed(2));
+    }catch(e){}
+  }
+  document.addEventListener('focusin', function(e){ if(e.target && e.target.id==='prb_item'){ _isSelecting=true; } }, true);
+  document.addEventListener('focusout', function(e){ if(e.target && e.target.id==='prb_item'){ setTimeout(function(){ _isSelecting=false; }, 500); } }, true);
+  function doPurchReturn(){
+    try{
+      var sel = document.getElementById('prb_item'); var qtyEl = document.getElementById('prb_qty'); var msg = document.getElementById('prb_msg');
+      var name = sel ? sel.value : ''; var qty = qtyEl ? (parseFloat(qtyEl.value)||0) : 0;
+      if(!name){ alert('Select wrong item bro'); return; } if(!qty||qty<=0){ alert('Enter qty bro'); return; }
+      var st = getStockList(); var found=null;
+      for(var i=0;i<st.length;i++){ if((st[i].name||'').toLowerCase()===name.toLowerCase()){ found=st[i]; break; } }
+      if(!found){ alert('Item not in Stock'); return; } if((found.qty||0)<qty){ alert('Not enough Stock: '+found.qty); return; }
+      var pl = getPurchList(); var purchEntry=null;
+      for(var j=pl.length-1;j>=0;j--){ if(((pl[j].name||pl[j].item||'').toLowerCase()===name.toLowerCase())){ purchEntry=pl[j]; break; } }
+      var payEl = document.getElementById('prb_pay'); var pay = payEl ? (payEl.value+'').toLowerCase() : 'cash';
+      var supp = purchEntry ? (purchEntry.supplier||'Wholesaler') : 'Wholesaler';
+      var cost = found.cost || (purchEntry ? (purchEntry.cost||0) : 0); var total = cost*qty;
+      var isDebit = (pay==='debit'||pay==='credit'||pay==='on credit'||pay==='supplier');
+      if(!confirm('RETURN?\n'+qty+' x '+name+' = $'+total.toFixed(2)+'\nPayback: '+pay.toUpperCase()+' from '+supp+'\nStock DOWN by '+qty+'\nOK?')) return;
+      found.qty -= qty;
+      if(isDebit){
+        try{ if(window.debits && window.debits.length){ var red=0; for(var k=0;k<window.debits.length;k++){ var d=window.debits[k]; var take=Math.min(d.amount||0, total-red); d.amount=(d.amount||0)-take; red+=take; if(red>=total) break; } window.debits=window.debits.filter(function(x){ return (x.amount||0)>0.01; }); } }catch(e){}
+      } else {
+        if(window.wallet){ if(pay==='bank' && window.wallet.bank!==undefined) window.wallet.bank+=total; else window.wallet.cash=(window.wallet.cash||0)+total; }
+      }
+      try{
+        var _left=qty;
+        for(var _j=pl.length-1;_j>=0 && _left>0;_j--){ var _e=pl[_j]; if(((_e.name||_e.item||'').toLowerCase()===name.toLowerCase())){ var _take=Math.min(Number(_e.qty)||0,_left); _e.qty=Math.max(0,(Number(_e.qty)||0)-_take); _e.total=_e.qty*(Number(_e.cost)||cost); _left-=_take; } }
+        for(var _k=pl.length-1;_k>=0;_k--){ var _x=pl[_k]; if(((_x.name||_x.item||'').toLowerCase()===name.toLowerCase()) && (Number(_x.qty)||0)===0) pl.splice(_k,1); }
+      }catch(e){}
+      try{ localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(pl)); }catch(e){}
+      if(typeof addHist==='function') addHist('PURCHASE_RETURN','Purchase Return: '+qty+' x '+name+' from '+supp+' - $'+total.toFixed(2), isDebit?0:total);
+      if(qtyEl) qtyEl.value='1'; if(sel) sel.selectedIndex=0; if(msg) msg.innerText='✅ Returned '+qty+' x '+name;
+      if(window.save) window.save();
+      if(window.render) window.render(); if(window.renderHist) window.renderHist(); if(window.renderLedger) window.renderLedger();
+      refreshOptions(); updateInfo();
+      alert('DONE bro!\n'+qty+' x '+name+'\nStock now: '+found.qty+'\n'+(isDebit?'Debits DOWN $'+total.toFixed(2):'Cash/Bank UP $'+total.toFixed(2)));
+    }catch(e){ alert('Return fail: '+e.message); }
+  }
+  setTimeout(buildBox, 1200); setTimeout(buildBox, 3000);
+  setInterval(function(){ try{ if(!_isSelecting) refreshOptions(); }catch(e){} }, 5000);
+  console.log('BOSS-FIX FINAL LOADED');
+})();
+</script>
   </body>
 </html>
