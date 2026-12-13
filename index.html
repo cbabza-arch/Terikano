@@ -5341,47 +5341,58 @@ function moveBankToCash(){
 })();
 </script>
 <script>
-// FOCUS FIX V2 - Beat the old Search Box focus
-let justAdded = false;
+// FOCUS FIX V3 - REAL IDs: searchItem / s_pay / s_item
+(function(){
+  if(window._focusV3) return; window._focusV3 = true;
 
-document.addEventListener('click', function(e){
-  let btn = e.target.closest('button');
-  if(!btn) return;
-  let txt = btn.innerText.toLowerCase();
-
-  if(txt.includes('add to cart')){
-    justAdded = true;
-    // wait longer than old code, then force to Payment
-    setTimeout(()=>{
-      // 1. Blur / kick out of Search Box
-      let search = document.querySelector('input[type="search"], input[placeholder*="Search" i], input[placeholder*="search" i]');
-      if(search) search.blur();
-
-      // 2. Find Payment select - the one that has Cash / Bank in options
-      let selects = [...document.querySelectorAll('select')];
-      let pay = selects.find(s => /cash/i.test(s.innerHTML) && /bank/i.test(s.innerHTML));
-      if(!pay) pay = selects.find(s => /pay|method/i.test(s.id + s.name));
-      if(pay){ pay.focus(); pay.scrollIntoView({block:'center'}); }
-
-      setTimeout(()=>{ justAdded = false; }, 1000);
-    }, 350);
+  function goToPay(){
+    var search = document.getElementById('searchItem');
+    if(search) search.blur();
+    var pay = document.getElementById('s_pay');
+    if(pay){
+      pay.focus();
+      pay.scrollIntoView({block:'center'});
+      // If Cash already selected, jump straight to Cash Given - even faster
+      if(pay.value === 'cash'){
+        setTimeout(function(){
+          var cash = document.getElementById('cashGiven');
+          if(cash){ cash.focus(); cash.scrollIntoView({block:'center'}); }
+        }, 150);
+      }
+      // If Credit selected, jump to Customer Name
+      if(pay.value === 'credit'){
+        setTimeout(function(){
+          var nm = document.getElementById('creditName');
+          if(nm){ nm.focus(); nm.scrollIntoView({block:'center'}); }
+        }, 150);
+      }
+    }
   }
 
-  if(txt.includes('checkout') || txt.includes('complete sale')){
-    setTimeout(()=>{
-      let selects = [...document.querySelectorAll('select')];
-      let item = selects.find(s => !/cash/i.test(s.innerHTML)); // first non-payment select = Select Item
-      if(item){ item.focus(); item.scrollIntoView({block:'center'}); }
-    }, 400);
+  function goToSearch(){
+    var search = document.getElementById('searchItem');
+    if(search){ search.focus(); search.scrollIntoView({block:'center'}); }
   }
-});
 
-// If Search Box tries to steal focus right after Add to Cart, block it
-document.addEventListener('focusin', function(e){
-  if(justAdded && e.target.matches('input[type="search"], input[placeholder*="Search" i]')){
-    e.target.blur();
+  // Wrap the REAL functions - runs AFTER the "Added!" alert closes
+  var _origAdd = window.addToCart;
+  if(typeof _origAdd === 'function'){
+    window.addToCart = function(){
+      var r = _origAdd.apply(this, arguments);
+      setTimeout(goToPay, 80);
+      return r;
+    };
   }
-});
+  var _origCheck = window.checkoutCart;
+  if(typeof _origCheck === 'function'){
+    window.checkoutCart = function(){
+      var r = _origCheck.apply(this, arguments);
+      setTimeout(goToSearch, 500);
+      return r;
+    };
+  }
+  console.log('FOCUS V3 ON - Add->s_pay, Checkout->searchItem');
+})();
 </script>
 </body>
 </html>
