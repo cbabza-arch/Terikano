@@ -5340,41 +5340,34 @@ function moveBankToCash(){
   console.log('HIDE PAY V3 ON');
 })();
 </script>
-<script>
-// FOCUS FIX V3 - REAL IDs: searchItem / s_pay / s_item
+  <script>
+// FOCUS FIX V6 - B QUICK MODE: Checkout -> Select Item with ALL items
 (function(){
-  if(window._focusV3) return; window._focusV3 = true;
+  if(window._focusV6) return; window._focusV6 = true;
 
   function goToPay(){
     var search = document.getElementById('searchItem');
     if(search) search.blur();
     var pay = document.getElementById('s_pay');
-    if(pay){
-      pay.focus();
-      pay.scrollIntoView({block:'center'});
-      // If Cash already selected, jump straight to Cash Given - even faster
-      if(pay.value === 'cash'){
-        setTimeout(function(){
-          var cash = document.getElementById('cashGiven');
-          if(cash){ cash.focus(); cash.scrollIntoView({block:'center'}); }
-        }, 150);
-      }
-      // If Credit selected, jump to Customer Name
-      if(pay.value === 'credit'){
-        setTimeout(function(){
-          var nm = document.getElementById('creditName');
-          if(nm){ nm.focus(); nm.scrollIntoView({block:'center'}); }
-        }, 150);
-      }
-    }
+    if(pay){ pay.focus(); pay.scrollIntoView({block:'center'}); }
   }
 
-  function goToSearch(){
+  function goToSelectItemQuick(){
+    // 1. Clear Search so Select Item shows ALL items, not just old Rice
     var search = document.getElementById('searchItem');
-    if(search){ search.focus(); search.scrollIntoView({block:'center'}); }
+    if(search){
+      search.value = '';
+      // trigger filter to reload all items
+      search.dispatchEvent(new Event('input', {bubbles:true}));
+      search.dispatchEvent(new Event('keyup', {bubbles:true}));
+    }
+    // 2. Jump to 2nd box - Select Item
+    setTimeout(function(){
+      var item = document.getElementById('s_item');
+      if(item){ item.focus(); item.scrollIntoView({block:'center'}); }
+    }, 100);
   }
 
-  // Wrap the REAL functions - runs AFTER the "Added!" alert closes
   var _origAdd = window.addToCart;
   if(typeof _origAdd === 'function'){
     window.addToCart = function(){
@@ -5387,11 +5380,11 @@ function moveBankToCash(){
   if(typeof _origCheck === 'function'){
     window.checkoutCart = function(){
       var r = _origCheck.apply(this, arguments);
-      setTimeout(goToSearch, 500);
+      setTimeout(goToSelectItemQuick, 500);
       return r;
     };
   }
-  console.log('FOCUS V3 ON - Add->s_pay, Checkout->searchItem');
+  console.log('FOCUS V6 ON - Add->s_pay, Checkout->s_item ALL items');
 })();
 </script>
 </body>
