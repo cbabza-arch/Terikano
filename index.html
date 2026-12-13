@@ -5340,5 +5340,35 @@ function moveBankToCash(){
   console.log('HIDE PAY V3 ON');
 })();
 </script>
+  <script>
+// FOCUS FIX - Add to Cart -> Payment, Checkout -> Select Item
+document.addEventListener('click', function(e){
+  let btn = e.target.closest('button');
+  if(!btn) return;
+  let txt = btn.innerText.toLowerCase();
+
+  // After ADD TO CART -> focus Payment Cash/Bank/Credit
+  if(txt.includes('add to cart')){
+    setTimeout(()=>{
+      // try to find payment select / buttons
+      let pay = document.querySelector('select[name*="pay" i], select[id*="pay" i], select[id*="method" i], select[name*="method" i]');
+      if(pay){ pay.focus(); pay.scrollIntoView({block:'center'}); return; }
+      // if payment is buttons, focus first Cash button
+      let cashBtn = [...document.querySelectorAll('button, select, input')].find(el=>/cash|bank|credit/i.test(el.innerText||el.value||''));
+      if(cashBtn) cashBtn.focus();
+    }, 100);
+  }
+
+  // After CHECKOUT -> focus Select Item
+  if(txt.includes('checkout') || txt.includes('complete sale') || txt.includes('pay')){
+    setTimeout(()=>{
+      let item = document.querySelector('select[name*="item" i], select[id*="item" i], select[name*="product" i], select[id*="product" i], input[list]');
+      if(item){ item.focus(); item.scrollIntoView({block:'center'}); return; }
+      let firstSelect = document.querySelector('select');
+      if(firstSelect) firstSelect.focus();
+    }, 300);
+  }
+});
+</script>
 </body>
 </html>
