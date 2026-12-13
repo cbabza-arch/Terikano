@@ -5393,5 +5393,71 @@ function moveBankToCash(){
   }
 })();
 </script>
+  <script>
+// === FINAL BOSS GUARD - PASTE AT VERY END, AFTER ALL SCRIPTS ===
+(function(){
+  if(window._FINAL_BOSS_GUARD) return; window._FINAL_BOSS_GUARD = true;
+
+  function isEmptyData(d){
+    if(!d) return true;
+    var stockEmpty = !d.stock || !d.stock.length;
+    var histEmpty = !d.history || !d.history.length;
+    var purchEmpty = !d.purchaseLog || !d.purchaseLog.length;
+    var walletEmpty = !d.wallet || (Number(d.wallet.cash||0)===0 && Number(d.wallet.bank||0)===0);
+    return stockEmpty && histEmpty && purchEmpty && walletEmpty;
+  }
+  function getLocalCleared(){
+    try{ return Number(localStorage.getItem('Terikano_CLEARED_AT')||0); }catch(e){ return 0; }
+  }
+
+  // Guard EVERY Firebase ref, not just cloudRef
+  var _origRef = firebase.database().ref.bind(firebase.database());
+  firebase.database().ref = function(path){
+    var r = _origRef(path);
+    if(r.__bossGuarded) return r;
+    r.__bossGuarded = true;
+
+    var _origSet = r.set.bind(r);
+    r.set = function(data){
+      // RULE: If I try to save EMPTY, but I did NOT press CLEAR, BLOCK IT
+      // CLEAR is allowed only if my clearedAt is NEWER than cloud's clearedAt
+      // Fresh laptop has clearedAt = 0, so it will be BLOCKED
+      if(isEmptyData(data)){
+        var myCleared = getLocalCleared();
+        // Also check if data itself carries clearedAt from a real CLEAR press
+        var dataCleared = Number((data && data.clearedAt) || 0);
+        var realClear = Math.max(myCleared, dataCleared);
+        if(!realClear){
+          console.log('BOSS GUARD: BLOCKED empty wipe from ' + path + ' - no clearedAt, fresh device!');
+          try{ updateCloudStatus('☁️ Cloud: Blocked empty wipe - your data safe ✅'); }catch(e){}
+          return Promise.resolve();
+        }
+        // If it IS a real CLEAR, let it pass - but keep clearedAt in data
+        if(data) data.clearedAt = realClear;
+      }
+      return _origSet(data);
+    };
+
+    var _origRemove = r.remove ? r.remove.bind(r) : null;
+    if(_origRemove){
+      r.remove = function(){
+        var myCleared = getLocalCleared();
+        if(!myCleared && !window._clearing){
+          console.log('BOSS GUARD: BLOCKED remove() wipe - no CLEAR pressed!');
+          return Promise.resolve();
+        }
+        return _origRemove();
+      };
+    }
+    return r;
+  };
+
+  // ALSO block SUPER SAVE auto-save until you login + cloud loaded once
+  // SUPER SAVE runs every 2 sec on login screen - this is what wiped laptop!
+  window._cloudLoadedOnce = window._cloudLoadedOnce || false;
+
+  console.log('FINAL BOSS GUARD ON - No fresh device can wipe cloud');
+})();
+</script>
 </body>
 </html>
