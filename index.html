@@ -5340,33 +5340,46 @@ function moveBankToCash(){
   console.log('HIDE PAY V3 ON');
 })();
 </script>
-  <script>
-// FOCUS FIX - Add to Cart -> Payment, Checkout -> Select Item
+<script>
+// FOCUS FIX V2 - Beat the old Search Box focus
+let justAdded = false;
+
 document.addEventListener('click', function(e){
   let btn = e.target.closest('button');
   if(!btn) return;
   let txt = btn.innerText.toLowerCase();
 
-  // After ADD TO CART -> focus Payment Cash/Bank/Credit
   if(txt.includes('add to cart')){
+    justAdded = true;
+    // wait longer than old code, then force to Payment
     setTimeout(()=>{
-      // try to find payment select / buttons
-      let pay = document.querySelector('select[name*="pay" i], select[id*="pay" i], select[id*="method" i], select[name*="method" i]');
-      if(pay){ pay.focus(); pay.scrollIntoView({block:'center'}); return; }
-      // if payment is buttons, focus first Cash button
-      let cashBtn = [...document.querySelectorAll('button, select, input')].find(el=>/cash|bank|credit/i.test(el.innerText||el.value||''));
-      if(cashBtn) cashBtn.focus();
-    }, 100);
+      // 1. Blur / kick out of Search Box
+      let search = document.querySelector('input[type="search"], input[placeholder*="Search" i], input[placeholder*="search" i]');
+      if(search) search.blur();
+
+      // 2. Find Payment select - the one that has Cash / Bank in options
+      let selects = [...document.querySelectorAll('select')];
+      let pay = selects.find(s => /cash/i.test(s.innerHTML) && /bank/i.test(s.innerHTML));
+      if(!pay) pay = selects.find(s => /pay|method/i.test(s.id + s.name));
+      if(pay){ pay.focus(); pay.scrollIntoView({block:'center'}); }
+
+      setTimeout(()=>{ justAdded = false; }, 1000);
+    }, 350);
   }
 
-  // After CHECKOUT -> focus Select Item
-  if(txt.includes('checkout') || txt.includes('complete sale') || txt.includes('pay')){
+  if(txt.includes('checkout') || txt.includes('complete sale')){
     setTimeout(()=>{
-      let item = document.querySelector('select[name*="item" i], select[id*="item" i], select[name*="product" i], select[id*="product" i], input[list]');
-      if(item){ item.focus(); item.scrollIntoView({block:'center'}); return; }
-      let firstSelect = document.querySelector('select');
-      if(firstSelect) firstSelect.focus();
-    }, 300);
+      let selects = [...document.querySelectorAll('select')];
+      let item = selects.find(s => !/cash/i.test(s.innerHTML)); // first non-payment select = Select Item
+      if(item){ item.focus(); item.scrollIntoView({block:'center'}); }
+    }, 400);
+  }
+});
+
+// If Search Box tries to steal focus right after Add to Cart, block it
+document.addEventListener('focusin', function(e){
+  if(justAdded && e.target.matches('input[type="search"], input[placeholder*="Search" i]')){
+    e.target.blur();
   }
 });
 </script>
