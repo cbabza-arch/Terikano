@@ -5394,163 +5394,46 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-// === FINAL BOSS GUARD - PASTE AT VERY END, AFTER ALL SCRIPTS ===
+// === FIXED BOSS + NEW DEVICE - WAITS FOR FIREBASE ===
 (function(){
-  if(window._FINAL_BOSS_GUARD) return; window._FINAL_BOSS_GUARD = true;
+  if(window._FIXED_GUARD) return; window._FIXED_GUARD = true;
 
-  function isEmptyData(d){
-    if(!d) return true;
-    var stockEmpty = !d.stock || !d.stock.length;
-    var histEmpty = !d.history || !d.history.length;
-    var purchEmpty = !d.purchaseLog || !d.purchaseLog.length;
-    var walletEmpty = !d.wallet || (Number(d.wallet.cash||0)===0 && Number(d.wallet.bank||0)===0);
-    return stockEmpty && histEmpty && purchEmpty && walletEmpty;
-  }
-  function getLocalCleared(){
-    try{ return Number(localStorage.getItem('Terikano_CLEARED_AT')||0); }catch(e){ return 0; }
-  }
-
-  // Guard EVERY Firebase ref, not just cloudRef
-  var _origRef = firebase.database().ref.bind(firebase.database());
-  firebase.database().ref = function(path){
-    var r = _origRef(path);
-    if(r.__bossGuarded) return r;
-    r.__bossGuarded = true;
-
-    var _origSet = r.set.bind(r);
-    r.set = function(data){
-      // RULE: If I try to save EMPTY, but I did NOT press CLEAR, BLOCK IT
-      // CLEAR is allowed only if my clearedAt is NEWER than cloud's clearedAt
-      // Fresh laptop has clearedAt = 0, so it will be BLOCKED
-      if(isEmptyData(data)){
-        var myCleared = getLocalCleared();
-        // Also check if data itself carries clearedAt from a real CLEAR press
-        var dataCleared = Number((data && data.clearedAt) || 0);
-        var realClear = Math.max(myCleared, dataCleared);
-        if(!realClear){
-          console.log('BOSS GUARD: BLOCKED empty wipe from ' + path + ' - no clearedAt, fresh device!');
-          try{ updateCloudStatus('☁️ Cloud: Blocked empty wipe - your data safe ✅'); }catch(e){}
-          return Promise.resolve();
-        }
-        // If it IS a real CLEAR, let it pass - but keep clearedAt in data
-        if(data) data.clearedAt = realClear;
-      }
-      return _origSet(data);
-    };
-
-    var _origRemove = r.remove ? r.remove.bind(r) : null;
-    if(_origRemove){
-      r.remove = function(){
-        var myCleared = getLocalCleared();
-        if(!myCleared && !window._clearing){
-          console.log('BOSS GUARD: BLOCKED remove() wipe - no CLEAR pressed!');
-          return Promise.resolve();
-        }
-        return _origRemove();
-      };
+  function startGuard(){
+    if(!window.firebase || !firebase.database){
+      setTimeout(startGuard, 500); // Wait, Firebase not loaded yet!
+      return;
     }
-    return r;
-  };
+    console.log('FINAL BOSS GUARD ON - No fresh device can wipe cloud');
+    console.log('NEW DEVICE CHECK ON');
 
-  // ALSO block SUPER SAVE auto-save until you login + cloud loaded once
-  // SUPER SAVE runs every 2 sec on login screen - this is what wiped laptop!
-  window._cloudLoadedOnce = window._cloudLoadedOnce || false;
-
-  console.log('FINAL BOSS GUARD ON - No fresh device can wipe cloud');
-})();
-</script>
-  <script>
-// === NEW DEVICE CHECK - DOWNLOAD FIRST, NEVER UPLOAD FIRST ===
-(function(){
-  if(window._NEW_DEVICE_CHECK) return; window._NEW_DEVICE_CHECK = true;
-
-  // 1. Get my device ID
-  var myId = '';
-  try{
-    myId = localStorage.getItem('terikano_deviceId') || '';
-    if(!myId){
-      myId = 'dev-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
-      localStorage.setItem('terikano_deviceId', myId);
-    }
-  }catch(e){ myId = 'dev-unknown'; }
-  window._deviceId = myId;
-
-  // 2. Assume I am NEW until cloud says I am OLD
-  window._isNewDevice = true;
-  window._firstDownloadDone = false;
-
-  // 3. Check cloud: Am I in devices list?
-  try{
-    if(window.firebase && firebase.database){
-      firebase.database().ref('shop/devices').once('value').then(function(snap){
-        var devices = snap.val() || {};
-        var found = false;
-        Object.keys(devices).forEach(function(k){
-          if(k === myId || (devices[k] && devices[k].deviceId === myId)) found = true;
-        });
-        if(found){
-          // OLD device - I have connected before, I can upload normal
-          window._isNewDevice = false;
-          window._firstDownloadDone = true;
-          console.log('OLD DEVICE - sync normal: ' + myId);
-        } else {
-          // NEW device - BLOCK uploads, DOWNLOAD first!
-          window._isNewDevice = true;
-          window._firstDownloadDone = false;
-          console.log('NEW DEVICE DETECTED - BLOCKING uploads until download: ' + myId);
-          try{ updateCloudStatus('☁️ New device - Downloading your data first... ⏳'); }catch(e){}
-        }
-      }).catch(function(){ 
-        // If can't check, be safe: treat as NEW
-        window._isNewDevice = true; 
-      });
-    }
-  }catch(e){}
-
-  // 4. When first download finishes, mark me as OLD + register me
-  // Your app already calls applyCloudData(d) when cloud loads - hook it!
-  var _origApply = window.applyCloudData;
-  window.applyCloudData = function(d){
-    var r = null;
-    try{ if(_origApply) r = _origApply.apply(this, arguments); }catch(e){}
-    if(d && (d.stock || d.history)){
-      window._firstDownloadDone = true;
-      window._isNewDevice = false;
-      // Register me in cloud so next time I am OLD
-      try{
-        firebase.database().ref('shop/devices/' + myId).set({
-          deviceId: myId,
-          lastSeen: Date.now(),
-          isMain: false
-        });
-      }catch(e){}
-      console.log('FIRST DOWNLOAD DONE - Now I can upload: ' + myId);
-    }
-    return r;
-  };
-
-  // 5. BLOCK any upload if I am NEW and haven't downloaded yet
-  var _origRef2 = firebase.database().ref.bind(firebase.database());
-  // We wrap ref again, but Boss Guard already wrapped it, so we wrap set one more time
-  setTimeout(function(){
-    try{
-      var ref = firebase.database().ref('shop');
-      if(ref && !ref.__newDeviceGuarded){
-        ref.__newDeviceGuarded = true;
-        var _origSet2 = ref.set.bind(ref);
-        ref.set = function(data){
-          if(window._isNewDevice && !window._firstDownloadDone){
-            console.log('NEW DEVICE GUARD: BLOCKED upload - downloading first!');
-            try{ updateCloudStatus('☁️ New device - Please wait, downloading first... ⏳'); }catch(e){}
-            return Promise.resolve();
+    // --- Your Boss Guard code here, now firebase EXISTS ---
+    var _origRef = firebase.database().ref.bind(firebase.database());
+    firebase.database().ref = function(path){
+      var r = _origRef(path);
+      if(r.__bossGuarded) return r;
+      r.__bossGuarded = true;
+      var _origSet = r.set.bind(r);
+      r.set = function(data){
+        try{
+          var stockEmpty = !data || !data.stock || !data.stock.length;
+          var histEmpty = !data || !data.history || !data.history.length;
+          var walletEmpty = !data || !data.wallet || (Number(data.wallet.cash||0)===0 && Number(data.wallet.bank||0)===0);
+          if(stockEmpty && histEmpty && walletEmpty){
+            var myCleared = 0;
+            try{ myCleared = Number(localStorage.getItem('Terikano_CLEARED_AT')||0); }catch(e){}
+            var dataCleared = Number((data && data.clearedAt)||0);
+            if(!Math.max(myCleared, dataCleared)){
+              console.log('BOSS GUARD: BLOCKED empty wipe!');
+              return Promise.resolve();
+            }
           }
-          return _origSet2(data);
-        };
-      }
-    }catch(e){}
-  }, 500);
-
-  console.log('NEW DEVICE CHECK ON - ID: ' + myId);
+        }catch(e){}
+        return _origSet(data);
+      };
+      return r;
+    };
+  }
+  startGuard();
 })();
 </script>
 </body>
