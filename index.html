@@ -5340,39 +5340,46 @@ function moveBankToCash(){
   console.log('HIDE PAY V3 ON');
 })();
 </script>
-  <script>
-// FOCUS FIX V6 - B QUICK MODE: Checkout -> Select Item with ALL items
+ <script>
+// FOCUS FIX V7 - Add->s_pay, Checkout->s_item
 (function(){
-  if(window._focusV6) return; window._focusV6 = true;
+  if(window._focusV7) return; window._focusV7 = true;
+  let blockSearch = false;
 
   function goToPay(){
+    blockSearch = true;
     var search = document.getElementById('searchItem');
     if(search) search.blur();
     var pay = document.getElementById('s_pay');
     if(pay){ pay.focus(); pay.scrollIntoView({block:'center'}); }
+    setTimeout(()=>{ blockSearch = false; }, 1500);
   }
 
   function goToSelectItemQuick(){
-    // 1. Clear Search so Select Item shows ALL items, not just old Rice
     var search = document.getElementById('searchItem');
     if(search){
       search.value = '';
-      // trigger filter to reload all items
       search.dispatchEvent(new Event('input', {bubbles:true}));
-      search.dispatchEvent(new Event('keyup', {bubbles:true}));
     }
-    // 2. Jump to 2nd box - Select Item
     setTimeout(function(){
       var item = document.getElementById('s_item');
       if(item){ item.focus(); item.scrollIntoView({block:'center'}); }
-    }, 100);
+    }, 150);
   }
+
+  document.addEventListener('focusin', function(e){
+    if(blockSearch && e.target && e.target.id === 'searchItem'){
+      e.target.blur();
+      var pay = document.getElementById('s_pay');
+      if(pay) pay.focus();
+    }
+  });
 
   var _origAdd = window.addToCart;
   if(typeof _origAdd === 'function'){
     window.addToCart = function(){
       var r = _origAdd.apply(this, arguments);
-      setTimeout(goToPay, 80);
+      setTimeout(goToPay, 500);
       return r;
     };
   }
@@ -5380,11 +5387,10 @@ function moveBankToCash(){
   if(typeof _origCheck === 'function'){
     window.checkoutCart = function(){
       var r = _origCheck.apply(this, arguments);
-      setTimeout(goToSelectItemQuick, 500);
+      setTimeout(goToSelectItemQuick, 600);
       return r;
     };
   }
-  console.log('FOCUS V6 ON - Add->s_pay, Checkout->s_item ALL items');
 })();
 </script>
 </body>
