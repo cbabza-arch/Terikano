@@ -5459,5 +5459,99 @@ function moveBankToCash(){
   console.log('FINAL BOSS GUARD ON - No fresh device can wipe cloud');
 })();
 </script>
+  <script>
+// === NEW DEVICE CHECK - DOWNLOAD FIRST, NEVER UPLOAD FIRST ===
+(function(){
+  if(window._NEW_DEVICE_CHECK) return; window._NEW_DEVICE_CHECK = true;
+
+  // 1. Get my device ID
+  var myId = '';
+  try{
+    myId = localStorage.getItem('terikano_deviceId') || '';
+    if(!myId){
+      myId = 'dev-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+      localStorage.setItem('terikano_deviceId', myId);
+    }
+  }catch(e){ myId = 'dev-unknown'; }
+  window._deviceId = myId;
+
+  // 2. Assume I am NEW until cloud says I am OLD
+  window._isNewDevice = true;
+  window._firstDownloadDone = false;
+
+  // 3. Check cloud: Am I in devices list?
+  try{
+    if(window.firebase && firebase.database){
+      firebase.database().ref('shop/devices').once('value').then(function(snap){
+        var devices = snap.val() || {};
+        var found = false;
+        Object.keys(devices).forEach(function(k){
+          if(k === myId || (devices[k] && devices[k].deviceId === myId)) found = true;
+        });
+        if(found){
+          // OLD device - I have connected before, I can upload normal
+          window._isNewDevice = false;
+          window._firstDownloadDone = true;
+          console.log('OLD DEVICE - sync normal: ' + myId);
+        } else {
+          // NEW device - BLOCK uploads, DOWNLOAD first!
+          window._isNewDevice = true;
+          window._firstDownloadDone = false;
+          console.log('NEW DEVICE DETECTED - BLOCKING uploads until download: ' + myId);
+          try{ updateCloudStatus('☁️ New device - Downloading your data first... ⏳'); }catch(e){}
+        }
+      }).catch(function(){ 
+        // If can't check, be safe: treat as NEW
+        window._isNewDevice = true; 
+      });
+    }
+  }catch(e){}
+
+  // 4. When first download finishes, mark me as OLD + register me
+  // Your app already calls applyCloudData(d) when cloud loads - hook it!
+  var _origApply = window.applyCloudData;
+  window.applyCloudData = function(d){
+    var r = null;
+    try{ if(_origApply) r = _origApply.apply(this, arguments); }catch(e){}
+    if(d && (d.stock || d.history)){
+      window._firstDownloadDone = true;
+      window._isNewDevice = false;
+      // Register me in cloud so next time I am OLD
+      try{
+        firebase.database().ref('shop/devices/' + myId).set({
+          deviceId: myId,
+          lastSeen: Date.now(),
+          isMain: false
+        });
+      }catch(e){}
+      console.log('FIRST DOWNLOAD DONE - Now I can upload: ' + myId);
+    }
+    return r;
+  };
+
+  // 5. BLOCK any upload if I am NEW and haven't downloaded yet
+  var _origRef2 = firebase.database().ref.bind(firebase.database());
+  // We wrap ref again, but Boss Guard already wrapped it, so we wrap set one more time
+  setTimeout(function(){
+    try{
+      var ref = firebase.database().ref('shop');
+      if(ref && !ref.__newDeviceGuarded){
+        ref.__newDeviceGuarded = true;
+        var _origSet2 = ref.set.bind(ref);
+        ref.set = function(data){
+          if(window._isNewDevice && !window._firstDownloadDone){
+            console.log('NEW DEVICE GUARD: BLOCKED upload - downloading first!');
+            try{ updateCloudStatus('☁️ New device - Please wait, downloading first... ⏳'); }catch(e){}
+            return Promise.resolve();
+          }
+          return _origSet2(data);
+        };
+      }
+    }catch(e){}
+  }, 500);
+
+  console.log('NEW DEVICE CHECK ON - ID: ' + myId);
+})();
+</script>
 </body>
 </html>
