@@ -214,13 +214,13 @@ function applyRoleVisibility(){let staff=isStaff();document.getElementById('staf
 function toggleDash(){dashVisible=!dashVisible;document.getElementById('dashboardArea').classList.toggle('hidden',!dashVisible);}
 function renderDashboard(){let salesToday=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='SALE')salesToday+=h.amount;if(h.type==='CREDIT')salesToday+=h.amount;if(h.type==='TIPS')salesToday+=h.amount;});let sq=0,sv=0;stock.forEach(it=>{sq+=it.qty;sv+=it.cost*it.qty;});let ct=0;credits.forEach(c=>ct+=c.amount);if(isStaff()){document.getElementById('dashGrid').innerHTML=`<div class="dcard" onclick="openSection('secSale')"><span style="font-size:22px">🛒</span><b>$${salesToday.toFixed(2)}</b><span>Sales Today</span><br><small>Click → Sale</small></div><div class="dcard" onclick="openSection('secStock')"><span style="font-size:22px">📦</span><b>${sq} items</b><span>Stock (View Only)</span><br><small>Cost $${sv.toFixed(2)}</small></div><div class="dcard" onclick="openSection('secLedger')"><span style="font-size:22px">📚</span><b>My Sales</b><span>Ledger - Today Only</span><br><small>Click → Your Record</small></div><div class="dcard" onclick="openSection('secCredit')"><span style="font-size:22px">📒</span><b>$${ct.toFixed(2)}</b><span>Customer Owes You</span><br><small>${credits.length} people owe</small></div>`;return;}let ex=0,dr=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='EXPENSE')ex+=Math.abs(h.amount);if(h.type==='DRAWINGS')dr+=Math.abs(h.amount);});let prof=calcPLData(history).net;let millsToday=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='MILLS')millsToday+=h.amount;});let tiles=[{id:'secSale',e:'🛒',t:'Sales Today',v:'$'+salesToday.toFixed(2),s:'Click → Sale'},{id:'secCapital',e:'💵',t:'Cash',v:'$'+wallet.cash.toFixed(2),s:'Wallets'},{id:'secCapital',e:'🏦',t:'Bank',v:'$'+wallet.bank.toFixed(2),s:'Wallets'},{id:'secStock',e:'📦',t:'Stock',v:sq+' items',s:'Cost $'+sv.toFixed(2)},{id:'secCredit',e:'📒',t:'Customer Owes You',v:'$'+ct.toFixed(2),s:credits.length+' people'},{id:'secDrawExp',e:'🧾',t:'Expenses Today',v:'$'+ex.toFixed(2),s:'Shop'},{id:'secDrawExp',e:'💰',t:'Drawings Today',v:'$'+dr.toFixed(2),s:'You took'},{id:'secCoco',e:'🥥',t:'Coco Stock',v:(wallet.g1+wallet.g2)+' coco',s:cocoKg().toFixed(2)+' kg'},{id:'secCoco',e:'🏭',t:'Coco Mill Cash Today',v:'$'+millsToday.toFixed(2),s:'Auto → Cash'},{id:'secPL',e:'📈',t:'Real Profit (All)',v:'$'+prof.toFixed(2),s:prof>=0?'✅ Profit':'❌ Loss'}];document.getElementById('dashGrid').innerHTML=tiles.map(t=>`<div class="dcard" onclick="openSection('${t.id}')"><span style="font-size:22px">${t.e}</span><b>${t.v}</b><span>${t.t}</span><br><small>${t.s}</small></div>`).join('');}
 function openSection(id){if(isStaff() && !['secSale','secStock','secLedger','secCredit'].includes(id)){alert('Staff can only open Sale, Stock, Ledger, Credit bro!');return;}document.querySelectorAll('.accSec').forEach(s=>s.classList.add('hidden'));document.querySelectorAll('.accHead').forEach(h=>h.classList.remove('active'));let el=document.getElementById(id);if(el)el.classList.remove('hidden');let hd=document.querySelector(`.accHead[data-sec="${id}"]`);if(hd)hd.classList.add('active');if(el)el.scrollIntoView({behavior:'smooth'});if(id==='secLedger' && isStaff()) renderStaffLedger();}
-// === FIXED NOTES - DEBUG VERSION - WILL TELL YOU WHERE IT STOPS ===
+// === FIXED NOTES - FINAL - OVERRIDE ALL - NO ALERTS ===
 function saveNotesLocal(){
   try{
     localStorage.setItem('myNotes', JSON.stringify(notes));
     let s = document.getElementById('notesStatus');
     if(s) s.innerText = 'Saved to phone: ' + notes.length + ' notes';
-  }catch(e){ alert('SAVE FAILED: ' + e.message); }
+  }catch(e){}
 }
 function loadNotesLocal(){
   try{
@@ -234,42 +234,41 @@ function loadNotesLocal(){
 
 function renderNotes(){
   let el=document.getElementById('notepadList');
-  if(!el){ alert('ERROR: notepadList not found!'); return; }
+  if(!el) return; // <-- Quiet! Notepad still locked behind Login, wait!
   if(!notes) notes = [];
   if(notes.length===0)el.innerHTML='<div class="small" style="color:#000">No notes - All change paid!</div>';
   else el.innerHTML=notes.map((n,i)=>`<div class="noteItem"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="width:auto;padding:6px;background:green;color:#fff">✅ Paid</button> <button onclick="deleteNote(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">🗑️ Delete</button></div>`).join('');
 }
 
 function addNoteManual(){
-  alert('STEP 1: Add button clicked!');
   let el = document.getElementById('noteText');
-  if(!el){ alert('ERROR: noteText box not found!'); return; }
+  if(!el) return;
   let t = el.value.trim();
-  alert('STEP 2: You typed: ' + t);
   if(!t){ alert('Write note'); return; }
   if(!notes) notes = [];
   let newNote = {text:t, time:'', by:'ME'};
   try{ newNote.time = nowStr(); }catch(e){ newNote.time = new Date().toString(); }
   try{ newNote.by = currentRole.toUpperCase(); }catch(e){ newNote.by = 'ME'; }
-  alert('STEP 3: Adding note...');
   notes.unshift(newNote);
-  alert('STEP 4: Notes now: ' + notes.length);
   saveNotesLocal();
-  alert('STEP 5: Saved to phone! Now showing...');
+  try{ save(); }catch(e){}
   renderNotes();
   el.value='';
-  alert('DONE! Note should be on screen now!');
 }
 
 function addNoteAuto(t){
   if(!notes) notes = [];
-  notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});
+  let nn = {text:t, time:'', by:'ME'};
+  try{ nn.time = nowStr(); }catch(e){ nn.time = new Date().toString(); }
+  try{ nn.by = currentRole.toUpperCase(); }catch(e){ nn.by = 'ME'; }
+  notes.unshift(nn);
   saveNotesLocal();
   try{ save(); }catch(e){}
   renderNotes();
 }
 
 function payNote(i){
+  if(!notes) return;
   notes.splice(i,1);
   saveNotesLocal();
   try{ save(); }catch(e){}
@@ -277,6 +276,7 @@ function payNote(i){
 }
 
 function deleteNote(i){
+  if(!notes) return;
   if(!confirm('Delete this note?')) return;
   notes.splice(i,1);
   saveNotesLocal();
@@ -284,8 +284,22 @@ function deleteNote(i){
   renderNotes();
 }
 
+// Load once at start
 loadNotesLocal();
 renderNotes();
+
+// === FIX FOR LOGIN SCREEN - KEEP TRYING TO SHOW NOTES AFTER LOGIN ===
+setInterval(function(){
+  let el = document.getElementById('notepadList');
+  // If Notepad is now visible (after Login) but empty, try to show saved notes
+  if(el && notes && notes.length > 0 && el.innerHTML.indexOf('noteItem') === -1 && el.innerHTML.indexOf('No notes') === -1){
+    renderNotes();
+  }
+  // If Notepad is visible and empty, also make sure it shows "No notes" or list
+  if(el && el.innerHTML.trim() === ''){
+    renderNotes();
+  }
+}, 1000);
   function filterSaleList(){
   let q=document.getElementById('searchItem').value.toLowerCase(),
   sel=document.getElementById('s_item');
