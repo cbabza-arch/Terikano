@@ -258,12 +258,11 @@ function addNoteManual(){
 
 function addNoteAuto(t){
   if(!notes) notes = [];
-  let nn = {text:t, time:'', by:'ME'};
-  try{ nn.time = nowStr(); }catch(e){ nn.time = new Date().toString(); }
-  try{ nn.by = currentRole.toUpperCase(); }catch(e){ nn.by = 'ME'; }
-  notes.unshift(nn);
+  var d = new Date();
+  var timeStr = d.getDate() + '/' + (d.getMonth()+1) + ' ' + d.getHours() + ':' + d.getMinutes();
+  notes.unshift({text:t, time:timeStr, by:'ME'});
   saveNotesLocal();
-  try{ save(); }catch(e){}
+  // NO save() here! Notes are phone-only, never touch Cloud!
   renderNotes();
 }
 
@@ -271,7 +270,7 @@ function payNote(i){
   if(!notes) return;
   notes.splice(i,1);
   saveNotesLocal();
-  try{ save(); }catch(e){}
+  // NO save() here!
   renderNotes();
 }
 
@@ -280,7 +279,7 @@ function deleteNote(i){
   if(!confirm('Delete this note?')) return;
   notes.splice(i,1);
   saveNotesLocal();
-  try{ save(); }catch(e){}
+  // NO save() here!
   renderNotes();
 }
 
@@ -291,11 +290,9 @@ renderNotes();
 // === FIX FOR LOGIN SCREEN - KEEP TRYING TO SHOW NOTES AFTER LOGIN ===
 setInterval(function(){
   let el = document.getElementById('notepadList');
-  // If Notepad is now visible (after Login) but empty, try to show saved notes
   if(el && notes && notes.length > 0 && el.innerHTML.indexOf('noteItem') === -1 && el.innerHTML.indexOf('No notes') === -1){
     renderNotes();
   }
-  // If Notepad is visible and empty, also make sure it shows "No notes" or list
   if(el && el.innerHTML.trim() === ''){
     renderNotes();
   }
