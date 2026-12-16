@@ -5357,5 +5357,25 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   };
 })();
 </script>
+        <script>
+// CLEAR-ITEMS-BOUGHT-ONLY-17DEC - RUN ONCE ONLY
+(function(){
+  if(localStorage.getItem('CLEAR_BOUGHT_17DEC')) return;
+  localStorage.setItem('CLEAR_BOUGHT_17DEC','done');
+  function fix(){
+    try{
+      window.purchaseLog=[];
+      try{ purchaseLog=[]; }catch(e){}
+      try{ localStorage.removeItem('purchaseLog'); }catch(e){}
+      try{ localStorage.removeItem('terikano_purchaseLog_backup'); }catch(e){}
+      if(window.save) window.save();
+      if(window.renderPurchaseLog) window.renderPurchaseLog();
+      if(window.render) window.render();
+      alert('Items Bought CLEARED bro! Stock stays Karatin 146.5, Debtors safe, Wallet safe.');
+    }catch(e){ alert('Fail: '+e.message); }
+  }
+  setTimeout(fix,1500);
+})();
+</script>
  </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
