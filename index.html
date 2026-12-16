@@ -5473,17 +5473,17 @@ function moveBankToCash(){
 })();
 </script>
   <script>
-  // === ONE NOTEPAD FIX - PASTE AT VERY BOTTOM - ONLY NOTEPAD ===
+// === ONE NOTEPAD ONLY - DELETE ALL OLD NOTEPAD FIXES, PASTE ONLY THIS ===
 (function(){
-  if(window._ONE_NOTEPAD_FIXED) return;
-  window._ONE_NOTEPAD_FIXED = true;
+  if(window._ONE_NOTEPAD_ONLY) return;
+  window._ONE_NOTEPAD_ONLY = true;
 
-  // Use your existing notes + save - NO new storage, NO new account
+  // --- SAVE: Manual + Auto ---
   window.addNoteAuto = function(t){
     var txt = (t||'').trim();
     if(!txt) return;
     try{ notes.unshift({text:txt, time:nowStr(), by:currentRole.toUpperCase(), _ts:Date.now()}); }catch(e){}
-    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    try{ renderNotes(); }catch(e){}
     try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   };
 
@@ -5497,23 +5497,38 @@ function moveBankToCash(){
 
   window.payNote = function(i){
     try{ notes.splice(i,1); }catch(e){}
-    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    try{ renderNotes(); }catch(e){}
     try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   };
 
   window.deleteNote = function(i){
     if(!confirm('Delete this note?')) return;
     try{ notes.splice(i,1); }catch(e){}
-    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    try{ renderNotes(); }catch(e){}
     try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   };
 
-  // Stop double auto-note - block the 2nd duplicate trigger
-  window._lastOweKey = 'BLOCKED';
-  window._lastCheckoutAt = Date.now();
+  // --- SHOW: In BOTH boxes, so never looks empty ---
+  window.renderNotes = function(){
+    var html = '';
+    if(!notes || notes.length===0){
+      html = '<div style="color:#000">No notes - All change paid!</div>';
+    } else {
+      for(var i=0;i<notes.length;i++){
+        html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+' - '+(notes[i].by||'')+'</small><br><button onclick="payNote('+i+')" style="background:green;color:#fff;padding:6px">✅ Paid</button> <button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+      }
+    }
+    var a = document.getElementById('notepadList');
+    if(a) a.innerHTML = html;
+    var b = document.getElementById('np_list');
+    if(b) b.innerHTML = html;
+    try{ var box = document.getElementById('newNotepadBox'); if(box) box.style.display='block'; }catch(e){}
+  };
 
-  console.log('ONE NOTEPAD FIX ON');
+  try{ renderNotes(); }catch(e){}
+  setTimeout(function(){ try{ renderNotes(); }catch(e){} }, 1000);
+  console.log('ONE NOTEPAD ONLY ON');
 })();
-  </script>
+</script>
 </body>
 </html>
