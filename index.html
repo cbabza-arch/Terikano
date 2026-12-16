@@ -71,7 +71,7 @@ Prepared by<br>
 <div id="accordion">
 <div class="accHead" data-sec="secCapital" onclick="openSection('secCapital')">🏦 CAPITAL + WALLETS <span>▼</span></div>
 <div id="secCapital" class="box accSec hidden">
-<div class="row" style="display:flex;gap:10px"><div style="flex:1"><label>First Capital $</label><input id="capitalInput" type="number" step="0.01" style="width:100%"></div><div style="flex:1"><label>Put To</label><select id="capitalTo" style="display:block;width:100%;background:#fff;color:#000;padding:10px;border:2px solid #000"><option value="cash">Cash</option><option value="bank">Bank</option></select></div></div><button class="btn-gold" onclick="setCapital()">💰 SET CAPITAL</button>
+<div class="row" style="display:block"><div><label>First Capital $</label><input id="capitalInput" type="number" step="0.01"></div><div><label>Put To</label><select id="capitalTo" style="display:block!important;width:100%!important;background:#fff!important;color:#000!important;padding:10px!important;border:2px solid #000!important"><option value="cash">Cash</option><option value="bank">Bank</option></select></div></div><button class="btn-gold" onclick="setCapital()">💰 SET CAPITAL</button>
 <div class="wallet" style="margin-top:8px"><div class="wcard">Cash<br><b id="cashBal">$0.00</b></div><div class="wcard">Bank<br><b id="bankBal">$0.00</b></div><div class="wcard">Coco<br><b id="cocoBal">0</b><br><span id="cocoKg">0.00 kg</span></div><div class="wcard">Customer Owes You<br><b id="creditBal">$0.00</b></div><div class="wcard">You Owe Wholesaler<br><b id="debitBal">$0.00</b></div><div class="wcard">Net Worth / Owner Equity<br><b id="netBal">$0.00</b></div></div>
 <div class="row" style="margin-top:8px"><div><label>Move Amount $</label><input id="moveAmt" type="number" step="0.01"></div><div><label>&nbsp;</label><button class="btn-blue" onclick="moveCashToBank()">🏦 Cash → Bank</button></div></div><button class="btn-green" onclick="moveBankToCash()">💵 Bank → Cash</button><div style="text-align:center">Markup: <input id="myMarkupInput" type="number" value="15" style="width:70px;display:inline-block;padding:6px"> %</div>
 </div>
@@ -5500,5 +5500,5 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   };
 })();
 </script>
-</body>
-  </html>
+</body>                                                                                                                                                                                                                                                                                                                                                               
+</html>
