@@ -4406,50 +4406,6 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   document.addEventListener('click', function(){ setTimeout(fixTotals, 200); }, true);
 })();
 
-// 1B. RETURN + MERGE BRO ✅
-(function(){
-  if(window._returnMerge) return; window._returnMerge = true;
-  function getName(it){ return ((it.name || it.item || it.product || it.title || '') + '').toLowerCase().trim(); }
-  function getQty(it){ return parseFloat(it.qty ?? it.quantity ?? it.remaining ?? it.remainingQty ?? 0) || 0; }
-  function getPrice(it){ return parseFloat(it.price ?? it.sellPrice ?? it.SellPrice ?? it.cost ?? 0) || 0; }
-  function mergeAndClean(arr){
-    if(!Array.isArray(arr)) return arr;
-    var map = {}; var order = [];
-    arr.forEach(function(it){
-      var key = getName(it) + '|' + getPrice(it).toFixed(2);
-      if(!map[key]){ map[key] = it; order.push(key); if(it.qty === undefined && it.quantity !== undefined) it.qty = it.quantity; }
-      else {
-        var first = map[key]; var newQ = getQty(first) + getQty(it);
-        first.qty = newQ;
-        if(first.quantity !== undefined) first.quantity = newQ;
-        if(first.remaining !== undefined) first.remaining = newQ;
-        if(first.remainingQty !== undefined) first.remainingQty = newQ;
-        var p = getPrice(first);
-        if(p){ var tot = window.round5 ? window.round5(newQ * p) : newQ * p; if(first.total !== undefined) first.total = tot; if(first.amount !== undefined) first.amount = tot; }
-      }
-    });
-    var merged = order.map(function(k){ return map[k]; });
-    return merged.filter(function(it){ return getQty(it) > 0; });
-  }
-  function syncAll(){
-    try{
-      ['purchaseLog','purchases','stock','itemsBought'].forEach(function(key){
-        var arr = window[key];
-        if(Array.isArray(arr)){ var cleaned = mergeAndClean(arr); arr.length = 0; cleaned.forEach(function(it){ arr.push(it); }); }
-      });
-      Object.keys(localStorage).forEach(function(k){
-        if(!/purchase|bought|buy|stock/i.test(k)) return;
-        try{ var data = JSON.parse(localStorage.getItem(k)); if(!Array.isArray(data)) return; var cleaned = mergeAndClean(data); if(JSON.stringify(cleaned) !== JSON.stringify(data)){ localStorage.setItem(k, JSON.stringify(cleaned)); } }catch(e){}
-      });
-    }catch(e){}
-  }
-  setTimeout(syncAll, 1000);
-  document.addEventListener('click', function(e){
-    var btn = e.target.closest ? e.target.closest('button') : null;
-    if(btn && /RETURN TO SUPPLIER|ADD|PURCHASE|SAVE/i.test(btn.innerText || '')){ setTimeout(syncAll, 500); }
-  }, true);
-})();
-
 // 1C. NOTEPAD CLEAR BRO ✅
 (function(){
   if(window._notepadClear) return; window._notepadClear = true;
