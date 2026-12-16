@@ -5477,5 +5477,85 @@ function moveBankToCash(){
   try{ window.renderNotes(); }catch(e){}
 })();
 </script>
+  <script>
+// === FIX NAME - READ CUSTOMER NAME BOX ===
+(function(){
+  if(window._FIX_NAME_BOX) return; window._FIX_NAME_BOX = true;
+  function findNameBox(){
+    var n = document.getElementById('custName') || document.getElementById('customerName') || document.getElementById('c_name');
+    if(n) return n;
+    var all = document.querySelectorAll('input');
+    for(var i=0;i<all.length;i++){
+      var ph = (all[i].placeholder||'').toLowerCase();
+      var id = (all[i].id||'').toLowerCase();
+      if(ph.indexOf('customer name')!==-1 || ph.indexOf('customer')!==-1 || id.indexOf('cust')!==-1){
+        if(all[i].value && all[i].value.trim()) return all[i];
+      }
+    }
+    // Last try: any input with a name in it, not price / qty / cash
+    for(var j=0;j<all.length;j++){
+      var v = (all[j].value||'').trim();
+      var p2 = (all[j].placeholder||'').toLowerCase();
+      if(v && p2.indexOf('10.00')===-1 && p2.indexOf('price')===-1 && p2.indexOf('qty')===-1 && p2.indexOf('cash')===-1 && isNaN(Number(v))){
+        return all[j];
+      }
+    }
+    return null;
+  }
+  window.findNameBox = findNameBox;
+  // Wrap addOwe: if name empty, read from box!
+  var _origOwe = window.addOwe;
+  window.addOwe = function(ch, name, tot, giv){
+    var nm = (name||'').trim();
+    if(!nm || nm==='Walk-in' || nm==='Unknown' || nm==='Customer - NO NAME'){
+      var box = findNameBox();
+      if(box && box.value.trim()) nm = box.value.trim();
+    }
+    return _origOwe(ch, nm, tot, giv);
+  };
+})();
+</script>
+  <script>
+// === REMEMBER NAME - BY LABEL - NO NEW BOX ===
+(function(){
+  if(window._REMEMBER_NAME2) return; window._REMEMBER_NAME2 = true;
+  window._lastCustName = '';
+  function findCustBox(){
+    // 1. Find by LABEL "Customer Name" in photo!
+    var all = document.querySelectorAll('div, label, span, p, b');
+    for(var i=0;i<all.length;i++){
+      if((all[i].innerText||'').indexOf('Customer Name')!==-1){
+        var parent = all[i].parentNode;
+        if(parent){
+          var inp = parent.querySelector('input');
+          if(inp) return inp;
+          var next = parent.nextElementSibling;
+          if(next && next.querySelector) { var inp2 = next.querySelector('input'); if(inp2) return inp2; }
+        }
+      }
+    }
+    // 2. Fallback: id / placeholder
+    return document.getElementById('custName')||document.getElementById('customerName')||document.getElementById('c_name')||null;
+  }
+  window.findNameBox = findCustBox;
+  document.addEventListener('input', function(e){
+    var t = e.target;
+    if(!t || t.tagName!=='INPUT') return;
+    // If this input is the Customer Name box, remember!
+    var box = findCustBox();
+    if(box && t===box && t.value.trim()) window._lastCustName = t.value.trim();
+  }, true);
+  var _orig = window.addOwe;
+  window.addOwe = function(ch, name, tot, giv){
+    var nm = (name||'').trim();
+    if(!nm || nm==='Walk-in' || nm==='Unknown' || nm==='Customer - NO NAME'){
+      var b = findCustBox();
+      if(b && b.value.trim()) nm = b.value.trim();
+      else if(window._lastCustName) nm = window._lastCustName;
+    }
+    return _orig(ch, nm, tot, giv);
+  };
+})();
+</script>
 </body>
 </html>
