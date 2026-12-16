@@ -2738,7 +2738,7 @@ window.importBackup=function(e){
       try{ localStorage.setItem('purchaseLog',JSON.stringify(window.purchaseLog)); localStorage.setItem('Terikano_REAL_BACKUP',JSON.stringify(data)); }catch(err){}
       if(data.storeName) storeName=data.storeName; if(data.openingStockVal!==undefined) openingStockVal=parseFloat(data.openingStockVal)||0;
       if(typeof save==='function') save(); if(typeof applyStoreName==='function') applyStoreName(); if(typeof updateWallet==='function') updateWallet();
-      if(typeof render==='function') render(); if(typeof renderHist==='function') renderHist(); if(typeof renderPurchaseLog==='function') renderPurchaseLog(); if(typeof renderNotes==='function') renderNotes();
+      if(typeof render==='function') render(); histFilter='all'; if(typeof renderHist==='function') renderHist(); if(typeof renderLedger==='function') renderLedger(); if(typeof renderPL==='function') renderPL(); if(typeof renderBalanceSheet==='function') renderBalanceSheet(); if(typeof renderDashboard==='function') renderDashboard(); if(typeof fillPersonList==='function') fillPersonList(); if(typeof renderStaffLedger==='function') renderStaffLedger(); if(typeof renderPurchaseLog==='function') renderPurchaseLog(); if(typeof renderNotes==='function') renderNotes();
       alert('Restored to Cloud! Purchase: '+window.purchaseLog.length+' items bro!');
     }catch(err){ alert('Broken file'); }
   }; r.readAsText(f); e.target.value='';
