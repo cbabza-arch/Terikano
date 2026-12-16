@@ -3451,15 +3451,18 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   function addNote(){
     var inp=document.getElementById('np_input'); var txt=inp?inp.value.trim():'';
     if(!txt){ return; }
-    loadCloud(function(l){
-      if(l.length && l[0].text===txt){ if(inp) inp.value=''; return; }
-      var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
-      l.unshift({text:txt,date:dateStr}); saveCloud(l); window._cloudNotes=l;
-      if(inp) inp.value='';
-      var d=document.getElementById('np_draft'); if(d) d.innerText='';
-      var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved to CLOUD bro: '+txt;
-      renderList(l);
-    });
+    // FIX INSIDE: Don't wait for Cloud! Use SAME notes as Main Account + Checkout!
+    var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
+    notes.unshift({text:txt, time:dateStr, by:currentRole.toUpperCase()});
+    // Show NOW in BOTH boxes!
+    try{ renderNotes(); }catch(e){}
+    if(inp) inp.value='';
+    var d=document.getElementById('np_draft'); if(d) d.innerText='';
+    var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved bro: '+txt;
+    // Save like Main Account - offline saves to phone, online syncs!
+    try{ save(); }catch(e){}
+    // Also sync to Cloud box list, so it doesn't get wiped!
+    try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
   }
   function renderList(l){
     var d=document.getElementById('np_list'); if(!d) return;
