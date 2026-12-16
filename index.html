@@ -221,27 +221,58 @@ function saveNotesLocal(){
 function loadNotesLocal(){
   try{
     let saved = localStorage.getItem('myNotes');
-    if(saved){ notes = JSON.parse(saved); }
+    if(saved){
+      let l = JSON.parse(saved);
+      // FIX INSIDE: Only load if phone has notes, NEVER wipe Cloud notes with empty!
+      if(l && l.length > 0){ notes = l; }
+    }
   }catch(e){}
 }
 
 function renderNotes(){
   let el=document.getElementById('notepadList');
-  if(!el) return;
-  if(notes.length===0)el.innerHTML='<div class="small" style="color:#000">No notes - All change paid!</div>';
-  else el.innerHTML=notes.map((n,i)=>`<div class="noteItem"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="width:auto;padding:6px;background:green;color:#fff">✅ Paid</button> <button onclick="deleteNote(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">🗑️ Delete</button></div>`).join('');
-  saveNotesLocal();
+  if(el){
+    if(notes.length===0) el.innerHTML='<div class="small" style="color:#000">No notes - All change paid!</div>';
+    else el.innerHTML=notes.map((n,i)=>`<div class="noteItem"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="width:auto;padding:6px;background:green;color:#fff">✅ Paid</button> <button onclick="deleteNote(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">🗑️ Delete</button></div>`).join('');
+  }
+  // FIX INSIDE: Also show in NEW box, so photo box never looks empty!
+  let el2=document.getElementById('np_list');
+  if(el2){
+    if(notes.length===0) el2.innerHTML='<div style="color:#999;text-align:center">No notes - All change paid!</div>';
+    else el2.innerHTML=notes.map((n,i)=>`<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="background:green;color:#fff;padding:6px">✅ Paid</button> <button onclick="deleteNote(${i})" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>`).join('');
+  }
+  // NO save here - was causing wipe!
 }
 
 function payNote(i){
   notes.splice(i,1);
   saveNotesLocal();
+  try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   renderNotes();
 }
 
 function deleteNote(i){
+  if(!confirm('Delete this note?')) return;
   notes.splice(i,1);
   saveNotesLocal();
+  try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
+  renderNotes();
+}
+
+function addNoteManual(){
+  let t=document.getElementById('noteText').value.trim();
+  if(!t){alert('Write note');return;}
+  notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});
+  saveNotesLocal();
+  try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
+  renderNotes();
+  document.getElementById('noteText').value='';
+}
+
+function addNoteAuto(t){
+  notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});
+  saveNotesLocal();
+  try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   renderNotes();
 }
 
@@ -251,10 +282,6 @@ renderNotes();
 
 // AUTO-SAVE every 2 seconds - no need to find notes.push!
 setInterval(saveNotesLocal, 2000);
-function addNoteManual(){let t=document.getElementById('noteText').value.trim();if(!t){alert('Write note');return;}notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});save();renderNotes();document.getElementById('noteText').value='';}
-function addNoteAuto(t){notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});save();renderNotes();}
-function payNote(i){notes.splice(i,1);save();renderNotes();}
-function deleteNote(i){notes.splice(i,1);save();renderNotes();}
 function filterSaleList(){
   let q=document.getElementById('searchItem').value.toLowerCase(),
   sel=document.getElementById('s_item');
