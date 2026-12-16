@@ -3448,22 +3448,83 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     inp.addEventListener('keypress',function(e){ if(e.key==='Enter') addNote(); });
     checkLogin();
   }
-  function addNote(){
-    var inp=document.getElementById('np_input'); var txt=inp?inp.value.trim():'';
-    if(!txt){ return; }
-    // FIX INSIDE: Don't wait for Cloud! Use SAME notes as Main Account + Checkout!
-    var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
-    notes.unshift({text:txt, time:dateStr, by:currentRole.toUpperCase()});
-    // Show NOW in BOTH boxes!
-    try{ renderNotes(); }catch(e){}
-    if(inp) inp.value='';
-    var d=document.getElementById('np_draft'); if(d) d.innerText='';
-    var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved bro: '+txt;
-    // Save like Main Account - offline saves to phone, online syncs!
-    try{ save(); }catch(e){}
-    // Also sync to Cloud box list, so it doesn't get wiped!
-    try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+  // === NOTEPAD - ONE BLOCK - EVERYTHING TOGETHER ===
+function renderNotes(){
+  var html = '';
+  if(!notes || notes.length===0){
+    html = '<div style="color:#000">No notes - All change paid!</div>';
+  } else {
+    for(var i=0;i<notes.length;i++){
+      html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="payNote('+i+')" style="background:green;color:#fff;padding:6px">✅ Paid</button> <button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+    }
   }
+  var a=document.getElementById('notepadList');
+  if(a) a.innerHTML=html;
+  var b=document.getElementById('np_list');
+  if(b) b.innerHTML=html;
+}
+
+function saveNotesPhone(){
+  try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
+  try{ localStorage.setItem('myNotes_PROTECT', JSON.stringify(notes)); }catch(e){}
+  try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+}
+
+function addNoteManual(){
+  var el1=document.getElementById('noteText');
+  var el2=document.getElementById('np_input');
+  var t='';
+  if(el2 && el2.value.trim()) t=el2.value.trim();
+  else if(el1 && el1.value.trim()) t=el1.value.trim();
+  if(!t){ alert('Write note'); return; }
+  notes.unshift({text:t, time:nowStr(), by:currentRole.toUpperCase()});
+  renderNotes();
+  saveNotesPhone();
+  try{ save(); }catch(e){}
+  if(el1) el1.value='';
+  if(el2) el2.value='';
+  var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved bro: '+t;
+}
+
+// SAME as Manual, for NEW box button! Together!
+function addNote(){
+  return addNoteManual();
+}
+
+function addNoteAuto(t){
+  notes.unshift({text:t, time:nowStr(), by:currentRole.toUpperCase()});
+  renderNotes();
+  saveNotesPhone();
+  try{ save(); }catch(e){}
+}
+
+function payNote(i){
+  notes.splice(i,1);
+  renderNotes();
+  saveNotesPhone();
+  try{ save(); }catch(e){}
+}
+
+function deleteNote(i){
+  if(!confirm('Delete this note?')) return;
+  notes.splice(i,1);
+  renderNotes();
+  saveNotesPhone();
+  try{ save(); }catch(e){}
+}
+
+// Make NEW button use SAME manual!
+try{ var _b=document.getElementById('np_add'); if(_b) _b.onclick=addNoteManual; }catch(e){}
+
+// On reopen, bring back phone notes if Cloud is empty!
+try{
+  var _saved = localStorage.getItem('myNotes_PROTECT') || localStorage.getItem('myNotes');
+  if(_saved){
+    var _l = JSON.parse(_saved);
+    if(_l && _l.length>0 && (!notes || notes.length===0)){ notes = _l; }
+  }
+}catch(e){}
+renderNotes();
   function renderList(l){
     var d=document.getElementById('np_list'); if(!d) return;
     // FIXED INSIDE BRO: Removed early-return that blocked Delete / Add refresh bro when input was focused bro
