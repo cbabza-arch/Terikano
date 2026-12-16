@@ -5357,22 +5357,5 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   };
 })();
 </script>
-        <script>
-// PUT-BACK-ONCE - DELETE AFTER IT RUNS
-(function(){
-  if(localStorage.getItem('PUTBACK_146')) return;
-  localStorage.setItem('PUTBACK_146','done');
-  setTimeout(function(){
-    try{
-      window.purchaseLog=[{id:Date.now(),name:'Karatin',item:'Karatin',cost:1.77,qty:146.5,total:259.30,pay:'bank',supplier:'Wholesaler',date:'17/12/2026'}];
-      try{ purchaseLog=window.purchaseLog; }catch(e){}
-      try{ localStorage.setItem('purchaseLog',JSON.stringify(window.purchaseLog)); }catch(e){}
-      if(window.save) window.save();
-      if(window.renderPurchaseLog) window.renderPurchaseLog();
-      alert('Karatin 146.5 back in Items Bought bro!');
-    }catch(e){}
-  },1500);
-})();
-</script>
- </body>                                                                                                                                                                                                                                                                                                                                                               
+</body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
