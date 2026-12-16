@@ -5660,5 +5660,51 @@ function moveBankToCash(){
   setTimeout(function(){ try{ window.renderNotes(); }catch(e){} }, 1000);
 })();
 </script>
+    <script>
+// === NO FLICKER + NO 2x - SHOW LEVEL - LAST ===
+(function(){
+  if(window._NO_FLICK_2X) return; window._NO_FLICK_2X = true;
+  var _lastHTML = '';
+  var _origRender = window.renderNotes;
+  window.renderNotes = function(){
+    // 1. Dedupe notes: Same $ OWE within same minute = keep 1st only!
+    try{
+      var seen = {};
+      var clean = [];
+      (notes||[]).forEach(function(n){
+        var txt = n.text||'';
+        var m = txt.match(/OWE(?: CHANGE)? \$([\d\.]+)/);
+        if(m){
+          var key = m[1] + '|' + (n.time||'').slice(0,16); // $6.00 + 16/12/2026 17:21
+          if(seen[key]) return; // 2nd copy - drop it!
+          seen[key] = true;
+        }
+        clean.push(n);
+      });
+      if(clean.length !== notes.length){
+        notes = clean;
+        try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
+        try{ localStorage.setItem('myNotes_PROTECT', JSON.stringify(notes)); }catch(e){}
+      }
+    }catch(e){}
+    // 2. Build HTML
+    var html = '';
+    if(!notes || notes.length===0){
+      html = '<div style="color:#000">No notes - All change paid!</div>';
+    } else {
+      for(var i=0;i<notes.length;i++){
+        html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+      }
+    }
+    // 3. NO FLICKER: If HTML same as last time, DO NOT re-draw!
+    if(html === _lastHTML) return;
+    _lastHTML = html;
+    var a=document.getElementById('notepadList'); if(a) a.innerHTML=html;
+    var b=document.getElementById('np_list'); if(b) b.innerHTML=html;
+  };
+  window.renderList = window.renderNotes;
+  try{ window.renderNotes(); }catch(e){}
+})();
+</script>
 </body>
 </html>
