@@ -5357,39 +5357,5 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   };
 })();
 </script>
-  <script>
-// FIX-ONE-TIME-BENTIN-KARATIN-17DEC - RUN ONCE ONLY
-(function(){
-  if(localStorage.getItem('FIX_BENTIN_KARATIN_DEC17')) return;
-  localStorage.setItem('FIX_BENTIN_KARATIN_DEC17','done');
-  function fix(){
-    try{
-      if(!window.stock) window.stock=[];
-      var st=window.stock;
-      function up(name,qty,cost){
-        var f=null;
-        for(var i=0;i<st.length;i++){ if((st[i].name||'').toLowerCase()===name){ f=st[i]; break; } }
-        if(f){ f.qty=qty; if(cost) f.cost=cost; }
-        else { st.push({name:name==='bentin'?'Bentin':'Karatin',cost:cost,sell:cost,qty:qty,exp:'',clearPrice:0}); }
-      }
-      up('bentin',1000,1.69);
-      up('karatin',146.5,1.77);
-      if(window.purchaseLog){
-        for(var j=0;j<window.purchaseLog.length;j++){
-          var p=window.purchaseLog[j];
-          if((p.name||p.item||'').toLowerCase()==='bentin'){ p.qty=1000; p.total=1690; }
-        }
-      }
-      try{ localStorage.setItem('stock',JSON.stringify(st)); }catch(e){}
-      try{ localStorage.setItem('purchaseLog',JSON.stringify(window.purchaseLog||[])); }catch(e){}
-      if(window.save) window.save();
-      if(window.render) window.render();
-      if(window.renderPurchaseLog) window.renderPurchaseLog();
-      alert('FIXED bro! Bentin Stock 1000, Karatin Stock 146.5, Bentin Bought 1000');
-    }catch(e){ alert('Fix fail: '+e.message); }
-  }
-  setTimeout(fix,1500);
-})();
-</script>
-</body>                                                                                                                                                                                                                                                                                                                                                               
+ </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
