@@ -5499,5 +5499,33 @@ function moveBankToCash(){
   setTimeout(build, 2000);
 })();
 </script>
+<script>
+// === RESTORE NOTES FROM PHONE - OFFLINE OK ===
+(function(){
+  if(window._RESTORE_PHONE) return; window._RESTORE_PHONE = true;
+  function restore(){
+    try{
+      if(window.notes && window.notes.length>0) return; // Already have notes, don't overwrite!
+      var s = localStorage.getItem('myNotes_PROTECT') || localStorage.getItem('myNotes');
+      if(!s) return;
+      var l = JSON.parse(s);
+      if(!l || !l.length) return;
+      // Remove deleted ones
+      if(window._deletedTexts && window._deletedTexts.length){
+        l = l.filter(function(n){ return window._deletedTexts.indexOf(n.text)===-1; });
+      }
+      window.notes = l;
+      try{ window._cloudNotes = l.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+      try{ window.renderNotes(); }catch(e){}
+    }catch(e){}
+  }
+  setTimeout(restore, 500);
+  setTimeout(restore, 1500);
+  setTimeout(restore, 3000);
+  // Also restore when you go offline / online
+  window.addEventListener('online', function(){ setTimeout(restore, 500); });
+  window.addEventListener('offline', function(){ setTimeout(restore, 500); });
+})();
+</script>
 </body>
 </html>
