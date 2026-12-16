@@ -5358,23 +5358,20 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
 })();
 </script>
         <script>
-// CLEAR-ITEMS-BOUGHT-ONLY-17DEC - RUN ONCE ONLY
+// PUT-BACK-ONCE - DELETE AFTER IT RUNS
 (function(){
-  if(localStorage.getItem('CLEAR_BOUGHT_17DEC')) return;
-  localStorage.setItem('CLEAR_BOUGHT_17DEC','done');
-  function fix(){
+  if(localStorage.getItem('PUTBACK_146')) return;
+  localStorage.setItem('PUTBACK_146','done');
+  setTimeout(function(){
     try{
-      window.purchaseLog=[];
-      try{ purchaseLog=[]; }catch(e){}
-      try{ localStorage.removeItem('purchaseLog'); }catch(e){}
-      try{ localStorage.removeItem('terikano_purchaseLog_backup'); }catch(e){}
+      window.purchaseLog=[{id:Date.now(),name:'Karatin',item:'Karatin',cost:1.77,qty:146.5,total:259.30,pay:'bank',supplier:'Wholesaler',date:'17/12/2026'}];
+      try{ purchaseLog=window.purchaseLog; }catch(e){}
+      try{ localStorage.setItem('purchaseLog',JSON.stringify(window.purchaseLog)); }catch(e){}
       if(window.save) window.save();
       if(window.renderPurchaseLog) window.renderPurchaseLog();
-      if(window.render) window.render();
-      alert('Items Bought CLEARED bro! Stock stays Karatin 146.5, Debtors safe, Wallet safe.');
-    }catch(e){ alert('Fail: '+e.message); }
-  }
-  setTimeout(fix,1500);
+      alert('Karatin 146.5 back in Items Bought bro!');
+    }catch(e){}
+  },1500);
 })();
 </script>
  </body>                                                                                                                                                                                                                                                                                                                                                               
