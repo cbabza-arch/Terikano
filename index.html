@@ -5642,5 +5642,91 @@ function payNote(i){ deleteNote(i); }
 window._delCloudNote = function(i){ deleteNote(i); };
 renderNotes();
       </script>
+  <script>
+// === FINAL NOTEPAD FIX - LAST IN FILE - NOTE ONLY ===
+(function(){
+  if(window._FINAL_NOTEPAD) return; window._FINAL_NOTEPAD = true;
+
+  function cloudSet(list){
+    try{
+      if(window.firebase) firebase.database().ref('shop_new_notepad').set({notes:list, updatedAt:Date.now()});
+    }catch(e){}
+    try{
+      if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes:list, updatedAt:Date.now()});
+    }catch(e){}
+  }
+  function savePhone(){
+    try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
+    try{ localStorage.setItem('myNotes_PROTECT', JSON.stringify(notes)); }catch(e){}
+    try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+    try{ localStorage.setItem('myDeletedNotes', JSON.stringify(window._deletedTexts||[])); }catch(e){}
+  }
+  function clearAllQueues(txt){
+    try{
+      var q = JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
+      q = q.filter(function(n){ return (n.text||n) !== txt; });
+      localStorage.setItem('terikano_owe_queue', '[]');
+    }catch(e){ try{ localStorage.setItem('terikano_owe_queue','[]'); }catch(e2){} }
+    try{ window._cloudNotes = (window._cloudNotes||[]).filter(function(n){ return (n.text||'') !== txt; }); }catch(e){}
+  }
+
+  window.renderNotes = function(){
+    var html = '';
+    if(!notes || notes.length===0){
+      html = '<div style="color:#000">No notes - All change paid!</div>';
+    } else {
+      for(var i=0;i<notes.length;i++){
+        html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+      }
+    }
+    var a=document.getElementById('notepadList'); if(a) a.innerHTML=html;
+    var b=document.getElementById('np_list'); if(b) b.innerHTML=html;
+  };
+  window.renderList = function(l){ window.renderNotes(); };
+
+  window.addNoteAuto = function(t){
+    var txt=(t||'').trim(); if(!txt) return;
+    try{ window._deletedTexts = (window._deletedTexts||[]).filter(function(x){ return x !== txt; }); }catch(e){}
+    try{ notes.unshift({text:txt, time:nowStr(), by:currentRole.toUpperCase()}); }catch(e){}
+    window.renderNotes(); savePhone(); cloudSet(window._cloudNotes||[]);
+    try{ if(typeof saveNowBro==='function') saveNowBro(); }catch(e){}
+  };
+  window.addNoteManual = function(){
+    var el1=document.getElementById('noteText');
+    var el2=document.getElementById('np_input');
+    var t='';
+    if(el2 && el2.value.trim()) t=el2.value.trim();
+    else if(el1 && el1.value.trim()) t=el1.value.trim();
+    if(!t){ alert('Write note'); return; }
+    window.addNoteAuto(t);
+    if(el1) el1.value=''; if(el2) el2.value='';
+    var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved bro: '+t;
+  };
+  window.addNote = window.addNoteManual;
+
+  // FINAL DELETE - only one that matters, overrides all 5 copies
+  window.deleteNote = function(i){
+    if(!confirm('Delete this note?')) return;
+    var txt = notes[i] ? notes[i].text : '';
+    try{ window._deletedTexts = window._deletedTexts||[]; if(txt) window._deletedTexts.push(txt); }catch(e){}
+    try{ notes.splice(i,1); }catch(e){}
+    window.renderNotes(); savePhone(); clearAllQueues(txt); cloudSet(window._cloudNotes||[]);
+    // Guard 5 secs - if showQueue / cloud tries to bring it back, kill it again
+    [800,2000,5000].forEach(function(ms){
+      setTimeout(function(){
+        var before = notes.length;
+        notes = notes.filter(function(n){ return (window._deletedTexts||[]).indexOf(n.text)===-1; });
+        if(notes.length!==before){ window.renderNotes(); savePhone(); clearAllQueues(txt); cloudSet(window._cloudNotes||[]); }
+      }, ms);
+    });
+  };
+  window.payNote = window.deleteNote;
+  window._delCloudNote = window.deleteNote;
+
+  // Stop old Paid button from coming back
+  try{ window.renderNotes(); }catch(e){}
+  setTimeout(function(){ try{ window.renderNotes(); }catch(e){} }, 1000);
+})();
+</script>
 </body>
 </html>
