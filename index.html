@@ -221,7 +221,7 @@ function renderNotes(){
     html = '<div style="color:#000">No notes - All change paid!</div>';
   } else {
     for(var i=0;i<notes.length;i++){
-      html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="payNote('+i+')" style="background:green;color:#fff;padding:6px">✅ Paid</button> <button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+      html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
     }
   }
   var a=document.getElementById('notepadList');
@@ -229,7 +229,6 @@ function renderNotes(){
   var b=document.getElementById('np_list');
   if(b) b.innerHTML=html;
 }
-
 function addNoteManual(){
   // Read BOTH boxes - you use NEW box!
   var el1=document.getElementById('noteText');
@@ -3653,14 +3652,9 @@ function addOwe(ch,name,tot,giv){
   window._lastOweKey=_key; window._lastOweTime=Date.now();
   var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
   var cust=(name||'').trim()||'Customer - NO NAME';
+  // ONLY RECORD - No cash, no stock, no cal, no alert!
   var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
-  // FIX TOGETHER: ONE save only! No loadCloud + renderList overwrite!
   addNoteAuto(txt);
-  // Keep queue for backup, but don't let it overwrite!
-  try{
-    var q=JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
-    q.unshift({text:txt,date:d}); localStorage.setItem('terikano_owe_queue', JSON.stringify(q));
-  }catch(e){}
 }
     function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
     var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return;
