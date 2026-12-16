@@ -5628,5 +5628,27 @@ function moveBankToCash(){
   console.log('ONE NOTEPAD ONLY ON');
 })();
 </script>
+  <script>   
+  // === STOP FLICKER - FINAL OVERRIDE - LAST IN FILE ===
+function renderNotes(){
+  var html = '';
+  if(!notes || notes.length===0){
+    html = '<div style="color:#000">No notes - All change paid!</div>';
+  } else {
+    for(var i=0;i<notes.length;i++){
+      html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+    }
+  }
+  var a=document.getElementById('notepadList');
+  if(a) a.innerHTML=html;
+  var b=document.getElementById('np_list');
+  if(b) b.innerHTML=html;
+}
+// Make OLD renderList SAME as new! No more fight!
+function renderList(l){ renderNotes(); }
+function payNote(i){ deleteNote(i); }
+window._delCloudNote = function(i){ deleteNote(i); };
+renderNotes();
+      </script>
 </body>
 </html>
