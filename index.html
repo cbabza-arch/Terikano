@@ -229,6 +229,14 @@ function renderNotes(){
   var b=document.getElementById('np_list');
   if(b) b.innerHTML=html;
 }
+
+function deleteNote(i){
+  if(!confirm('Delete this note?')) return;
+  notes.splice(i,1);
+  renderNotes();
+  // NOTE ONLY - Save note to phone ONLY, NEVER save() dashboard!
+  try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
+}
 function addNoteManual(){
   // Read BOTH boxes - you use NEW box!
   var el1=document.getElementById('noteText');
