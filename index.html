@@ -217,9 +217,12 @@ function openSection(id){if(isStaff() && !['secSale','secStock','secLedger','sec
 // === FIXED NOTES - SAVES OFFLINE TO PHONE - AUTO SAVE ===
 function saveNotesLocal(){
   try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
-  // FIX: Keep a protected copy, Cloud can't wipe this!
   try{ localStorage.setItem('myNotes_PROTECT', JSON.stringify(notes)); }catch(e){}
   try{ window._lastLocalNotes = JSON.parse(JSON.stringify(notes)); }catch(e){}
+  // FIX: Sync to NEW box too, so both boxes show same!
+  try{
+    window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; });
+  }catch(e){}
 }
 function loadNotesLocal(){
   try{
@@ -232,22 +235,18 @@ function loadNotesLocal(){
 }
 
 function renderNotes(){
-  // FIX: If Cloud wiped notes but we have protected copy, bring it back!
   try{
     if((!notes || notes.length===0) && window._lastLocalNotes && window._lastLocalNotes.length>0){
       notes = window._lastLocalNotes;
     }
   }catch(e){}
+  // FIX: ONLY old box here! DO NOT touch np_list! That stops dancing!
   let el=document.getElementById('notepadList');
   if(el){
     if(notes.length===0) el.innerHTML='<div class="small" style="color:#000">No notes - All change paid!</div>';
     else el.innerHTML=notes.map((n,i)=>`<div class="noteItem"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="width:auto;padding:6px;background:green;color:#fff">✅ Paid</button> <button onclick="deleteNote(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">🗑️ Delete</button></div>`).join('');
   }
-  let el2=document.getElementById('np_list');
-  if(el2){
-    if(notes.length===0) el2.innerHTML='<div style="color:#999;text-align:center">No notes - All change paid!</div>';
-    else el2.innerHTML=notes.map((n,i)=>`<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="background:green;color:#fff;padding:6px">✅ Paid</button> <button onclick="deleteNote(${i})" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>`).join('');
-  }
+  // FIX: Don't write np_list here! NEW box owns np_list!
 }
 
 function payNote(i){
@@ -255,6 +254,8 @@ function payNote(i){
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   renderNotes();
+  // FIX: Tell NEW box to re-show too!
+  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 function deleteNote(i){
@@ -263,25 +264,32 @@ function deleteNote(i){
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   renderNotes();
+  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 function addNoteManual(){
-  let t=document.getElementById('noteText').value.trim();
+  // FIX: Read BOTH boxes! You use np_input in photo, old uses noteText!
+  let el1=document.getElementById('noteText');
+  let el2=document.getElementById('np_input');
+  let t='';
+  if(el1 && el1.value.trim()) t=el1.value.trim();
+  else if(el2 && el2.value.trim()) t=el2.value.trim();
   if(!t){alert('Write note');return;}
-  // FIX: SHOW FIRST, then save! So offline shows instantly!
   notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});
   renderNotes();
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
-  document.getElementById('noteText').value='';
+  if(el1) el1.value='';
+  if(el2) el2.value='';
+  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 function addNoteAuto(t){
-  // FIX: SHOW FIRST!
   notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});
   renderNotes();
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
+  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 // FIX INSIDE: Stop Cloud from wiping notes with empty!
@@ -291,14 +299,12 @@ if(!window._notesProtectOn){
   if(typeof _origApply==='function'){
     window.applyCloudData = function(data){
       try{
-        // If Cloud has NO notes but we HAVE notes, keep ours!
         if(data && (!data.notes || data.notes.length===0) && notes && notes.length>0){
           data.notes = notes;
         }
       }catch(e){}
       var r = _origApply(data);
       try{
-        // After Cloud apply, if it wiped us, restore protected!
         if((!notes || notes.length===0) && window._lastLocalNotes && window._lastLocalNotes.length>0){
           notes = window._lastLocalNotes;
           renderNotes();
@@ -312,8 +318,7 @@ if(!window._notesProtectOn){
 loadNotesLocal();
 renderNotes();
 setInterval(saveNotesLocal, 2000);
-// FIX: Re-show every 3 sec, so even if Cloud wipes, it comes back!
-setInterval(renderNotes, 3000);
+// FIX: REMOVED setInterval(renderNotes) - That was causing dancing + vanish!
 function filterSaleList(){
   let q=document.getElementById('searchItem').value.toLowerCase(),
   sel=document.getElementById('s_item');
