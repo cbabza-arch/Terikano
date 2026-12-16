@@ -2554,10 +2554,10 @@ function buildFullData(){
       }
       if((!d.purchaseLog||!d.purchaseLog.length) && d.stock.length) d.purchaseLog=d.stock.map(function(x){ return {name:x.name,item:x.name,cost:x.cost,sell:x.sell,qty:x.qty,total:(x.cost||0)*(x.qty||0),_ts:Date.now()}; });
     }catch(e){}
-    if((!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
-    if((!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
+       if(!window._clearing && (!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
+    if(!window._clearing && (!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
     if((!d.storeName)&&window._lastGoodStore) d.storeName=window._lastGoodStore;
-    if((!d.debits||!d.debits.length)&&window._lastGoodDebits.length) d.debits=JSON.parse(JSON.stringify(window._lastGoodDebits));
+    if(!window._clearing && (!d.debits||!d.debits.length)&&window._lastGoodDebits.length) d.debits=JSON.parse(JSON.stringify(window._lastGoodDebits));
     if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
     if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
     if(d.storeName) window._lastGoodStore=d.storeName;
