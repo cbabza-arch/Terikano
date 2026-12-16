@@ -5562,98 +5562,14 @@ function moveBankToCash(){
   startGuard();
 })();
 </script>
-  <script>
-// === ONE NOTEPAD ONLY - DELETE ALL OLD NOTEPAD FIXES, PASTE ONLY THIS ===
+ <script>
+// === FINAL GOOD 1 - NOTEPAD + NO 3x OWE - ONE ONLY ===
 (function(){
-  if(window._ONE_NOTEPAD_ONLY) return;
-  window._ONE_NOTEPAD_ONLY = true;
-
-  // --- SAVE: Manual + Auto ---
-  window.addNoteAuto = function(t){
-    var txt = (t||'').trim();
-    if(!txt) return;
-    try{ notes.unshift({text:txt, time:nowStr(), by:currentRole.toUpperCase(), _ts:Date.now()}); }catch(e){}
-    try{ renderNotes(); }catch(e){}
-    try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
-  };
-
-  window.addNoteManual = function(){
-    var el = document.getElementById('noteText');
-    var t = el ? el.value.trim() : '';
-    if(!t){ alert('Write note'); return; }
-    window.addNoteAuto(t);
-    try{ if(el) el.value=''; }catch(e){}
-  };
-
-  window.payNote = function(i){
-    try{ notes.splice(i,1); }catch(e){}
-    try{ renderNotes(); }catch(e){}
-    try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
-  };
-
-  window.deleteNote = function(i){
-    if(!confirm('Delete this note?')) return;
-    try{ notes.splice(i,1); }catch(e){}
-    try{ renderNotes(); }catch(e){}
-    try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
-  };
-
-  // --- SHOW: In BOTH boxes, so never looks empty ---
-  window.renderNotes = function(){
-    var html = '';
-    if(!notes || notes.length===0){
-      html = '<div style="color:#000">No notes - All change paid!</div>';
-    } else {
-      for(var i=0;i<notes.length;i++){
-        html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+' - '+(notes[i].by||'')+'</small><br><button onclick="payNote('+i+')" style="background:green;color:#fff;padding:6px">✅ Paid</button> <button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
-      }
-    }
-    var a = document.getElementById('notepadList');
-    if(a) a.innerHTML = html;
-    var b = document.getElementById('np_list');
-    if(b) b.innerHTML = html;
-    try{ var box = document.getElementById('newNotepadBox'); if(box) box.style.display='block'; }catch(e){}
-  };
-
-  try{ renderNotes(); }catch(e){}
-  setTimeout(function(){ try{ renderNotes(); }catch(e){} }, 1000);
-  console.log('ONE NOTEPAD ONLY ON');
-})();
-</script>
-  <script>   
-  // === STOP FLICKER - FINAL OVERRIDE - LAST IN FILE ===
-function renderNotes(){
-  var html = '';
-  if(!notes || notes.length===0){
-    html = '<div style="color:#000">No notes - All change paid!</div>';
-  } else {
-    for(var i=0;i<notes.length;i++){
-      html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
-    }
-  }
-  var a=document.getElementById('notepadList');
-  if(a) a.innerHTML=html;
-  var b=document.getElementById('np_list');
-  if(b) b.innerHTML=html;
-}
-// Make OLD renderList SAME as new! No more fight!
-function renderList(l){ renderNotes(); }
-function payNote(i){ deleteNote(i); }
-window._delCloudNote = function(i){ deleteNote(i); };
-renderNotes();
-      </script>
-  <script>
-// === FINAL NOTEPAD FIX - LAST IN FILE - NOTE ONLY ===
-(function(){
-  if(window._FINAL_NOTEPAD) return; window._FINAL_NOTEPAD = true;
+  if(window._FINAL_GOOD_1) return; window._FINAL_GOOD_1 = true;
 
   function cloudSet(list){
-    try{
-      if(window.firebase) firebase.database().ref('shop_new_notepad').set({notes:list, updatedAt:Date.now()});
-    }catch(e){}
-    try{
-      if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes:list, updatedAt:Date.now()});
-    }catch(e){}
+    try{ if(window.firebase) firebase.database().ref('shop_new_notepad').set({notes:list, updatedAt:Date.now()}); }catch(e){}
+    try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes:list, updatedAt:Date.now()}); }catch(e){}
   }
   function savePhone(){
     try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
@@ -5661,13 +5577,20 @@ renderNotes();
     try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
     try{ localStorage.setItem('myDeletedNotes', JSON.stringify(window._deletedTexts||[])); }catch(e){}
   }
-  function clearAllQueues(txt){
-    try{
-      var q = JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
-      q = q.filter(function(n){ return (n.text||n) !== txt; });
-      localStorage.setItem('terikano_owe_queue', '[]');
-    }catch(e){ try{ localStorage.setItem('terikano_owe_queue','[]'); }catch(e2){} }
+  function clearQueue(txt){
+    try{ localStorage.setItem('terikano_owe_queue','[]'); }catch(e){}
     try{ window._cloudNotes = (window._cloudNotes||[]).filter(function(n){ return (n.text||'') !== txt; }); }catch(e){}
+  }
+
+  var _lastOweAmt = 0, _lastOweT = 0;
+  function isDupOwe(txt){
+    if((txt||'').indexOf('OWE')===-1) return false;
+    var m = (txt||'').match(/OWE(?: CHANGE)? \$([\d\.]+)/);
+    var amt = m ? parseFloat(m[1]) : 0;
+    var now = Date.now();
+    if(amt && amt===_lastOweAmt && (now-_lastOweT)<8000) return true;
+    if(amt){ _lastOweAmt=amt; _lastOweT=now; }
+    return false;
   }
 
   window.renderNotes = function(){
@@ -5686,6 +5609,7 @@ renderNotes();
 
   window.addNoteAuto = function(t){
     var txt=(t||'').trim(); if(!txt) return;
+    if(isDupOwe(txt)) return;
     try{ window._deletedTexts = (window._deletedTexts||[]).filter(function(x){ return x !== txt; }); }catch(e){}
     try{ notes.unshift({text:txt, time:nowStr(), by:currentRole.toUpperCase()}); }catch(e){}
     window.renderNotes(); savePhone(); cloudSet(window._cloudNotes||[]);
@@ -5704,26 +5628,34 @@ renderNotes();
   };
   window.addNote = window.addNoteManual;
 
-  // FINAL DELETE - only one that matters, overrides all 5 copies
+  window.addOwe = function(ch, name, tot, giv){
+    if(!ch||ch<=0.009) return;
+    var now = Date.now();
+    if(ch===window._lastAddOweAmt && tot===window._lastAddOweTot && (now-window._lastAddOweT)<8000) return;
+    window._lastAddOweAmt=ch; window._lastAddOweTot=tot; window._lastAddOweT=now;
+    var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
+    var cust=(name||'').trim()||'Customer - NO NAME';
+    var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
+    window.addNoteAuto(txt);
+  };
+
   window.deleteNote = function(i){
     if(!confirm('Delete this note?')) return;
     var txt = notes[i] ? notes[i].text : '';
     try{ window._deletedTexts = window._deletedTexts||[]; if(txt) window._deletedTexts.push(txt); }catch(e){}
     try{ notes.splice(i,1); }catch(e){}
-    window.renderNotes(); savePhone(); clearAllQueues(txt); cloudSet(window._cloudNotes||[]);
-    // Guard 5 secs - if showQueue / cloud tries to bring it back, kill it again
+    window.renderNotes(); savePhone(); clearQueue(txt); cloudSet(window._cloudNotes||[]);
     [800,2000,5000].forEach(function(ms){
       setTimeout(function(){
         var before = notes.length;
         notes = notes.filter(function(n){ return (window._deletedTexts||[]).indexOf(n.text)===-1; });
-        if(notes.length!==before){ window.renderNotes(); savePhone(); clearAllQueues(txt); cloudSet(window._cloudNotes||[]); }
+        if(notes.length!==before){ window.renderNotes(); savePhone(); clearQueue(txt); cloudSet(window._cloudNotes||[]); }
       }, ms);
     });
   };
   window.payNote = window.deleteNote;
   window._delCloudNote = window.deleteNote;
 
-  // Stop old Paid button from coming back
   try{ window.renderNotes(); }catch(e){}
   setTimeout(function(){ try{ window.renderNotes(); }catch(e){} }, 1000);
 })();
