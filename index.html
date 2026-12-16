@@ -230,13 +230,6 @@ function renderNotes(){
   if(b) b.innerHTML=html;
 }
 
-function deleteNote(i){
-  if(!confirm('Delete this note?')) return;
-  notes.splice(i,1);
-  renderNotes();
-  // NOTE ONLY - Save note to phone ONLY, NEVER save() dashboard!
-  try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
-}
 function addNoteManual(){
   // Read BOTH boxes - you use NEW box!
   var el1=document.getElementById('noteText');
@@ -259,13 +252,6 @@ function addNoteAuto(t){
 }
 
 function payNote(i){
-  notes.splice(i,1);
-  renderNotes();
-  save();
-}
-
-function deleteNote(i){
-  if(!confirm('Delete this note?')) return;
   notes.splice(i,1);
   renderNotes();
   save();
@@ -3456,7 +3442,10 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     checkLogin();
   }
   // === NOTEPAD - ONE BLOCK - NOTE ONLY, NO save() ===
-window._deletedTexts = window._deletedTexts || [];
+try{ window._deletedTexts = JSON.parse(localStorage.getItem('myDeletedNotes')||'[]'); }catch(e){ window._deletedTexts = []; }
+function saveDeleted(){
+  try{ localStorage.setItem('myDeletedNotes', JSON.stringify(window._deletedTexts||[])); }catch(e){}
+}
 
 function renderNotes(){
   var html = '';
@@ -3506,9 +3495,11 @@ function addNoteManual(){
   else if(el1 && el1.value.trim()) t=el1.value.trim();
   if(!t){ alert('Write note'); return; }
   window._deletedTexts = (window._deletedTexts||[]).filter(function(x){ return x !== t; });
+  saveDeleted();
   notes.unshift({text:t, time:nowStr(), by:currentRole.toUpperCase()});
   renderNotes();
   saveNotesPhone();
+  try{ if(window.saveCloud) saveCloud(window._cloudNotes||[]); }catch(e){}
   if(el1) el1.value='';
   if(el2) el2.value='';
   var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved bro: '+t;
@@ -3518,19 +3509,23 @@ function addNote(){ return addNoteManual(); }
 
 function addNoteAuto(t){
   window._deletedTexts = (window._deletedTexts||[]).filter(function(x){ return x !== t; });
+  saveDeleted();
   notes.unshift({text:t, time:nowStr(), by:currentRole.toUpperCase()});
   renderNotes();
   saveNotesPhone();
+  try{ if(window.saveCloud) saveCloud(window._cloudNotes||[]); }catch(e){}
 }
 
 function deleteNote(i){
   if(!confirm('Delete this note?')) return;
   var txt = notes[i] ? notes[i].text : '';
   if(txt) window._deletedTexts.push(txt);
+  saveDeleted();
   notes.splice(i,1);
   renderNotes();
   saveNotesPhone();
   clearDeletedFromQueue(txt);
+  try{ if(window.saveCloud) saveCloud(window._cloudNotes||[]); }catch(e){}
   setTimeout(guardDeleted, 800);
   setTimeout(guardDeleted, 2000);
   setTimeout(guardDeleted, 5000);
@@ -3596,15 +3591,12 @@ renderNotes();
     var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return;
     if((btn.innerText||'').toLowerCase().indexOf('checkout')===-1) return;
     var cb=findNC(); if(!cb||!cb.checked) return;
-    // FIXED: NO _oweBusy 5 sec block - 2nd sale in 5 sec was blocked before
-    // Only block double-click on SAME click (500ms), not 2nd sale
     var _now = Date.now();
     if(window._lastCheckoutAt && (_now - window._lastCheckoutAt) < 500) return;
     window._lastCheckoutAt = _now;
     var bt=document.body.innerText||''; var tot=0,ch=0,giv=0,nm='';
     var mt=bt.match(/Cart Total:\s*\$?([\d,]+\.\d{2})/); if(mt) tot=parseFloat(mt[1].replace(/,/g,''));
     var mc=bt.match(/Change:\s*\$?([\d,]+\.\d{2})/); if(mc) ch=parseFloat(mc[1].replace(/,/g,''));
-    // FIXED INSIDE BRO: Use findNameBox() bro - reads "Me" from Customer Name box bro, no prompt bro
     var ni=findNameBox(); if(ni) nm=ni.value;
     var ci=document.querySelector('input[placeholder*="10.00"]'); if(ci) giv=parseFloat(ci.value||'0')||0;
     if((!ch||ch===0)&&giv>0&&tot>0) ch=giv-tot;
