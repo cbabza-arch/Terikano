@@ -3512,6 +3512,7 @@ function deleteNote(i){
   saveNotesPhone();
   try{ save(); }catch(e){}
 }
+  
 
 // Make NEW button use SAME manual!
 try{ var _b=document.getElementById('np_add'); if(_b) _b.onclick=addNoteManual; }catch(e){}
@@ -3525,51 +3526,75 @@ try{
   }
 }catch(e){}
 renderNotes();
+  // FIX OFFLINE REOPEN: If Cloud wipes later, bring phone back!
+function restorePhoneNotes(){
+  try{
+    var _s = localStorage.getItem('myNotes_PROTECT') || localStorage.getItem('myNotes');
+    if(_s){
+      var _l = JSON.parse(_s);
+      if(_l && _l.length>0 && (!notes || notes.length===0)){
+        notes = _l;
+        renderNotes();
+      }
+    }
+  }catch(e){}
+}
+// Check again AFTER Cloud loads!
+setTimeout(restorePhoneNotes, 800);
+setTimeout(restorePhoneNotes, 2000);
+setTimeout(restorePhoneNotes, 4000);
   function renderList(l){
-    var d=document.getElementById('np_list'); if(!d) return;
-    // FIXED INSIDE BRO: Removed early-return that blocked Delete / Add refresh bro when input was focused bro
-    if(!l) l=window._cloudNotes||[];
-    if(!l.length){ d.innerHTML='<div style="color:#999;text-align:center;">No notes - All change paid!</div>'; return; }
-    var h=''; l.forEach(function(n,idx){ h+='<div style="background:#fff;padding:10px;margin:6px 0;border-radius:8px;"><input id="np_edit_'+idx+'" value="'+(n.text||'').replace(/"/g,'&quot;')+'" style="width:100%;padding:10px;"><br><span style="font-size:11px;">'+(n.date||'')+'</span><br><button onclick="window._delCloudNote('+idx+')" style="background:#d32f2f;color:#fff;border:none;padding:6px 12px;border-radius:6px;">Delete</button></div>'; });
-    d.innerHTML=h;
-    l.forEach(function(n,idx){ var ei=document.getElementById('np_edit_'+idx); if(!ei) return; var tm=null; ei.addEventListener('input',function(){ clearTimeout(tm); tm=setTimeout(function(){ loadCloud(function(cur){ if(cur[idx]){ cur[idx].text=ei.value; cur[idx].date=new Date().toLocaleString()+' (edited)'; saveCloud(cur); window._cloudNotes=cur; } }); },600); }); });
+  // FIX TOGETHER: NEVER wipe phone notes with empty Cloud!
+  if((!l || l.length===0) && notes && notes.length>0){
+    renderNotes();
+    return;
   }
-  // FIXED INSIDE BRO: Delete now blurs focus + forces render bro, so it stays deleted bro
-  window._delCloudNote=function(i){ if(!confirm('Delete?')) return; try{ if(document.activeElement) document.activeElement.blur(); }catch(e){} loadCloud(function(l){ l.splice(i,1); saveCloud(l); window._cloudNotes=l; renderList(l); }); };
-  function checkLogin(){
-    var b=document.getElementById('newNotepadBox'); if(!b) return;
-    if(isLoggedIn()){
-      b.style.display='block';
-      if(!window._npLoaded){ window._npLoaded=true; loadCloud(function(l){ window._cloudNotes=l; renderList(l); }); }
-    } else { b.style.display='none'; }
+  // If Cloud HAS notes and phone is empty, use Cloud!
+  if(l && l.length>0 && (!notes || notes.length===0)){
+    notes = l.map(function(n){ return {text:n.text, time:n.date||n.time||'', by:currentRole.toUpperCase()}; });
+    saveNotesPhone();
   }
-      function addOwe(ch,name,tot,giv){
-    if(!ch||ch<=0.009) return;
-    var _key=ch.toFixed(2)+'|'+(name||'').toLowerCase()+'|'+tot.toFixed(2);
-    if(window._lastOweKey===_key && (Date.now()-window._lastOweTime)<10000) return;
-    window._lastOweKey=_key; window._lastOweTime=Date.now();
-    var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
-    var cust=(name||'').trim()||'Customer - NO NAME';
-    var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
-    var item={text:txt,date:d};
-    // 1. SAVE LOCALLY FIRST - works offline, never lost
-    try{
-      var q=JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
-      q.unshift(item); localStorage.setItem('terikano_owe_queue', JSON.stringify(q));
-      // Also to old notes, so both Notepads show it
-      try{ if(typeof notes!=='undefined'){ notes.unshift({text:txt,time:d,by:'OWNER'}); if(window.save) window.save(); if(window.renderNotes) window.renderNotes(); } }catch(e){}
-    }catch(e){}
-    // 2. Try Cloud, if offline it stays in queue, flushed later
-    try{
-      loadCloud(function(l){
-        if(l.length&&l[0].text===txt) return;
-        l.unshift(item); saveCloud(l);
-        try{ window._cloudNotes=l; renderList(l); }catch(e){}
-        setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n'+txt); },800);
-      });
-    }catch(e){}
-  }
+  // Always show from SAME notes!
+  renderNotes();
+}
 
+// FIX TOGETHER: Delete from SAME notes + phone + Cloud!
+window._delCloudNote=function(i){
+  if(!confirm('Delete?')) return;
+  try{ if(document.activeElement) document.activeElement.blur(); }catch(e){}
+  notes.splice(i,1);
+  renderNotes();
+  saveNotesPhone();
+  try{ save(); }catch(e){}
+  try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+};
+
+function checkLogin(){
+  var b=document.getElementById('newNotepadBox'); if(!b) return;
+  if(isLoggedIn()){
+    b.style.display='block';
+    // FIX TOGETHER: Don't load empty Cloud over phone! Just show phone!
+    restorePhoneNotes();
+    renderNotes();
+  } else { b.style.display='none'; }
+}
+
+function addOwe(ch,name,tot,giv){
+  if(!ch||ch<=0.009) return;
+  var _key=ch.toFixed(2)+'|'+(name||'').toLowerCase()+'|'+tot.toFixed(2);
+  if(window._lastOweKey===_key && (Date.now()-window._lastOweTime)<10000) return;
+  window._lastOweKey=_key; window._lastOweTime=Date.now();
+  var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
+  var cust=(name||'').trim()||'Customer - NO NAME';
+  var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
+  // FIX TOGETHER: ONE save only! No loadCloud + renderList overwrite!
+  addNoteAuto(txt);
+  // Keep queue for backup, but don't let it overwrite!
+  try{
+    var q=JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
+    q.unshift({text:txt,date:d}); localStorage.setItem('terikano_owe_queue', JSON.stringify(q));
+  }catch(e){}
+}
     function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
     var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return;
     if((btn.innerText||'').toLowerCase().indexOf('checkout')===-1) return;
