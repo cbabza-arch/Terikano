@@ -5163,7 +5163,7 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
       var filterSelect = null, clearBtn = null, paySelect = null;
       document.querySelectorAll('select').forEach(function(s){
         var opts = Array.from(s.options||[]).map(function(o){ return (o.text||'').trim(); });
-        if(opts.length === 2 && opts.includes('Cash') && opts.includes('Bank')){
+        if(s.id === 'creditPayWith'){
           paySelect = s; // Pay With select
           s.style.display = 'none';
           // Also hide its wrapper if it is alone
