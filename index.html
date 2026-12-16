@@ -3527,14 +3527,47 @@ try{
 }catch(e){}
 renderNotes();
   // FIX OFFLINE REOPEN: If Cloud wipes later, bring phone back!
+// FIX: Remember deleted, so nothing brings it back!
+window._deletedTexts = window._deletedTexts || [];
+function guardDeleted(){
+  if(!window._deletedTexts.length) return;
+  var changed = false;
+  notes = notes.filter(function(n){
+    if(window._deletedTexts.indexOf(n.text) !== -1){ changed = true; return false; }
+    return true;
+  });
+  if(changed){
+    renderNotes();
+    saveNotesPhone();
+    try{ save(); }catch(e){}
+  }
+}
+
+function clearDeletedFromQueue(txt){
+  // FIX OFFLINE: Delete from OWE queue too, or it comes back!
+  try{
+    var q = JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
+    q = q.filter(function(n){ return (n.text||n) !== txt; });
+    localStorage.setItem('terikano_owe_queue', JSON.stringify(q));
+  }catch(e){}
+  try{ window._cloudNotes = (window._cloudNotes||[]).filter(function(n){ return (n.text||'') !== txt; }); }catch(e){}
+}
+
 function restorePhoneNotes(){
   try{
     var _s = localStorage.getItem('myNotes_PROTECT') || localStorage.getItem('myNotes');
     if(_s){
       var _l = JSON.parse(_s);
+      // FIX OFFLINE: Don't bring back deleted!
+      if(window._deletedTexts && window._deletedTexts.length){
+        _l = _l.filter(function(n){ return window._deletedTexts.indexOf(n.text) === -1; });
+      }
       if(_l && _l.length>0 && (!notes || notes.length===0)){
         notes = _l;
         renderNotes();
+      }
+      if(_l && _l.length===0 && (!notes || notes.length===0)){
+        try{ localStorage.setItem('myNotes', '[]'); localStorage.setItem('myNotes_PROTECT', '[]'); }catch(e){}
       }
     }
   }catch(e){}
@@ -3543,30 +3576,64 @@ function restorePhoneNotes(){
 setTimeout(restorePhoneNotes, 800);
 setTimeout(restorePhoneNotes, 2000);
 setTimeout(restorePhoneNotes, 4000);
-  function renderList(l){
-  // FIX TOGETHER: NEVER wipe phone notes with empty Cloud!
+
+function renderList(l){
+  // FIX TOGETHER: Filter deleted, NEVER wipe phone with empty Cloud!
+  if(l && l.length>0 && window._deletedTexts.length){
+    l = l.filter(function(n){ return window._deletedTexts.indexOf(n.text) === -1; });
+  }
   if((!l || l.length===0) && notes && notes.length>0){
     renderNotes();
     return;
   }
-  // If Cloud HAS notes and phone is empty, use Cloud!
   if(l && l.length>0 && (!notes || notes.length===0)){
     notes = l.map(function(n){ return {text:n.text, time:n.date||n.time||'', by:currentRole.toUpperCase()}; });
     saveNotesPhone();
   }
-  // Always show from SAME notes!
   renderNotes();
 }
 
-// FIX TOGETHER: Delete from SAME notes + phone + Cloud!
-window._delCloudNote=function(i){
-  if(!confirm('Delete?')) return;
-  try{ if(document.activeElement) document.activeElement.blur(); }catch(e){}
+function payNote(i){
+  var txt = notes[i] ? notes[i].text : '';
+  if(txt) window._deletedTexts.push(txt);
   notes.splice(i,1);
   renderNotes();
   saveNotesPhone();
+  clearDeletedFromQueue(txt);
   try{ save(); }catch(e){}
-  try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+  setTimeout(guardDeleted, 800);
+  setTimeout(guardDeleted, 2000);
+  setTimeout(guardDeleted, 5000);
+}
+
+function deleteNote(i){
+  if(!confirm('Delete this note?')) return;
+  var txt = notes[i] ? notes[i].text : '';
+  if(txt) window._deletedTexts.push(txt);
+  notes.splice(i,1);
+  renderNotes();
+  saveNotesPhone();
+  clearDeletedFromQueue(txt);
+  try{ save(); }catch(e){}
+  setTimeout(guardDeleted, 800);
+  setTimeout(guardDeleted, 2000);
+  setTimeout(guardDeleted, 5000);
+}
+
+// FIX TOGETHER: Delete from SAME notes + phone + Cloud + Queue!
+window._delCloudNote=function(i){
+  if(!confirm('Delete?')) return;
+  try{ if(document.activeElement) document.activeElement.blur(); }catch(e){}
+  var txt = notes[i] ? notes[i].text : '';
+  if(txt) window._deletedTexts.push(txt);
+  notes.splice(i,1);
+  renderNotes();
+  saveNotesPhone();
+  clearDeletedFromQueue(txt);
+  try{ save(); }catch(e){}
+  setTimeout(guardDeleted, 800);
+  setTimeout(guardDeleted, 2000);
+  setTimeout(guardDeleted, 5000);
 };
 
 function checkLogin(){
