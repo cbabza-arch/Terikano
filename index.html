@@ -219,7 +219,6 @@ function saveNotesLocal(){
   try{ localStorage.setItem('myNotes', JSON.stringify(notes)); }catch(e){}
   try{ localStorage.setItem('myNotes_PROTECT', JSON.stringify(notes)); }catch(e){}
   try{ window._lastLocalNotes = JSON.parse(JSON.stringify(notes)); }catch(e){}
-  // FIX: Sync to NEW box too, so both boxes show same!
   try{
     window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; });
   }catch(e){}
@@ -240,13 +239,11 @@ function renderNotes(){
       notes = window._lastLocalNotes;
     }
   }catch(e){}
-  // FIX: ONLY old box here! DO NOT touch np_list! That stops dancing!
   let el=document.getElementById('notepadList');
   if(el){
     if(notes.length===0) el.innerHTML='<div class="small" style="color:#000">No notes - All change paid!</div>';
     else el.innerHTML=notes.map((n,i)=>`<div class="noteItem"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="width:auto;padding:6px;background:green;color:#fff">✅ Paid</button> <button onclick="deleteNote(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">🗑️ Delete</button></div>`).join('');
   }
-  // FIX: Don't write np_list here! NEW box owns np_list!
 }
 
 function payNote(i){
@@ -254,8 +251,6 @@ function payNote(i){
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   renderNotes();
-  // FIX: Tell NEW box to re-show too!
-  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 function deleteNote(i){
@@ -264,16 +259,15 @@ function deleteNote(i){
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   renderNotes();
-  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 function addNoteManual(){
-  // FIX: Read BOTH boxes! You use np_input in photo, old uses noteText!
   let el1=document.getElementById('noteText');
   let el2=document.getElementById('np_input');
   let t='';
-  if(el1 && el1.value.trim()) t=el1.value.trim();
-  else if(el2 && el2.value.trim()) t=el2.value.trim();
+  // CHANGE 3: Read NEW box FIRST!
+  if(el2 && el2.value.trim()) t=el2.value.trim();
+  else if(el1 && el1.value.trim()) t=el1.value.trim();
   if(!t){alert('Write note');return;}
   notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});
   renderNotes();
@@ -281,7 +275,6 @@ function addNoteManual(){
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
   if(el1) el1.value='';
   if(el2) el2.value='';
-  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
 function addNoteAuto(t){
@@ -289,10 +282,8 @@ function addNoteAuto(t){
   renderNotes();
   saveNotesLocal();
   try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
-  try{ if(typeof renderList==='function') renderList(window._cloudNotes); }catch(e){}
 }
 
-// FIX INSIDE: Stop Cloud from wiping notes with empty!
 if(!window._notesProtectOn){
   window._notesProtectOn = true;
   var _origApply = window.applyCloudData;
@@ -318,8 +309,10 @@ if(!window._notesProtectOn){
 loadNotesLocal();
 renderNotes();
 setInterval(saveNotesLocal, 2000);
-// FIX: REMOVED setInterval(renderNotes) - That was causing dancing + vanish!
-function filterSaleList(){
+// CHANGE 2: Hook NEW button to this manual + fix alignment!
+try{ var _npBtn=document.getElementById('np_add'); if(_npBtn) _npBtn.onclick=addNoteManual; }catch(e){}
+try{ var _npList=document.getElementById('np_list'); if(_npList){ _npList.style.textAlign='left'; _npList.style.width='100%'; } }catch(e){}
+    function filterSaleList(){
   let q=document.getElementById('searchItem').value.toLowerCase(),
   sel=document.getElementById('s_item');
   let saved = sel.value; // REMEMBER what you picked
