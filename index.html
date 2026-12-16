@@ -5472,5 +5472,48 @@ function moveBankToCash(){
   startGuard();
 })();
 </script>
+  <script>
+  // === ONE NOTEPAD FIX - PASTE AT VERY BOTTOM - ONLY NOTEPAD ===
+(function(){
+  if(window._ONE_NOTEPAD_FIXED) return;
+  window._ONE_NOTEPAD_FIXED = true;
+
+  // Use your existing notes + save - NO new storage, NO new account
+  window.addNoteAuto = function(t){
+    var txt = (t||'').trim();
+    if(!txt) return;
+    try{ notes.unshift({text:txt, time:nowStr(), by:currentRole.toUpperCase(), _ts:Date.now()}); }catch(e){}
+    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
+  };
+
+  window.addNoteManual = function(){
+    var el = document.getElementById('noteText');
+    var t = el ? el.value.trim() : '';
+    if(!t){ alert('Write note'); return; }
+    window.addNoteAuto(t);
+    try{ if(el) el.value=''; }catch(e){}
+  };
+
+  window.payNote = function(i){
+    try{ notes.splice(i,1); }catch(e){}
+    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
+  };
+
+  window.deleteNote = function(i){
+    if(!confirm('Delete this note?')) return;
+    try{ notes.splice(i,1); }catch(e){}
+    try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
+    try{ if(typeof saveNowBro==='function') saveNowBro(); else if(typeof save==='function') save(); }catch(e){}
+  };
+
+  // Stop double auto-note - block the 2nd duplicate trigger
+  window._lastOweKey = 'BLOCKED';
+  window._lastCheckoutAt = Date.now();
+
+  console.log('ONE NOTEPAD FIX ON');
+})();
+  </script>
 </body>
 </html>
