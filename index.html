@@ -5500,31 +5500,53 @@ function moveBankToCash(){
 })();
 </script>
 <script>
-// === RESTORE NOTES FROM PHONE - OFFLINE OK ===
+// === RESTORE OFFLINE - STRONG - CHECK ALL PHONE KEYS ===
 (function(){
-  if(window._RESTORE_PHONE) return; window._RESTORE_PHONE = true;
+  if(window._RESTORE_STRONG) return; window._RESTORE_STRONG = true;
+  function getPhoneNotes(){
+    var keys = ['myNotes_PROTECT','myNotes','terikano_notes_backup','terikano_notes','notes_backup'];
+    for(var k=0;k<keys.length;k++){
+      try{
+        var s = localStorage.getItem(keys[k]);
+        if(!s) continue;
+        var l = JSON.parse(s);
+        if(l && l.length>0) return l;
+      }catch(e){}
+    }
+    return null;
+  }
   function restore(){
     try{
-      if(window.notes && window.notes.length>0) return; // Already have notes, don't overwrite!
-      var s = localStorage.getItem('myNotes_PROTECT') || localStorage.getItem('myNotes');
-      if(!s) return;
-      var l = JSON.parse(s);
-      if(!l || !l.length) return;
-      // Remove deleted ones
+      // If notes already there, don't touch!
+      if(window.notes && window.notes.length>0) return;
+      var l = getPhoneNotes();
+      if(!l) return;
       if(window._deletedTexts && window._deletedTexts.length){
-        l = l.filter(function(n){ return window._deletedTexts.indexOf(n.text)===-1; });
+        l = l.filter(function(n){ return window._deletedTexts.indexOf((n.text||n))===-1; });
       }
-      window.notes = l;
-      try{ window._cloudNotes = l.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+      if(!l.length) return;
+      window.notes = l.map(function(n){
+        if(typeof n==='string') return {text:n, time:''};
+        return {text:n.text||'', time:n.time||n.date||'', by:n.by||''};
+      });
+      try{ window._cloudNotes = window.notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
       try{ window.renderNotes(); }catch(e){}
     }catch(e){}
   }
-  setTimeout(restore, 500);
-  setTimeout(restore, 1500);
-  setTimeout(restore, 3000);
-  // Also restore when you go offline / online
+  // Run LONG - after Cloud tries to wipe it!
+  [500,1500,3000,5000,8000,12000].forEach(function(ms){
+    setTimeout(restore, ms);
+  });
+  // If render tries to show empty offline, restore!
+  var _orig = window.renderNotes;
+  window.renderNotes = function(){
+    if((!window.notes || window.notes.length===0) && !navigator.onLine){
+      restore();
+      if(window.notes && window.notes.length>0) return; // restore already rendered!
+    }
+    return _orig ? _orig() : null;
+  };
   window.addEventListener('online', function(){ setTimeout(restore, 500); });
-  window.addEventListener('offline', function(){ setTimeout(restore, 500); });
 })();
 </script>
 </body>
