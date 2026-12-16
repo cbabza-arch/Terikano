@@ -71,7 +71,7 @@ Prepared by<br>
 <div id="accordion">
 <div class="accHead" data-sec="secCapital" onclick="openSection('secCapital')">🏦 CAPITAL + WALLETS <span>▼</span></div>
 <div id="secCapital" class="box accSec hidden">
-<div class="row"><div><label>First Capital $</label><input id="capitalInput" type="number" step="0.01"></div><div><label>Put To</label><select id="capitalTo"><option value="cash">Cash</option><option value="bank">Bank</option></select></div></div><button class="btn-gold" onclick="setCapital()">💰 SET CAPITAL</button>
+<div class="row" style="display:flex;gap:10px"><div style="flex:1"><label>First Capital $</label><input id="capitalInput" type="number" step="0.01" style="width:100%"></div><div style="flex:1"><label>Put To</label><select id="capitalTo" style="display:block;width:100%;background:#fff;color:#000;padding:10px;border:2px solid #000"><option value="cash">Cash</option><option value="bank">Bank</option></select></div></div><button class="btn-gold" onclick="setCapital()">💰 SET CAPITAL</button>
 <div class="wallet" style="margin-top:8px"><div class="wcard">Cash<br><b id="cashBal">$0.00</b></div><div class="wcard">Bank<br><b id="bankBal">$0.00</b></div><div class="wcard">Coco<br><b id="cocoBal">0</b><br><span id="cocoKg">0.00 kg</span></div><div class="wcard">Customer Owes You<br><b id="creditBal">$0.00</b></div><div class="wcard">You Owe Wholesaler<br><b id="debitBal">$0.00</b></div><div class="wcard">Net Worth / Owner Equity<br><b id="netBal">$0.00</b></div></div>
 <div class="row" style="margin-top:8px"><div><label>Move Amount $</label><input id="moveAmt" type="number" step="0.01"></div><div><label>&nbsp;</label><button class="btn-blue" onclick="moveCashToBank()">🏦 Cash → Bank</button></div></div><button class="btn-green" onclick="moveBankToCash()">💵 Bank → Cash</button><div style="text-align:center">Markup: <input id="myMarkupInput" type="number" value="15" style="width:70px;display:inline-block;padding:6px"> %</div>
 </div>
@@ -161,7 +161,7 @@ function isStaff(){return currentRole==='staff';}
 function getAllData(){return {stock,wallet,credits,debits,history,notes,badDebts,storeName,openingStockVal,ownerPass,staffPass,updatedAt:Date.now()};}
 function save(){ lastLocalSave=Date.now(); try{ localStorage.setItem('Terikano_REAL_BACKUP', JSON.stringify(getAllData())); }catch(e){} if(!cloudReady) return; if(!cloudLoaded) return; if(isApplyingCloud) return; lastCloudSave=Date.now(); cloudRef.set(getAllData()).then(()=>{updateCloudStatus('☁️ Cloud: Synced ✅ '+new Date().toLocaleTimeString());}).catch(()=>{}); }
 function manualCloudSync(){ if(!cloudReady){alert('Cloud NOT set yet bro! Paste OLD Firebase Config first!');return;} cloudRef.set(getAllData()).then(()=>{alert('☁️ Uploaded to Cloud bro! terikano-3d137!');}); }function loadFromCloud(){ if(!cloudReady){alert('Cloud NOT set yet!');return;} cloudRef.once('value').then(snap=>{ let d=snap.val(); if(!d){alert('Cloud empty bro!');return;} applyCloudData(d); alert('☁️ Loaded from Cloud bro!'); }); }
-function applyCloudData(d){ if(!d) return; if(d.updatedAt && d.updatedAt < lastLocalSave) return; if(d.updatedAt && lastCloudSave && Math.abs(d.updatedAt - lastCloudSave) < 2000) return; isApplyingCloud=true; let oldCash=(wallet&&wallet.cash)||0,oldBank=(wallet&&wallet.bank)||0; stock=d.stock||[]; let cw=d.wallet||{cash:0,bank:0,g1:0,g2:0}; if((cw.cash||0)===0 && (cw.bank||0)===0 && (oldCash>0 || oldBank>0)){ cw.cash=oldCash; cw.bank=oldBank; cw.g1=wallet.g1||0; cw.g2=wallet.g2||0; } wallet=cw; delete wallet.Bank; delete wallet.Cash; credits=d.credits||[]; debits=d.debits||[]; history=d.history||[]; notes=d.notes||[]; badDebts=d.badDebts||[]; if(d.storeName) storeName=d.storeName; if(d.openingStockVal!==undefined) openingStockVal=parseFloat(d.openingStockVal)||0; if(d.ownerPass) ownerPass=d.ownerPass; if(d.staffPass) staffPass=d.staffPass; cloudLoaded=true; applyStoreName(); updateWallet(); render(); renderHist(); renderLedger(); renderStaffLedger(); fillPersonList(); renderPL(); renderBalanceSheet(); renderDashboard(); renderNotes(); isApplyingCloud=false; }
+function applyCloudData(d){ if(!d) return; if(d.updatedAt && d.updatedAt < lastLocalSave) return; if(d.updatedAt && lastCloudSave && Math.abs(d.updatedAt - lastCloudSave) < 2000) return; isApplyingCloud=true; let oldCash=(wallet&&wallet.cash)||0,oldBank=(wallet&&wallet.bank)||0; stock=d.stock||[]; let cw=d.wallet||{cash:0,bank:0,g1:0,g2:0}; if((cw.cash||0)===0 && (cw.bank||0)===0 && (oldCash>0 || oldBank>0)){ cw.cash=oldCash; cw.bank=oldBank; cw.g1=wallet.g1||0; cw.g2=wallet.g2||0; } wallet=cw; delete wallet.Bank; delete wallet.Cash; window.wallet=wallet; credits=d.credits||[]; debits=d.debits||[]; history=d.history||[]; notes=d.notes||[]; badDebts=d.badDebts||[]; if(d.storeName) storeName=d.storeName; if(d.openingStockVal!==undefined) openingStockVal=parseFloat(d.openingStockVal)||0; if(d.ownerPass) ownerPass=d.ownerPass; if(d.staffPass) staffPass=d.staffPass; cloudLoaded=true; applyStoreName(); updateWallet(); render(); renderHist(); renderLedger(); renderStaffLedger(); fillPersonList(); renderPL(); renderBalanceSheet(); renderDashboard(); renderNotes(); isApplyingCloud=false; }
 function saveStoreName(){let v=document.getElementById('storeNameInput').value.trim();if(!v){alert('Enter Store Name');return;}storeName=v;save();applyStoreName();alert('Store Name Saved to Cloud!');}
 function saveOpeningStock(){let v=parseFloat(document.getElementById('openingStockInput').value)||0;openingStockVal=v;save();renderPL();renderBalanceSheet();alert('Opening Stock Saved to Cloud!');}
 function toggleOwnerSettings(){if(isStaff()){alert('Staff cannot open Owner Settings! Owner only!');return;}let el=document.getElementById('ownerSettings');let arrow=document.getElementById('ownerSettingsArrow');let isHidden=el.classList.contains('hidden');if(isHidden){el.classList.remove('hidden');arrow.innerText='▲';}else{el.classList.add('hidden');arrow.innerText='▼';}}
@@ -214,12 +214,53 @@ function applyRoleVisibility(){let staff=isStaff();document.getElementById('staf
 function toggleDash(){dashVisible=!dashVisible;document.getElementById('dashboardArea').classList.toggle('hidden',!dashVisible);}
 function renderDashboard(){let salesToday=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='SALE')salesToday+=h.amount;if(h.type==='CREDIT')salesToday+=h.amount;if(h.type==='TIPS')salesToday+=h.amount;});let sq=0,sv=0;stock.forEach(it=>{sq+=it.qty;sv+=it.cost*it.qty;});let ct=0;credits.forEach(c=>ct+=c.amount);if(isStaff()){document.getElementById('dashGrid').innerHTML=`<div class="dcard" onclick="openSection('secSale')"><span style="font-size:22px">🛒</span><b>$${salesToday.toFixed(2)}</b><span>Sales Today</span><br><small>Click → Sale</small></div><div class="dcard" onclick="openSection('secStock')"><span style="font-size:22px">📦</span><b>${sq} items</b><span>Stock (View Only)</span><br><small>Cost $${sv.toFixed(2)}</small></div><div class="dcard" onclick="openSection('secLedger')"><span style="font-size:22px">📚</span><b>My Sales</b><span>Ledger - Today Only</span><br><small>Click → Your Record</small></div><div class="dcard" onclick="openSection('secCredit')"><span style="font-size:22px">📒</span><b>$${ct.toFixed(2)}</b><span>Customer Owes You</span><br><small>${credits.length} people owe</small></div>`;return;}let ex=0,dr=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='EXPENSE')ex+=Math.abs(h.amount);if(h.type==='DRAWINGS')dr+=Math.abs(h.amount);});let prof=calcPLData(history).net;let millsToday=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='MILLS')millsToday+=h.amount;});let tiles=[{id:'secSale',e:'🛒',t:'Sales Today',v:'$'+salesToday.toFixed(2),s:'Click → Sale'},{id:'secCapital',e:'💵',t:'Cash',v:'$'+wallet.cash.toFixed(2),s:'Wallets'},{id:'secCapital',e:'🏦',t:'Bank',v:'$'+wallet.bank.toFixed(2),s:'Wallets'},{id:'secStock',e:'📦',t:'Stock',v:sq+' items',s:'Cost $'+sv.toFixed(2)},{id:'secCredit',e:'📒',t:'Customer Owes You',v:'$'+ct.toFixed(2),s:credits.length+' people'},{id:'secDrawExp',e:'🧾',t:'Expenses Today',v:'$'+ex.toFixed(2),s:'Shop'},{id:'secDrawExp',e:'💰',t:'Drawings Today',v:'$'+dr.toFixed(2),s:'You took'},{id:'secCoco',e:'🥥',t:'Coco Stock',v:(wallet.g1+wallet.g2)+' coco',s:cocoKg().toFixed(2)+' kg'},{id:'secCoco',e:'🏭',t:'Coco Mill Cash Today',v:'$'+millsToday.toFixed(2),s:'Auto → Cash'},{id:'secPL',e:'📈',t:'Real Profit (All)',v:'$'+prof.toFixed(2),s:prof>=0?'✅ Profit':'❌ Loss'}];document.getElementById('dashGrid').innerHTML=tiles.map(t=>`<div class="dcard" onclick="openSection('${t.id}')"><span style="font-size:22px">${t.e}</span><b>${t.v}</b><span>${t.t}</span><br><small>${t.s}</small></div>`).join('');}
 function openSection(id){if(isStaff() && !['secSale','secStock','secLedger','secCredit'].includes(id)){alert('Staff can only open Sale, Stock, Ledger, Credit bro!');return;}document.querySelectorAll('.accSec').forEach(s=>s.classList.add('hidden'));document.querySelectorAll('.accHead').forEach(h=>h.classList.remove('active'));let el=document.getElementById(id);if(el)el.classList.remove('hidden');let hd=document.querySelector(`.accHead[data-sec="${id}"]`);if(hd)hd.classList.add('active');if(el)el.scrollIntoView({behavior:'smooth'});if(id==='secLedger' && isStaff()) renderStaffLedger();}
-function renderNotes(){let el=document.getElementById('notepadList');if(!el) return;if(notes.length===0)el.innerHTML='<div class="small" style="color:#000">No notes - All change paid!</div>';else el.innerHTML=notes.map((n,i)=>`<div class="noteItem"><b>${n.text}</b><br><small>${n.time} - ${n.by}</small><br><button onclick="payNote(${i})" style="width:auto;padding:6px;background:green;color:#fff">✅ Paid</button> <button onclick="deleteNote(${i})" style="width:auto;padding:6px;background:#ff3b30;color:#fff">🗑️ Delete</button></div>`).join('');}
-function addNoteManual(){let t=document.getElementById('noteText').value.trim();if(!t){alert('Write note');return;}notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});save();renderNotes();document.getElementById('noteText').value='';}
-function addNoteAuto(t){notes.unshift({text:t,time:nowStr(),by:currentRole.toUpperCase()});save();renderNotes();}
-function payNote(i){notes.splice(i,1);save();renderNotes();}
-function deleteNote(i){notes.splice(i,1);save();renderNotes();}
-function filterSaleList(){
+// === NOTEPAD - SIMPLE - ONLY 2 JOBS ===
+function renderNotes(){
+  var html = '';
+  if(!notes || notes.length===0){
+    html = '<div style="color:#000">No notes - All change paid!</div>';
+  } else {
+    for(var i=0;i<notes.length;i++){
+      html += '<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+    }
+  }
+  var a=document.getElementById('notepadList');
+  if(a) a.innerHTML=html;
+  var b=document.getElementById('np_list');
+  if(b) b.innerHTML=html;
+}
+
+function addNoteManual(){
+  // Read BOTH boxes - you use NEW box!
+  var el1=document.getElementById('noteText');
+  var el2=document.getElementById('np_input');
+  var t='';
+  if(el2 && el2.value.trim()) t=el2.value.trim();
+  else if(el1 && el1.value.trim()) t=el1.value.trim();
+  if(!t){ alert('Write note'); return; }
+  notes.unshift({text:t, time:nowStr(), by:currentRole.toUpperCase()});
+  renderNotes();
+  save();
+  if(el1) el1.value='';
+  if(el2) el2.value='';
+}
+
+function addNoteAuto(t){
+  notes.unshift({text:t, time:nowStr(), by:currentRole.toUpperCase()});
+  renderNotes();
+  save();
+}
+
+function payNote(i){
+  notes.splice(i,1);
+  renderNotes();
+  save();
+}
+
+// Make NEW button use SAME manual!
+try{ var _b=document.getElementById('np_add'); if(_b) _b.onclick=addNoteManual; }catch(e){}    
+    
+  function filterSaleList(){
   let q=document.getElementById('searchItem').value.toLowerCase(),
   sel=document.getElementById('s_item');
   let saved = sel.value; // REMEMBER what you picked
@@ -3339,150 +3380,6 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   console.log('COMBINED MERGE + NET ON - SAME ITEM ADDS UP MINUS RETURNS');
 })();
 </script>
-<script>
-// NOTEPAD V6 SINGLE - COMBINED - SHOW FIX INSIDE - 1 COPY ONLY BRO - FIXED INSIDE BRO
-(function(){
-  if(window._notepadV6) return; window._notepadV6=true;
-  var CLOUD_REF='shop_new_notepad';
-  function saveCloud(l){ try{ if(window.firebase) firebase.database().ref(CLOUD_REF).set({notes:l,updatedAt:Date.now()}); }catch(e){} }
-  function loadCloud(cb){ try{ if(!window.firebase){ if(cb) cb([]); return; } firebase.database().ref(CLOUD_REF).once('value').then(function(s){ var v=s.val(); var l=(v&&v.notes)?v.notes:(Array.isArray(v)?v:[]); if(cb) cb(l); }).catch(function(){ if(cb) cb([]); }); }catch(e){ if(cb) cb([]); } }
-  function isLoggedIn(){
-    try{
-      var pwd = document.querySelector('input[type="password"]');
-      if(pwd && pwd.offsetParent!==null) return false;
-      var btns = document.querySelectorAll('button');
-      for(var j=0;j<btns.length;j++){
-        if(btns[j].offsetParent!==null && (btns[j].innerText||'').trim().toLowerCase()==='login') return false;
-      }
-      var all = document.querySelectorAll('div, h1, h2, h3, p, b');
-      for(var i=0;i<all.length;i++){
-        var el = all[i];
-        if(el.offsetParent===null) continue;
-        if((el.innerText||'').trim()==='ETANETI, MEERE, KOUTE'){
-          if(!el.closest('#newNotepadBox')) return false;
-        }
-      }
-      return true;
-    }catch(e){ return false; }
-  }
-  // FIXED INSIDE BRO: Find Customer Name box correctly bro - was "Who owes" bro, real placeholder is "Customer Name" bro
-  function findNameBox(){
-    var n = document.getElementById('custName') || document.getElementById('customerName') || document.getElementById('c_name');
-    if(n) return n;
-    var sels = ['input[placeholder*="Customer Name"]','input[placeholder*="Customer"]','input[placeholder*="Who owes"]','input[placeholder*="Name"]'];
-    for(var i=0;i<sels.length;i++){ var el=document.querySelector(sels[i]); if(el) return el; }
-    // Fallback bro: input just above CHECKOUT button bro - that's "Me" in photo bro
-    var btns=document.querySelectorAll('button');
-    for(var j=0;j<btns.length;j++){
-      if((btns[j].innerText||'').toLowerCase().indexOf('checkout')!==-1){
-        var prev=btns[j].previousElementSibling;
-        while(prev && prev.tagName!=='INPUT') prev=prev.previousElementSibling;
-        if(prev) return prev;
-        break;
-      }
-    }
-    return null;
-  }
-  function build(){
-    if(document.getElementById('newNotepadBox')) return;
-    var box=document.createElement('div'); box.id='newNotepadBox';
-    box.style.cssText='border:2px solid #1565c0;border-radius:10px;padding:12px;margin:12px 0;background:#e3f2fd;text-align:center;display:none;';
-    box.innerHTML='<b>📝 NEW NOTEPAD - CLOUD - Seen by BOTH</b><br><input id="np_input" placeholder="Type note here bro..." style="width:90%;padding:12px;font-size:16px;"><br><span id="np_draft" style="font-size:11px;color:#888;"></span><br><br><button id="np_add" style="background:#1565c0;color:#fff;padding:12px 20px;font-weight:bold;border:none;border-radius:8px;">+ ADD NOTE</button><br><span id="np_msg" style="font-size:12px;color:green;"></span><br><br><div id="np_list" style="text-align:left;"></div>';
-    var m=document.getElementById('mainApp'); if(m) m.appendChild(box); else document.body.appendChild(box);
-    document.getElementById('np_add').onclick=addNote;
-    var inp=document.getElementById('np_input');
-    var _autoT=null;
-    inp.addEventListener('input', function(){
-      var d=document.getElementById('np_draft'); if(d) d.innerText='💾 Typing... auto save in 1.5 sec bro';
-      clearTimeout(_autoT);
-      _autoT=setTimeout(function(){ var v=inp.value.trim(); if(v) addNote(); }, 1500);
-    });
-    inp.addEventListener('keypress',function(e){ if(e.key==='Enter') addNote(); });
-    checkLogin();
-  }
-  function addNote(){
-    var inp=document.getElementById('np_input'); var txt=inp?inp.value.trim():'';
-    if(!txt){ return; }
-    loadCloud(function(l){
-      if(l.length && l[0].text===txt){ if(inp) inp.value=''; return; }
-      var dateStr = window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
-      l.unshift({text:txt,date:dateStr}); saveCloud(l); window._cloudNotes=l;
-      if(inp) inp.value='';
-      var d=document.getElementById('np_draft'); if(d) d.innerText='';
-      var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved to CLOUD bro: '+txt;
-      renderList(l);
-    });
-  }
-  function renderList(l){
-    var d=document.getElementById('np_list'); if(!d) return;
-    // FIXED INSIDE BRO: Removed early-return that blocked Delete / Add refresh bro when input was focused bro
-    if(!l) l=window._cloudNotes||[];
-    if(!l.length){ d.innerHTML='<div style="color:#999;text-align:center;">No notes - All change paid!</div>'; return; }
-    var h=''; l.forEach(function(n,idx){ h+='<div style="background:#fff;padding:10px;margin:6px 0;border-radius:8px;"><input id="np_edit_'+idx+'" value="'+(n.text||'').replace(/"/g,'&quot;')+'" style="width:100%;padding:10px;"><br><span style="font-size:11px;">'+(n.date||'')+'</span><br><button onclick="window._delCloudNote('+idx+')" style="background:#d32f2f;color:#fff;border:none;padding:6px 12px;border-radius:6px;">Delete</button></div>'; });
-    d.innerHTML=h;
-    l.forEach(function(n,idx){ var ei=document.getElementById('np_edit_'+idx); if(!ei) return; var tm=null; ei.addEventListener('input',function(){ clearTimeout(tm); tm=setTimeout(function(){ loadCloud(function(cur){ if(cur[idx]){ cur[idx].text=ei.value; cur[idx].date=new Date().toLocaleString()+' (edited)'; saveCloud(cur); window._cloudNotes=cur; } }); },600); }); });
-  }
-  // FIXED INSIDE BRO: Delete now blurs focus + forces render bro, so it stays deleted bro
-  window._delCloudNote=function(i){ if(!confirm('Delete?')) return; try{ if(document.activeElement) document.activeElement.blur(); }catch(e){} loadCloud(function(l){ l.splice(i,1); saveCloud(l); window._cloudNotes=l; renderList(l); }); };
-  function checkLogin(){
-    var b=document.getElementById('newNotepadBox'); if(!b) return;
-    if(isLoggedIn()){
-      b.style.display='block';
-      if(!window._npLoaded){ window._npLoaded=true; loadCloud(function(l){ window._cloudNotes=l; renderList(l); }); }
-    } else { b.style.display='none'; }
-  }
-      function addOwe(ch,name,tot,giv){
-    if(!ch||ch<=0.009) return;
-    var _key=ch.toFixed(2)+'|'+(name||'').toLowerCase()+'|'+tot.toFixed(2);
-    if(window._lastOweKey===_key && (Date.now()-window._lastOweTime)<10000) return;
-    window._lastOweKey=_key; window._lastOweTime=Date.now();
-    var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
-    var cust=(name||'').trim()||'Customer - NO NAME';
-    var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
-    var item={text:txt,date:d};
-    // 1. SAVE LOCALLY FIRST - works offline, never lost
-    try{
-      var q=JSON.parse(localStorage.getItem('terikano_owe_queue')||'[]');
-      q.unshift(item); localStorage.setItem('terikano_owe_queue', JSON.stringify(q));
-      // Also to old notes, so both Notepads show it
-      try{ if(typeof notes!=='undefined'){ notes.unshift({text:txt,time:d,by:'OWNER'}); if(window.save) window.save(); if(window.renderNotes) window.renderNotes(); } }catch(e){}
-    }catch(e){}
-    // 2. Try Cloud, if offline it stays in queue, flushed later
-    try{
-      loadCloud(function(l){
-        if(l.length&&l[0].text===txt) return;
-        l.unshift(item); saveCloud(l);
-        try{ window._cloudNotes=l; renderList(l); }catch(e){}
-        setTimeout(function(){ alert('✅ AUTO SAVED TO CLOUD NOTEPAD bro!\n\n'+txt); },800);
-      });
-    }catch(e){}
-  }
-
-    function findNC(){ var a=document.querySelectorAll('input[type="checkbox"]'); for(var i=0;i<a.length;i++){ var pt=(a[i].parentNode?a[i].parentNode.innerText||'':'')+' '+(a[i].closest('div')?a[i].closest('div').innerText||'':''); if(pt.toLowerCase().indexOf('no coins')!==-1) return a[i]; } return null; }  document.addEventListener('click',function(e){
-    var btn=e.target.closest?e.target.closest('button'):null; if(!btn) return;
-    if((btn.innerText||'').toLowerCase().indexOf('checkout')===-1) return;
-    var cb=findNC(); if(!cb||!cb.checked) return;
-    // FIXED: NO _oweBusy 5 sec block - 2nd sale in 5 sec was blocked before
-    // Only block double-click on SAME click (500ms), not 2nd sale
-    var _now = Date.now();
-    if(window._lastCheckoutAt && (_now - window._lastCheckoutAt) < 500) return;
-    window._lastCheckoutAt = _now;
-    var bt=document.body.innerText||''; var tot=0,ch=0,giv=0,nm='';
-    var mt=bt.match(/Cart Total:\s*\$?([\d,]+\.\d{2})/); if(mt) tot=parseFloat(mt[1].replace(/,/g,''));
-    var mc=bt.match(/Change:\s*\$?([\d,]+\.\d{2})/); if(mc) ch=parseFloat(mc[1].replace(/,/g,''));
-    // FIXED INSIDE BRO: Use findNameBox() bro - reads "Me" from Customer Name box bro, no prompt bro
-    var ni=findNameBox(); if(ni) nm=ni.value;
-    var ci=document.querySelector('input[placeholder*="10.00"]'); if(ci) giv=parseFloat(ci.value||'0')||0;
-    if((!ch||ch===0)&&giv>0&&tot>0) ch=giv-tot;
-    if(ch<=0) return;
-    if(!nm.trim()){ var ask=prompt('No coins bro - Who do we owe $'+ch.toFixed(2)+' to?'); if(ask) nm=ask; }
-    addOwe(ch,nm,tot,giv);
-  },true);
-  setTimeout(build,1500);
-  setInterval(function(){ var b=document.getElementById('newNotepadBox'); if(!b) build(); else checkLogin(); }, 1000);
-  console.log('NOTEPAD V6 SINGLE COMBINED - SHOW FIX INSIDE - FIXED INSIDE');
-})();
-</script>
   <script>
 // BRO-FIX-FLICKER-FINAL-ONE - ONLY THIS ONE BRO
 (function(){
@@ -4272,30 +4169,6 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     if(e.target && e.target.type==='date') e.target.dataset.userSet='1';
   });
 })();
-function moveCashToBank(){
-  let a=parseFloat(document.getElementById('moveAmt').value)||0;
-  if(a<=0){ alert('Enter Amount'); return; }
-  let c=(window.wallet&&window.wallet.cash)||0;
-  if(a>c){ alert('Not enough Cash - Cash is $'+c.toFixed(2)); return; }
-  window.wallet.cash=c-a;
-  window.wallet.bank=(window.wallet.bank||0)+a;
-  try{ addHist('TRANSFER','Cash → Bank',a); }catch(e){}
-  try{ updateWallet(); }catch(e){}
-  try{ save(); }catch(e){}
-  alert('Moved $'+a+' Cash → Bank');
-}
-function moveBankToCash(){
-  let a=parseFloat(document.getElementById('moveAmt').value)||0;
-  if(a<=0){ alert('Enter Amount'); return; }
-  let b=(window.wallet&&window.wallet.bank)||0;
-  if(a>b){ alert('Not enough Bank - Bank is $'+b.toFixed(2)); return; }
-  window.wallet.bank=b-a;
-  window.wallet.cash=(window.wallet.cash||0)+a;
-  try{ addHist('TRANSFER','Bank → Cash',a); }catch(e){}
-  try{ updateWallet(); }catch(e){}
-  try{ save(); }catch(e){}
-  alert('Moved $'+a+' Bank → Cash');
-}
 </script>
 <script>
 // BRO-FINAL-RETURN-DECIMAL + MOI-URA-NO-FLICKER - MUST BE VERY LAST BRO
@@ -5436,5 +5309,196 @@ function moveBankToCash(){
   startGuard();
 })();
 </script>
+ <script>
+// === NOTEPAD FINAL ONE - ALL IN ONE - NOTE ONLY ===
+(function(){
+  if(window._NOTEPAD_FINAL_ONE) return; window._NOTEPAD_FINAL_ONE = true;
+
+  // --- Cloud direct ---
+  function cloudSet(list){
+    try{ if(window.firebase) firebase.database().ref('shop_new_notepad').set({notes:list, updatedAt:Date.now()}); }catch(e){}
+    try{ if(window.firebase) firebase.database().ref('shop_notes_backup').set({notes:list, updatedAt:Date.now()}); }catch(e){}
+  }
+  function savePhone(){
+    try{ var s=JSON.stringify(notes); localStorage.setItem('myNotes',s); localStorage.setItem('myNotes_PROTECT',s); localStorage.setItem('terikano_notes_backup',s); }catch(e){}
+    try{ window._cloudNotes = notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+    try{ localStorage.setItem('myDeletedNotes', JSON.stringify(window._deletedTexts||[])); }catch(e){}
+  }
+  function clearQueue(txt){
+    try{ localStorage.setItem('terikano_owe_queue','[]'); }catch(e){}
+    try{ window._cloudNotes = (window._cloudNotes||[]).filter(function(n){ return (n.text||'') !== txt; }); }catch(e){}
+  }
+  function getPhoneNotes(){
+    var keys=['myNotes_PROTECT','myNotes','terikano_notes_backup'];
+    for(var k=0;k<keys.length;k++){
+      try{ var s=localStorage.getItem(keys[k]); if(!s) continue; var l=JSON.parse(s); if(l&&l.length>0) return l; }catch(e){}
+    }
+    return null;
+  }
+  function restore(){
+    try{
+      if(window.notes && window.notes.length>0) return;
+      var l=getPhoneNotes(); if(!l) return;
+      if(window._deletedTexts && window._deletedTexts.length) l=l.filter(function(n){ return window._deletedTexts.indexOf((n.text||n))===-1; });
+      if(!l.length) return;
+      window.notes=l.map(function(n){ if(typeof n==='string') return {text:n,time:''}; return {text:n.text||'', time:n.time||n.date||'', by:n.by||''}; });
+      try{ window._cloudNotes=window.notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
+      try{ window.renderNotes(); }catch(e){}
+    }catch(e){}
+  }
+
+  // --- NO 3x / NO 2x ---
+  var _lastOweAmt=0,_lastOweT=0;
+  function isDupOwe(txt){
+    if((txt||'').indexOf('OWE')===-1) return false;
+    var m=(txt||'').match(/OWE(?: CHANGE)? \$([\d\.]+)/);
+    var amt=m?parseFloat(m[1]):0; var now=Date.now();
+    if(amt && amt===_lastOweAmt && (now-_lastOweT)<8000) return true;
+    if(amt){ _lastOweAmt=amt; _lastOweT=now; }
+    return false;
+  }
+
+  // --- RENDER - NO FLICKER + DEDUPE ---
+  var _lastHTML='';
+  window.renderNotes=function(){
+    try{
+      var seen={}; var clean=[];
+      (notes||[]).forEach(function(n){
+        var txt=n.text||''; var m=txt.match(/OWE(?: CHANGE)? \$([\d\.]+)/);
+        if(m){ var key=m[1]+'|'+(n.time||'').slice(0,16); if(seen[key]) return; seen[key]=true; }
+        clean.push(n);
+      });
+      if(clean.length!==notes.length){ notes=clean; savePhone(); }
+    }catch(e){}
+    var html='';
+    if(!notes||notes.length===0){ html='<div style="color:#000">No notes - All change paid!</div>'; }
+    else{
+      for(var i=0;i<notes.length;i++){
+        html+='<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
+      }
+    }
+    if(html===_lastHTML) return; // NO FLICKER - same = don't redraw!
+    _lastHTML=html;
+    // If empty + offline, try restore first!
+    if((!notes||!notes.length) && !navigator.onLine){ restore(); if(window.notes&&window.notes.length>0) return; }
+    var a=document.getElementById('notepadList'); if(a) a.innerHTML=html;
+    var b=document.getElementById('np_list'); if(b) b.innerHTML=html;
+  };
+  window.renderList=function(l){ window.renderNotes(); };
+
+  window.addNoteAuto=function(t){
+    var txt=(t||'').trim(); if(!txt) return;
+    if(isDupOwe(txt)) return;
+    try{ window._deletedTexts=(window._deletedTexts||[]).filter(function(x){ return x!==txt; }); }catch(e){}
+    try{ notes.unshift({text:txt, time:nowStr(), by:currentRole.toUpperCase()}); }catch(e){}
+    window.renderNotes(); savePhone(); cloudSet(window._cloudNotes||[]);
+    try{ if(typeof saveNowBro==='function') saveNowBro(); }catch(e){}
+  };
+  window.addNoteManual=function(){
+    var el1=document.getElementById('noteText'); var el2=document.getElementById('np_input');
+    var t=''; if(el2&&el2.value.trim()) t=el2.value.trim(); else if(el1&&el1.value.trim()) t=el1.value.trim();
+    if(!t){ alert('Write note'); return; }
+    window.addNoteAuto(t);
+    if(el1) el1.value=''; if(el2) el2.value='';
+    var m=document.getElementById('np_msg'); if(m) m.innerText='✅ Saved bro: '+t;
+  };
+  window.addNote=window.addNoteManual;
+
+  window.addOwe=function(ch,name,tot,giv){
+    if(!ch||ch<=0.009) return;
+    var now=Date.now();
+    if(ch===window._lastAddOweAmt && tot===window._lastAddOweTot && (now-window._lastAddOweT)<8000) return;
+    window._lastAddOweAmt=ch; window._lastAddOweTot=tot; window._lastAddOweT=now;
+    var d=window.manualDate ? window.manualDate+' '+new Date().toLocaleTimeString() : new Date().toLocaleString();
+    var cust=(name||'').trim()||'Customer - NO NAME';
+    var txt='💰 OWE CHANGE $'+ch.toFixed(2)+' to '+cust+' - '+d+' - Sale $'+tot.toFixed(2)+', Paid $'+giv.toFixed(2)+' - NO COINS';
+    window.addNoteAuto(txt);
+  };
+
+  window.deleteNote=function(i){
+    if(!confirm('Delete this note?')) return;
+    var txt=notes[i]?notes[i].text:'';
+    try{ window._deletedTexts=window._deletedTexts||[]; if(txt) window._deletedTexts.push(txt); }catch(e){}
+    try{ notes.splice(i,1); }catch(e){}
+    _lastHTML=''; // Force redraw after delete!
+    window.renderNotes(); savePhone(); clearQueue(txt); cloudSet(window._cloudNotes||[]);
+    [800,2000,5000].forEach(function(ms){
+      setTimeout(function(){
+        var before=notes.length;
+        notes=notes.filter(function(n){ return (window._deletedTexts||[]).indexOf(n.text)===-1; });
+        if(notes.length!==before){ _lastHTML=''; window.renderNotes(); savePhone(); clearQueue(txt); cloudSet(window._cloudNotes||[]); }
+      }, ms);
+    });
+  };
+  window.payNote=window.deleteNote;
+  window._delCloudNote=window.deleteNote;
+
+  // --- BUILD BOX ONCE ---
+  function build(){
+    if(document.getElementById('newNotepadBox')) return;
+    var box=document.createElement('div'); box.id='newNotepadBox';
+    box.style.cssText='border:2px solid #1565c0;border-radius:10px;padding:12px;margin:12px 0;background:#e3f2fd;text-align:center;';
+    box.innerHTML='<b>📝 NEW NOTEPAD - CLOUD - Seen by BOTH</b><br><input id="np_input" placeholder="Type note here bro..." style="width:90%;padding:12px;font-size:16px;"><br><span id="np_draft" style="font-size:11px;color:#888;"></span><br><br><button id="np_add" style="background:#1565c0;color:#fff;padding:12px 20px;font-weight:bold;border:none;border-radius:8px;">+ ADD NOTE</button><br><span id="np_msg" style="font-size:12px;color:green;"></span><br><br><div id="np_list" style="text-align:left;"></div>';
+    var m=document.getElementById('mainApp'); if(m) m.appendChild(box); else document.body.appendChild(box);
+    var btn=document.getElementById('np_add'); if(btn) btn.onclick=function(){ window.addNoteManual(); };
+    var inp=document.getElementById('np_input'); if(inp) inp.addEventListener('keypress',function(e){ if(e.key==='Enter') window.addNoteManual(); });
+    try{ window.renderNotes(); }catch(e){}
+  }
+
+  setTimeout(build,500); setTimeout(build,2000);
+  [500,1500,3000,5000,8000,12000].forEach(function(ms){ setTimeout(restore,ms); });
+  setInterval(function(){ // SYNC ONLINE -> PHONE
+    try{ if(window.notes&&window.notes.length) savePhone(); }catch(e){}
+  }, 3000);
+  try{ window.renderNotes(); }catch(e){}
+})();
+</script>
+  <script>
+// === FIX NAME - ONE ONLY - USES NANA BOX IN PHOTO ===
+(function(){
+  if(window._FIX_NAME_ONE) return; window._FIX_NAME_ONE = true;
+  window._lastCustName = '';
+
+  function findCustBox(){
+    // 1. THE box in photo: Placeholder "Type Customer Name..."
+    var all = document.querySelectorAll('input');
+    for(var i=0;i<all.length;i++){
+      var ph = (all[i].placeholder||'').toLowerCase();
+      if(ph.indexOf('type customer name')!==-1) return all[i];
+    }
+    // 2. Any placeholder with customer name
+    for(var j=0;j<all.length;j++){
+      var ph2 = (all[j].placeholder||'').toLowerCase();
+      var id2 = (all[j].id||'').toLowerCase();
+      if(ph2.indexOf('customer name')!==-1 || ph2.indexOf('customer')!==-1 || id2.indexOf('cust')!==-1) return all[j];
+    }
+    // 3. By ID
+    return document.getElementById('custName')||document.getElementById('customerName')||document.getElementById('c_name')||null;
+  }
+  window.findNameBox = findCustBox;
+
+  // Remember name when you TYPE it, before Checkout clears it!
+  document.addEventListener('input', function(e){
+    var t = e.target;
+    if(!t || t.tagName!=='INPUT') return;
+    var box = findCustBox();
+    if(box && t===box && t.value.trim()) window._lastCustName = t.value.trim();
+  }, true);
+
+  // Wrap addOwe ONCE - use base version, not stacked wrappers!
+  var _base = window._baseAddOwe || window.addOwe;
+  window._baseAddOwe = _base;
+  window.addOwe = function(ch, name, tot, giv){
+    var nm = (name||'').trim();
+    if(!nm || nm==='Walk-in' || nm==='Unknown' || nm==='Customer - NO NAME'){
+      var b = findCustBox();
+      if(b && b.value.trim()) nm = b.value.trim();
+      else if(window._lastCustName) nm = window._lastCustName;
+    }
+    if(!nm) nm = 'Customer - NO NAME';
+    return _base(ch, nm, tot, giv);
+  };
+})();
+</script>
 </body>
-  </html>
+</html>
