@@ -4279,23 +4279,7 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   function clearNotepad(){ return; }
   window.clearNotepad = clearNotepad;
 })();
-      Object.keys(localStorage).forEach(function(k){ if(/notepad|note|memo/i.test(k)){ localStorage.removeItem(k); } });
-      document.querySelectorAll('[id*="Notepad"], [id*="notepad"], [id*="Note"], [id*="note"], [class*="notepad"], [class*="Notepad"]').forEach(function(el){
-        var t = el.innerText || '';
-        if(/Notepad|No Coins|Change/i.test(t)){
-          if(el.children.length > 0 && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA'){ el.innerHTML = el.innerHTML.replace(/\$\d+\.\d{2}/g, '$0.00'); }
-          if(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') el.value = '';
-        }
-      });
-    }catch(e){}
-  }
-  document.addEventListener('click', function(e){
-    var btn = e.target.closest ? e.target.closest('button') : null;
-    if(!btn) return; var txt = (btn.innerText || '').toUpperCase();
-    if(/CLEAR DATA|CLEAR ALL|RESET|CLEAR/.test(txt)){ setTimeout(clearNotepad, 500); }
-  }, true);
-})();
-
+      
 // 1D. FILTER BRO - SEPARATE DROPDOWN BRO ✅ - FIXED BRO - NO EMPTY BRO
 // Pay Credit With bro, DON'T TOUCH bro ❌ - New "Filter History" bro, ONLY for filter bro ✅
 (function(){
