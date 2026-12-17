@@ -5168,6 +5168,9 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   var _lastHTML='';
   window.renderNotes=function(){
     try{
+      if(!notes||!notes.length){ if(typeof restore==='function') restore(); }
+    }catch(e){}
+    try{
       var seen={}; var clean=[];
       (notes||[]).forEach(function(n){
         var txt=n.text||''; var m=txt.match(/OWE(?: CHANGE)? \$([\d\.]+)/);
@@ -5183,7 +5186,8 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
         html+='<div style="background:#FFCC00;padding:10px;margin:6px 0;border-radius:8px;color:#000"><b>'+notes[i].text+'</b><br><small>'+(notes[i].time||'')+'</small><br><button onclick="deleteNote('+i+')" style="background:#ff3b30;color:#fff;padding:6px">🗑️ Delete</button></div>';
       }
     }
-    if(html===_lastHTML) return; // NO FLICKER - same = don't redraw!
+    var box=document.getElementById('notepadList');
+    if(html===_lastHTML && box && box.innerHTML===html) return;
     _lastHTML=html;
     // If empty + offline, try restore first!
     if((!notes||!notes.length) && !navigator.onLine){ restore(); if(window.notes&&window.notes.length>0) return; }
