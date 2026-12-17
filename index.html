@@ -4276,13 +4276,9 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
 // 1C. NOTEPAD CLEAR BRO ✅
 (function(){
   if(window._notepadClear) return; window._notepadClear = true;
-  function clearNotepad(){
-    try{
-      ['notepad','notes','note','memo','notepadItems','notepadData','changeNotepad'].forEach(function(k){
-        if(Array.isArray(window[k])) window[k].length = 0;
-        if(typeof window[k] === 'string') window[k] = '';
-        if(typeof window[k] === 'number') window[k] = 0;
-      });
+  function clearNotepad(){ return; }
+  window.clearNotepad = clearNotepad;
+})();
       Object.keys(localStorage).forEach(function(k){ if(/notepad|note|memo/i.test(k)){ localStorage.removeItem(k); } });
       document.querySelectorAll('[id*="Notepad"], [id*="notepad"], [id*="Note"], [id*="note"], [class*="notepad"], [class*="Notepad"]').forEach(function(el){
         var t = el.innerText || '';
