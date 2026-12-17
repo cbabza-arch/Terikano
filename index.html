@@ -2585,7 +2585,7 @@ window.applyCloudData=function(d){
     if(d.credits) try{ credits=d.credits; }catch(e){}
     if(d.debits) try{ debits=d.debits; }catch(e){}
     if(d.history) try{ history=d.history; }catch(e){}
-    if(d.notes!==undefined) try{ notes=d.notes; }catch(e){}
+    if(d.notes&&d.notes.length) try{ notes=d.notes; }catch(e){}
     if(d.purchaseLog) window.purchaseLog=d.purchaseLog;
     try{ if(stock&&stock.length) localStorage.setItem('terikano_stock_backup',JSON.stringify(stock)); }catch(e){}
     try{ if(credits&&credits.length) localStorage.setItem('terikano_credits',JSON.stringify(credits)); }catch(e){}
@@ -5143,11 +5143,11 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   }
   function restore(){
     try{
-      if(window.notes && window.notes.length>0) return;
+      if(notes && notes.length>0) return;
       var l=getPhoneNotes(); if(!l) return;
       if(window._deletedTexts && window._deletedTexts.length) l=l.filter(function(n){ return window._deletedTexts.indexOf((n.text||n))===-1; });
       if(!l.length) return;
-      window.notes=l.map(function(n){ if(typeof n==='string') return {text:n,time:''}; return {text:n.text||'', time:n.time||n.date||'', by:n.by||''}; });
+      notes=l.map(function(n){ if(typeof n==='string') return {text:n,time:''}; return {text:n.text||'', time:n.time||n.date||'', by:n.by||''}; }); window.notes=notes;
       try{ window._cloudNotes=window.notes.map(function(n){ return {text:n.text, date:n.time||''}; }); }catch(e){}
       try{ window.renderNotes(); }catch(e){}
     }catch(e){}
