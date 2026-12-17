@@ -368,7 +368,7 @@ document.getElementById('p_sell').addEventListener('input',function(){this.datas
 let pItemEl=document.getElementById('p_item')||document.getElementById('p_name')||document.getElementById('purItem');
 if(pItemEl){pItemEl.addEventListener('change',function(){let s=document.getElementById('p_sell');s.dataset.overridden='0';s.value='';});}function clearSupplier(){document.getElementById('p_supplier').value='';alert('Supplier Cleared - Type new Supplier now!');}
 function showDebitBox(){document.getElementById('debitBox').classList.toggle('hidden',document.getElementById('p_pay').value!=='debit');}
-function addPurchase(){let n=document.getElementById('p_name').value.trim(),c=parseFloat(document.getElementById('p_cost').value)||0,s=parseFloat(document.getElementById('p_sell').value)||0,q=parseInt(document.getElementById('p_qty').value)||0,e=document.getElementById('p_exp').value||'',pay=document.getElementById('p_pay').value,supp=document.getElementById('p_supplier').value.trim()||'Unknown Supplier';if(!n||c<=0||s<=0||q<=0){alert('Fill all');return;}let tot=c*q;if(pay==='debit'){debits.push({supplier:supp,item:n,amount:tot,qty:q});addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp,tot);}else{if(wallet[pay]<tot){alert('Not enough '+pay);return;}wallet[pay]-=tot;addHist('PURCHASE','Bought '+q+' x '+n+' from '+supp+' paid '+pay.toUpperCase(),-tot);}let f=stock.find(x=>x.name.toLowerCase()===n.toLowerCase());if(f){f.cost=c;f.sell=s;f.qty+=q;if(e)f.exp=e;}else stock.push({name:n,cost:c,sell:s,qty:q,exp:e,clearPrice:0});save();render();updateWallet();document.getElementById('p_name').value='';document.getElementById('p_cost').value='';document.getElementById('p_sell').value='';document.getElementById('p_sell').dataset.overridden='';document.getElementById('p_qty').value='1';document.getElementById('p_exp').value='';document.getElementById('p_pay').value='cash';showDebitBox();alert('Added! Supplier '+supp+' KEPT - Ready for next item from same supplier!');}
+function addPurchase(){let n=document.getElementById('p_name').value.trim(),c=parseFloat(document.getElementById('p_cost').value)||0,s=parseFloat(document.getElementById('p_sell').value)||0,q=parseInt(document.getElementById('p_qty').value)||0,e=document.getElementById('p_exp').value||'',pay=document.getElementById('p_pay').value,suppEl=document.getElementById('p_supplier')||document.getElementById('supplierName'),supp=(suppEl&&suppEl.value?suppEl.value.trim():'')||'Unknown Supplier';if(!n||c<=0||s<=0||q<=0){alert('Fill all');return;}let rawTot=c*q;let tot=window.round5?window.round5(rawTot):rawTot;if(pay==='debit'){debits.push({supplier:supp,item:n,amount:tot,qty:q});addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp,tot);}else{if(wallet[pay]<tot){alert('Not enough '+pay+' - Need $'+tot.toFixed(2));return;}wallet[pay]-=tot;addHist('PURCHASE','Bought '+q+' x '+n+' from '+supp+' paid '+pay.toUpperCase(),-tot);}let f=stock.find(x=>x.name.toLowerCase()===n.toLowerCase());if(f){f.cost=c;f.sell=s;f.qty+=q;if(e)f.exp=e;}else stock.push({name:n,cost:c,sell:s,qty:q,exp:e,clearPrice:0});let ex=purchaseLog.find(x=>(x.name||x.item||'').toLowerCase()===n.toLowerCase());if(ex){ex.qty=(Number(ex.qty)||0)+q;ex.cost=c;ex.sell=s;ex.total=ex.qty*c;ex.pay=pay;ex.supplier=supp;purchaseLog.splice(purchaseLog.indexOf(ex),1);purchaseLog.unshift(ex);}else purchaseLog.unshift({id:Date.now(),name:n,item:n,cost:c,sell:s,qty:q,total:tot,pay:pay,supplier:supp,date:new Date().toLocaleDateString(),time:new Date().toLocaleString(),exp:e});save();render();updateWallet();document.getElementById('p_name').value='';document.getElementById('p_cost').value='';document.getElementById('p_sell').value='';document.getElementById('p_sell').dataset.overridden='';document.getElementById('p_qty').value='1';document.getElementById('p_exp').value='';document.getElementById('p_pay').value='cash';showDebitBox();alert('Added! Supplier '+supp+' KEPT - Ready for next item from same supplier!');}
 function payDebit(i){let d=debits[i],w=document.getElementById('debitPayWith').value;if(wallet[w]<d.amount){alert('Not enough');return;}wallet[w]-=d.amount;addHist('DEBIT PAID','Paid '+d.supplier+' for '+d.item+' via '+w.toUpperCase(),-d.amount);debits.splice(i,1);save();render();updateWallet();renderHist();renderLedger();fillPersonList();}
 function fillSale(){let sel=document.getElementById('s_item'),it=stock.find(x=>x.name===sel.value);if(it){let p=(it.clearPrice>0)?it.clearPrice:it.sell;document.getElementById('s_price').value=p.toFixed(2);document.getElementById('saleClearanceHint').innerText=it.clearPrice>0?'🏷️ CLEARANCE! Was $'+it.sell.toFixed(2)+' NOW $'+it.clearPrice.toFixed(2):'';if(it.qty<=0){document.getElementById('outOfStockWarn').classList.remove('hidden');}else document.getElementById('outOfStockWarn').classList.add('hidden');}updateSaleTotal();}
 function getSaleTotal(){return (parseFloat(document.getElementById('s_price').value)||0)*(parseFloat(document.getElementById('s_qty').value)||0);}
@@ -406,47 +406,7 @@ s.style.cssText='position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z
 s.textContent='🟢 Online - Synced ✅';
 document.body.appendChild(s);
   </script>
-  <script>
-// V-PURCHASE-5c FIXED BRO - USES p_supplier BRO, NOT supplierName BRO!
-(function(){
-  window.addPurchase = function(){
-    var n = (document.getElementById('p_name')||{}).value.trim();
-    var c = parseFloat((document.getElementById('p_cost')||{}).value)||0;
-    var s = parseFloat((document.getElementById('p_sell')||{}).value)||0;
-    var q = parseInt((document.getElementById('p_qty')||{}).value)||0;
-    var e = (document.getElementById('p_exp')||{}).value||'';
-    var pay = (document.getElementById('p_pay')||{}).value;
-    if(!n || c<=0 || s<=0 || q<=0){ alert('Fill all'); return; }
-
-    var rawTot = c * q;
-    var tot = window.round5 ? window.round5(rawTot) : rawTot;
-
-    // FIXED BRO - p_supplier FIRST bro, supplierName only if exists bro!
-    var suppEl = document.getElementById('p_supplier') || document.getElementById('supplierName');
-    var supp = (suppEl && suppEl.value ? suppEl.value.trim() : '') || 'Wholesaler';
-
-    if(pay==='debit'){
-      debits.push({supplier:supp, item:n, amount:tot, qty:q});
-      addHist('DEBIT','Bought '+q+' x '+n+' on DEBIT from '+supp+' (Raw $'+rawTot.toFixed(2)+' → Pay $'+tot.toFixed(2)+')', tot);
-      // DO NOT clear p_supplier bro - keep for next item bro!
-    } else {
-      // OVERSPEND WRAPPER BRO - SAME AS BEFORE BRO, IT WORKED BRO!
-      if(wallet[pay] < tot){ alert('Not enough '+pay+' - Need $'+tot.toFixed(2)); return; }
-      wallet[pay] -= tot;
-      addHist('PURCHASE','Bought '+q+' x '+n+' paid '+pay.toUpperCase()+' (Raw $'+rawTot.toFixed(2)+' → Pay $'+tot.toFixed(2)+')', -tot);
-    }
-
-    var f = stock.find(function(x){ return x.name.toLowerCase()===n.toLowerCase(); });
-    if(f){ f.cost=c; f.sell=s; f.qty+=q; if(e) f.exp=e; }
-    else stock.push({name:n, cost:c, sell:s, qty:q, exp:e, clearPrice:0});
-
-    save(); render(); updateWallet();
-    alert('Added! Total to pay: $' + tot.toFixed(2));
-  };
-  console.log('V-PURCHASE-5c FIXED - p_supplier ON BRO!');
-})();
-</script>
-  <script>
+    <script>
 // V-FIX-CLEAR + CUSTOMER NAME
 (function(){
 
