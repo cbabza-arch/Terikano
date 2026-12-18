@@ -5310,5 +5310,38 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   };
 })();
 </script>
+  <script>
+// === NOTEPAD READ CLOUD - BOTH PHONES ===
+(function(){
+  if(window._NOTE_READ_CLOUD) return; window._NOTE_READ_CLOUD=true;
+  function start(){
+    if(!window.firebase || !firebase.database){ setTimeout(start,500); return; }
+    firebase.database().ref('shop_new_notepad').on('value',function(s){
+      try{
+        var v=s.val(); var l=(v&&v.notes)?v.notes:[];
+        if(!l.length) return;
+        var del=[];
+        try{ del=JSON.parse(localStorage.getItem('myDeletedNotes')||'[]'); }catch(e){}
+        var have={};
+        (notes||[]).forEach(function(n){ have[n.text]=1; });
+        var added=false;
+        l.forEach(function(n){
+          var txt=n.text||'';
+          if(!txt || have[txt] || del.indexOf(txt)!==-1) return;
+          notes.push({text:txt, time:n.date||n.time||'', by:n.by||''});
+          have[txt]=1; added=true;
+        });
+        if(added){
+          notes.sort(function(a,b){ return String(b.time||'').localeCompare(String(a.time||'')); });
+          try{ localStorage.setItem('myNotes',JSON.stringify(notes)); localStorage.setItem('myNotes_PROTECT',JSON.stringify(notes)); }catch(e){}
+          if(typeof renderNotes==='function') renderNotes();
+          console.log('NOTEPAD CLOUD READ bro, notes now:',notes.length);
+        }
+      }catch(e){ console.log('note read fail',e); }
+    });
+  }
+  start();
+})();
+</script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
