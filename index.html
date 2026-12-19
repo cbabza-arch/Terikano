@@ -3074,8 +3074,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
   var _isSelecting = false;
   function buildBox(){
     if(document.getElementById('purchReturnBox')) return;
-    var sec=document.getElementById('secPurchase');
-    if(sec && sec.classList.contains('hidden')) return;
+    if(document.querySelector('input[placeholder="Enter Password"]')) return;
     var anchor = findAnchor();
     var box = document.createElement('div');
     box.id = 'purchReturnBox';
@@ -3088,8 +3087,7 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
       + '<button id="prb_btn" style="background:#d32f2f;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">↩️ RETURN TO SUPPLIER</button><br>'
       + '<span id="prb_msg" style="font-size:12px;color:green;"></span>';
     if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
-    else if(sec) sec.appendChild(box);
-    else return;
+    else document.body.appendChild(box);
     document.getElementById('prb_btn').onclick = doPurchReturn;
     document.getElementById('prb_item').addEventListener('change', updateInfo);
     document.getElementById('prb_qty').addEventListener('input', updateInfo);
@@ -4591,8 +4589,7 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   var _isSelecting = false;
   function buildBox(){
     if(document.getElementById('purchReturnBox')) return;
-    var sec=document.getElementById('secPurchase');
-    if(sec && sec.classList.contains('hidden')) return;
+    if(document.querySelector('input[placeholder="Enter Password"]')) return;
     var anchor = findAnchor();
     var box = document.createElement('div');
     box.id = 'purchReturnBox';
@@ -4605,8 +4602,7 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
       + '<button id="prb_btn" style="background:#d32f2f;color:#fff;padding:12px 20px;font-size:16px;font-weight:bold;border:none;border-radius:8px;">↩️ RETURN TO SUPPLIER</button><br>'
       + '<span id="prb_msg" style="font-size:12px;color:green;"></span>';
     if(anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
-    else if(sec) sec.appendChild(box);
-    else return;
+    else document.body.appendChild(box);
     document.getElementById('prb_btn').onclick = doPurchReturn;
     document.getElementById('prb_item').addEventListener('change', updateInfo);
     document.getElementById('prb_qty').addEventListener('input', updateInfo);
