@@ -83,22 +83,7 @@ Prepared by<br>
 <div style="color:#0a508c;font-weight:bold;font-size:18px;margin-top:4px">TERIKANO STORE</div>
 <div style="color:#555;font-size:13px">Profit &amp; Loss + Balance Sheet</div>
 </div>
-<div class="box" style="background:#fff;color:#000"><div class="row"><div><label style="color:#000">Period: Month</label><select id="plMonth"><option value="All">All Months</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div><div><label style="color:#000">Year</label><select id="plYear"><option value="2026">2026</option><option value="2025">2025</option><option value="2027">2027</option></select></div></div><div class="row"><div><button class="btn-gold" onclick="generateFormal()">📄 GENERATE FORMAL</button></div><div><button class="btn-grey" onclick="printFormal()">🖨️ PRINT</button></div></div><div class="total" id="periodBanner">PERIOD: All/2026 | NET $0.00</div></div>
-<div id="plMyob" style="margin-top:10px"></div><div id="bsMyob" style="margin-top:15px"></div>
-</div>
-<script>
-window.printFormal=function(){
-  var pl=document.getElementById('plMyob').innerHTML;
-  var bs=document.getElementById('bsMyob').innerHTML;
-  if(!pl&&!bs){ alert('Generate Formal first bro'); return; }
-  var logoEl=document.querySelector('img');
-  var logo=logoEl?'<div style="text-align:center"><img src="'+logoEl.src+'" style="height:60px"></div>':'';
-  var styles=''; document.querySelectorAll('style').forEach(function(s){ styles+=s.innerHTML+'\n'; });
-  var w=window.open('','_blank');
-  w.document.write('<html><head><title>Formal</title><style>'+styles+' body{background:#fff!important;color:#000} @page{margin:10mm} @media print{body{background:#fff!important}}</style></head><body>'+logo+pl+'<div style="margin-top:15px">'+bs+'</div></body></html>');
-  w.document.close(); w.focus();
-  setTimeout(function(){ w.print(); },500);
-};
+><label style="color:#000">Period: Month</label><select id="plMonth"><option value="All">All Months</option><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></div><div><label style="color:#000">Year</label><select id="plYear"><option value="2026">2026</option><option value="2025">2025</option><option value="2027">2027</option></select></div></div><div class="row"><div><button class="btn-gold" onclick="generateFormal()">📄 GENERATE FORMAL</button></div><div><button class="btn-grey" onclick="printFormal()">🖨️ PRINT</button></div></div><div class="total" id="periodBanner">PERIOD: All/2026 | NET $0.00</div></div> <div id="plMyob" style="margin-top:10px"></div><div id="bsMyob" style="margin-top:15px"></div> </div> <script> window.printFormal=function(){   var pl=document.getElementById('plMyob').innerHTML;   var bs=document.getElementById('bsMyob').innerHTML;   if(!pl&&!bs){ alert('Generate Formal first bro'); return; }   var tmp=document.createElement('div');   tmp.innerHTML=pl+'<div style="margin-top:15px">'+bs+'</div>';   var imgs=[].slice.call(tmp.querySelectorAll('img'));   if(imgs.length>1){     imgs.sort(function(a,b){ return (a.height||a.naturalHeight||0)-(b.height||b.naturalHeight||0); });     for(var i=0;i<imgs.length-1;i++) imgs[i].remove();   }   var styles=''; document.querySelectorAll('style').forEach(function(s){ styles+=s.innerHTML+'\n'; });   var w=window.open('','_blank');   w.document.write('<html><head><title>Formal</title><style>'+styles+' body{background:#fff!important;color:#000} @page{margin:10mm} @media print{body{background:#fff!important}}</style></head><body>'+tmp.innerHTML+'</body></html>');   w.document.close(); w.focus();   setTimeout(function(){ w.print(); },500); }; 
 </script>
 <div class="accHead" data-sec="secCoco" onclick="openSection('secCoco')">🥥 COCO + MILLS <span>▼</span></div>
 <div id="secCoco" class="box accSec hidden"><div class="total" id="millsInfo">No Coco yet</div><button class="btn-brown" onclick="sellToMills()">🥥 SELL ALL COCO TO MILLS → CASH (Auto Added!)</button></div>
