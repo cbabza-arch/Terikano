@@ -1,15 +1,22 @@
 {
-  "name": "Store App",
-  "short_name": "Store",
+  "name": "Terikano Store",
+  "short_name": "Terikano",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#0a7a42",
+  "theme_color": "#0a508c",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/263/263142.png",
+      "src": "icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png?v=2",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }
