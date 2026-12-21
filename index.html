@@ -3038,17 +3038,17 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           var bs = JSON.parse(localStorage.getItem('terikano_stock_backup')||'[]');
           if(bs.length && (!cloud.stock || !cloud.stock.length)) cloud.stock = bs;
         }
-        // If local HAS data, force Cloud to use local - else return gets undone
-        if(localNotes) cloud.notes = localNotes;
-        if(localPurch) cloud.purchaseLog = localPurch;
-        if(localStock) cloud.stock = localStock;
+       // FIX BRO - CLOUD WINS BRO, DO NOT FORCE LOCAL BRO
+        // Deleted bro: if(localNotes) cloud.notes = localNotes;
+        // Deleted bro: if(localPurch) cloud.purchaseLog = localPurch;
+        // Deleted bro: if(localStock) cloud.stock = localStock;
       }
     }catch(e){}
     var r = _origApplyNotes ? _origApplyNotes(cloud) : null;
-    // After Cloud apply, put local back again - Cloud must not overwrite
-    try{ if(localNotes) window.notes = localNotes; }catch(e){}
-    try{ if(localPurch) window.purchaseLog = localPurch; }catch(e){}
-    try{ if(localStock) window.stock = localStock; }catch(e){}
+    // FIX BRO - CLOUD WINS BRO, DO NOT PUT LOCAL BACK BRO
+    // Deleted bro: window.notes = localNotes
+    // Deleted bro: window.purchaseLog = localPurch
+    // Deleted bro: window.stock = localStock  <-- THIS WAS KILLING VIEWING PHONE BRO
     try{ if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes)); }catch(e){}
     try{ if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(window.purchaseLog)); }catch(e){}
     try{ if(window.stock && window.stock.length) localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); }catch(e){}
