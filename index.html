@@ -187,8 +187,8 @@ function saveOpeningStock(){let v=parseFloat(document.getElementById('openingSto
 function toggleOwnerSettings(){if(isStaff()){alert('Staff cannot open Owner Settings! Owner only!');return;}let el=document.getElementById('ownerSettings');let arrow=document.getElementById('ownerSettingsArrow');let isHidden=el.classList.contains('hidden');if(isHidden){el.classList.remove('hidden');arrow.innerText='▲';}else{el.classList.add('hidden');arrow.innerText='▼';}}
 function roundUpAUD(v){return Math.ceil((v-0.0001)/0.05)*0.05;}function calcMySell(c){let m=parseFloat(document.getElementById('myMarkupInput').value)||15;return roundUpAUD(c+(c*m/100)).toFixed(2);}
 function cocoKg(){return (wallet.g1+wallet.g2)*0.1532;}function millsVal(){return roundUpAUD(cocoKg()*4);}
-function nowStr(){let d=new Date();return d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}function todayStr(){var d=new Date();return (d.getMonth()+1)+'/'+d.getDate()+'/'+d.getFullYear();}
-function addHist(t,d,a){history.unshift(giveId({date:todayStr(),time:nowStr(),type:t,detail:d,amount:a}));if(history.length>500)history=history.slice(0,500);save();renderHist();renderLedger();renderStaffLedger();updateDrawExpTotals();renderPL();renderBalanceSheet();renderDashboard();}
+function nowStr(){let d=new Date();return d.toLocaleDateString()+' '+d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});}function todayStr(){return new Date().toLocaleDateString();}
+function addHist(t,d,a){history.unshift({date:todayStr(),time:nowStr(),type:t,detail:d,amount:a});if(history.length>500)history=history.slice(0,500);save();renderHist();renderLedger();renderStaffLedger();updateDrawExpTotals();renderPL();renderBalanceSheet();renderDashboard();}
 function exportBackup(){let data=getAllData();let b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(b);let d=new Date();a.download=storeName.replace(/ /g,'-')+'-BACKUP-'+d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+'.json';a.click();alert('Backup Downloaded!');}
 function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=function(){try{let data=JSON.parse(r.result);if(!data.stock){alert('Not backup');return;}if(!confirm('Restore?'))return;stock=data.stock;wallet=data.wallet;credits=data.credits||[];debits=data.debits||[];history=data.history||[];notes=data.notes||[];badDebts=data.badDebts||[];if(data.storeName)storeName=data.storeName;if(data.openingStockVal!==undefined)openingStockVal=parseFloat(data.openingStockVal)||0;save();applyStoreName();updateWallet();render();renderHist();renderLedger();renderStaffLedger();fillPersonList();renderPL();renderBalanceSheet();renderDashboard();renderNotes();alert('Restored to Cloud!');}catch(err){alert('Broken file');}};r.readAsText(f);e.target.value='';}
 function clearAllData(){if(currentRole!=='owner'){alert('Only Owner can Clear!');return;}if(!confirm('CLEAR ALL DATA from CLOUD? BACKUP FIRST?'))return;let pw=prompt('Enter OWNER PASSWORD:');if(pw!==ownerPass){alert('Wrong PW! NOT cleared!');return;}let t=prompt('Type CLEAR to confirm:');if(t!=='CLEAR'){alert('Did not type CLEAR - Safe!');return;}try{window._lastGoodCredits=[];window._lastGoodBad=[];window._lastGoodDebits=[];window._lastGoodStore='';window._clearing=true;}catch(e){}stock=[];wallet={cash:0,bank:0,g1:0,g2:0};credits=[];debits=[];history=[];notes=[];badDebts=[];cart=[];try{['terikano_credits','terikano_debits','terikano_stock_backup','terikano_history','Terikano_REAL_BACKUP','Terikano_BACKUP_v2'].forEach(function(k){try{localStorage.removeItem(k);}catch(e){}});}catch(e){}save();updateWallet();render();renderHist();renderLedger();renderStaffLedger();fillPersonList();renderPL();renderBalanceSheet();renderDashboard();renderNotes();alert('ALL CLEARED from Cloud!');}
@@ -318,46 +318,25 @@ function calcChange(){
   if(ch<0)el.innerText='Need $'+Math.abs(ch).toFixed(2)+' more!';
   else el.innerText='Change: $'+ch.toFixed(2);
 }
- function checkoutCart(){
-  // FIX BRO INSIDE ONLY - DEFINE giveld GLOBAL BRO, SO CALLED FUNCTIONS FIND IT BRO
-  try{ window.giveld = 0; }catch(e){}
-  var giveld = 0;
-  try{
-    if(cart.length===0){alert('Cart empty!');return;}
-    let tot=getCartTotal(),pay=document.getElementById('s_pay').value;
-    let cname=(document.getElementById('creditName').value||'').trim()||'Unknown';
-    let given=parseFloat((document.getElementById('cashGiven')||{}).value||0)||0;
-    giveld=given; window.giveld=given;
-    let ch=given-tot,tips=parseFloat((document.getElementById('tipsAmt')||{}).value||0)||0;
-    if(pay==='cash'&&given<tot){alert('Need $'+(tot-given).toFixed(2)+' more!');return;}
-    if(pay==='coco'){let g1=parseInt((document.getElementById('cocoG1')||{}).value||0)||0,g2=parseInt((document.getElementById('cocoG2')||{}).value||0)||0;if(g1/3+g2/4+0.001<tot){alert('Coco not enough!');return;}}
-    if(pay==='credit' && (!cname || cname==='Unknown')){alert('STOP BRO - MUST enter Customer Name!');return;}
-    let noCoins=(document.getElementById('noCoinsCheck')||{}).checked;
-    let cartDesc=cart.map(c=>c.qty+' x '+c.name).join(', ');
-    cart.forEach(c=>{let it=stock.find(x=>x.name===c.name);if(it){it.qty-=c.qty;if(it.qty===0)stock=stock.filter(x=>x!==it);}});
-    if(tips>0){wallet.cash+=tips;try{addHist('TIPS','Tips Income - $'+tips.toFixed(2)+' from CART: '+cartDesc,tips);}catch(e){}}
-    if(pay==='cash'){wallet.cash+=tot;addHist('SALE','Sold CART: '+cartDesc+' - CASH',tot);alert(noCoins&&ch>0?'No Coins! $'+ch.toFixed(2)+' to Notepad!':ch>0?'Give Change $'+ch.toFixed(2):'Exact! Done!');}
-    else if(pay==='bank'){wallet.bank+=tot;addHist('SALE','Sold CART: '+cartDesc+' - BANK',tot);alert('Bank +$'+tot.toFixed(2));}
-    else if(pay==='coco'){let g1=parseInt((document.getElementById('cocoG1')||{}).value||0)||0,g2=parseInt((document.getElementById('cocoG2')||{}).value||0)||0;wallet.g1+=g1;wallet.g2+=g2;addHist('SALE','Sold CART: '+cartDesc+' - COCO G1:'+g1+' G2:'+g2,g1/3+g2/4);alert('Coco Done!');}
-    else if(pay==='credit'){credits.push({name:cname,item:cartDesc,amount:tot});addHist('CREDIT','Sold CART: '+cartDesc+' on CREDIT to '+cname,tot);alert(cname+' owes $'+tot.toFixed(2));}
-  }catch(e){ alert('CHECKOUT ERROR BRO: '+e.message); }
-  try{
-    cart=[];
-    try{window.giveld=0;}catch(e){}
-    if(document.getElementById('cashGiven')) document.getElementById('cashGiven').value='';
-    if(document.getElementById('tipsAmt')) document.getElementById('tipsAmt').value='0';
-    if(document.getElementById('noCoinsCheck')) document.getElementById('noCoinsCheck').checked=false;
-    if(document.getElementById('cocoG1')) document.getElementById('cocoG1').value=0;
-    if(document.getElementById('cocoG2')) document.getElementById('cocoG2').value=0;
-    if(document.getElementById('searchItem')) document.getElementById('searchItem').value='';
-    if(document.getElementById('s_qty')) document.getElementById('s_qty').value='1';
-    if(document.getElementById('s_price')) document.getElementById('s_price').value='';
-    if(document.getElementById('creditName')) document.getElementById('creditName').value='';
-    if(document.getElementById('s_pay')) document.getElementById('s_pay').value='cash';
-    showPayBox(); save(); render(); updateWallet(); renderHist(); renderLedger(); renderStaffLedger(); fillPersonList(); renderCart(); renderDashboard();
-  }catch(e2){ alert('CLEAR ERROR: '+e2.message); }
-}
-    function doDrawings(){let a=parseFloat(document.getElementById('drawAmt').value)||0,f=document.getElementById('drawFrom').value,r=document.getElementById('drawReason').value.trim()||'Own Use';if(a<=0){alert('Enter Amount');return;}if(wallet[f]<a){alert('Not enough '+f);return;}wallet[f]-=a;addHist('DRAWINGS','DRAWINGS - '+r+' from '+f.toUpperCase(),-a);save();updateWallet();render();}
+  function checkoutCart(){ 
+  if(cart.length===0){alert('Cart empty!');return;}
+  let tot=getCartTotal(),pay=document.getElementById('s_pay').value,
+  cname=document.getElementById('creditName').value.trim()||'Unknown',
+  given=parseFloat(document.getElementById('cashGiven').value)||0,
+  ch=given-tot,tips=parseFloat(document.getElementById('tipsAmt').value)||0;
+  if(pay==='cash'&&given<tot){alert('Need $'+(tot-given).toFixed(2)+' more!');return;}
+  if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;if(g1/3+g2/4+0.001<tot){alert('Coco not enough!');return;}}
+  if(pay==='credit' && (!cname || cname==='Unknown')){alert('STOP BRO - MUST enter Customer Name!');return;}
+  let noCoins=document.getElementById('noCoinsCheck').checked,cartDesc=cart.map(c=>c.qty+' x '+c.name).join(', ');
+  cart.forEach(c=>{let it=stock.find(x=>x.name===c.name);if(it){it.qty-=c.qty;if(it.qty===0)stock=stock.filter(x=>x!==it);}});
+  if(tips>0){wallet.cash+=tips;addHist('TIPS','Tips Income - $'+tips.toFixed(2)+' from CART: '+cartDesc,tips);}
+  if(pay==='cash'){wallet.cash+=tot;addHist('SALE','Sold CART: '+cartDesc+' - CASH'+(noCoins&&ch>0?' - CHANGE OWE $'+ch.toFixed(2):''),tot);if(noCoins&&ch>0){addNoteAuto('OWE CHANGE $'+ch.toFixed(2)+' - TO: '+cname+' - Cart: '+cartDesc);alert('No Coins! $'+ch.toFixed(2)+' to Notepad!');}else if(ch>0)alert('Give Change $'+ch.toFixed(2));else alert('Exact! Done!');}
+  else if(pay==='bank'){wallet.bank+=tot;addHist('SALE','Sold CART: '+cartDesc+' - BANK',tot);alert('Bank +$'+tot.toFixed(2));}
+  else if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;wallet.g1+=g1;wallet.g2+=g2;addHist('SALE','Sold CART: '+cartDesc+' - COCO G1:'+g1+' G2:'+g2,g1/3+g2/4);document.getElementById('cocoG1').value=0;document.getElementById('cocoG2').value=0;alert('Coco Done!');}
+  else if(pay==='credit'){credits.push({name:cname,item:cartDesc,amount:tot});addHist('CREDIT','Sold CART: '+cartDesc+' on CREDIT to '+cname,tot);alert(cname+' owes $'+tot.toFixed(2));}
+  cart=[];document.getElementById('cashGiven').value='';document.getElementById('tipsAmt').value='0';document.getElementById('noCoinsCheck').checked=false;document.getElementById('cocoG1').value=0;document.getElementById('cocoG2').value=0;document.getElementById('searchItem').value='';document.getElementById('s_qty').value='1';document.getElementById('s_price').value='';document.getElementById('saleClearanceHint').innerText='';document.getElementById('s_pay').value='cash';showPayBox();save();render();updateWallet();renderHist();renderLedger();renderStaffLedger();fillPersonList();renderCart();renderDashboard();
+  document.getElementById('creditName').value='';window._savedCash='';
+  }function doDrawings(){let a=parseFloat(document.getElementById('drawAmt').value)||0,f=document.getElementById('drawFrom').value,r=document.getElementById('drawReason').value.trim()||'Own Use';if(a<=0){alert('Enter Amount');return;}if(wallet[f]<a){alert('Not enough '+f);return;}wallet[f]-=a;addHist('DRAWINGS','DRAWINGS - '+r+' from '+f.toUpperCase(),-a);save();updateWallet();render();}
 function doExpense(){let a=parseFloat(document.getElementById('expAmt').value)||0,f=document.getElementById('expFrom').value,t=document.getElementById('expType').value,n=document.getElementById('expNote').value.trim()||'';if(a<=0){alert('Enter Amount');return;}if(wallet[f]<a){alert('Not enough');return;}wallet[f]-=a;addHist('EXPENSE','EXPENSE - '+t+' - '+n+' from '+f.toUpperCase(),-a);save();updateWallet();render();}
 function updateDrawExpTotals(){let d=0,e=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='DRAWINGS')d+=Math.abs(h.amount);if(h.type==='EXPENSE')e+=Math.abs(h.amount);});let dd=document.getElementById('drawTotalInfo');if(dd)dd.innerText='Drawings Today: $'+d.toFixed(2);let ee=document.getElementById('expTotalInfo');if(ee)ee.innerText='Expenses Today: $'+e.toFixed(2);}
 function daysToExpiry(exp){if(!exp)return 9999;let t=new Date();t.setHours(0,0,0,0);let e=new Date(exp+'T00:00:00');return Math.ceil((e-t)/(1000*60*60*24));}
@@ -2466,7 +2445,7 @@ window._fbConnected=false;
 window._fbLastSyncAt=0;
 window._fbAuthOk=false;
 window._cloudHadStock=false;
-function idOf(x){ if(!x) return ''; return (x.date||x.time||'')+'|'+(x.detail||x.item||x.name||x.customer||'')+'|'+(x.amount||x.total||''); } function giveId(h){ if(!h) return h; if(!h._id) h._id=(window._deviceId||'dev')+'-'+Date.now()+'-'+Math.floor(Math.random()*99999); if(!h._ts) h._ts=Date.now(); return h; }
+function idOf(x){ if(!x) return ''; if(x.id) return String(x.id); return (x.time||x.date||'')+'|'+(x.detail||x.item||x.name||x.text||'')+'|'+(x.amount||x.total||''); }
 function getDel(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } }
 function addDel(k,id){ var a=getDel(k); if(a.indexOf(id)===-1) a.push(id); try{ localStorage.setItem(k,JSON.stringify(a)); }catch(e){} try{ if(window.firebase) firebase.database().ref('shop/'+k).set(a); }catch(e){} }
 function getStock(){ try{ if(typeof stock!=='undefined'&&stock&&stock.length) return stock; }catch(e){} try{ return window.stock||[]; }catch(e){ return []; } }
@@ -2486,7 +2465,7 @@ function isOldItem(it, clearedAt){
 }
 function filterAfterClear(list, clearedAt){ if(!clearedAt||!list) return list; return list.filter(function(it){ return !isOldItem(it, clearedAt); }); }
 function mergeList(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var m={},o=[]; l.concat(c).forEach(function(it){ var id=idOf(it)||JSON.stringify(it); if(!m[id]){m[id]=1;o.push(it);} }); try{ o.sort(function(a,b){ return String(b.time||b.date||'').localeCompare(String(a.time||a.date||'')); }); }catch(e){} return o; }
-function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); var _minQ=Math.min(lq,cq); if(it._retAt && Date.now()-it._retAt<120000){ _minQ=Math.max(lq,cq); } by[k].qty=_minQ; if('stock' in by[k]) by[k].stock=_minQ; if(true){ by[k].cost=it.cost||by[k].cost; by[k].sell=it.sell||by[k].sell; if(it.exp) by[k].exp=it.exp; if(it._retAt) by[k]._retAt=it._retAt; } else { if(it.sell && Number(it.sell)!==Number(by[k].sell)) by[k].sell=it.sell; } } }); return Object.values(by); }
+function mergeStock(l,c){ l=Array.isArray(l)?l:[]; c=Array.isArray(c)?c:[]; var by={}; c.forEach(function(it){ by[(it.name||it.item||'').toLowerCase()]=JSON.parse(JSON.stringify(it)); }); l.forEach(function(it){ var k=(it.name||it.item||'').toLowerCase(); if(!by[k]) by[k]=JSON.parse(JSON.stringify(it)); else { var lq=Number(it.qty??it.stock??0), cq=Number(by[k].qty??by[k].stock??0); if(lq>cq || (it._retAt && Date.now()-it._retAt<120000)){ by[k].qty=lq; if('stock' in by[k]) by[k].stock=lq; by[k].cost=it.cost||by[k].cost; by[k].sell=it.sell||by[k].sell; if(it.exp) by[k].exp=it.exp; if(it._retAt) by[k]._retAt=it._retAt; } else { if(it.sell && Number(it.sell)!==Number(by[k].sell)) by[k].sell=it.sell; } } }); return Object.values(by); }
 function rebuildStockFromHistory(hist){
   var byName={};
   // Keep your manual Sell bro, don't overwrite with 15% bro
@@ -2530,7 +2509,7 @@ function buildFullData(){
     d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
     d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
     d.purchaseLog=p;
-    d.clearedAt=getClearedAt();     try{ var _off=!navigator.onLine; d.manualDate=_off?(window.manualDate||localStorage.getItem('TERIKANO_MANUAL_DATE')||''):(window.manualDate||''); }catch(e){ try{ d.manualDate=window.manualDate||''; }catch(e2){} }
+    d.clearedAt=getClearedAt();
     // FIX CLEAR: never send old data before clear
     if(d.clearedAt){
       d.history=filterAfterClear(d.history,d.clearedAt);
@@ -2601,7 +2580,7 @@ window.applyCloudData=function(d){
   if(d.stock||localStock.length) d.stock=mergeStock(localStock,d.stock||[]);
   if(clearedNow){ d.history=filterAfterClear(d.history,clearedNow); d.purchaseLog=filterAfterClear(d.purchaseLog,clearedNow); }
   // If still empty stock but history has Bought, rebuild from Cloud History
-  // FIX BRO - DO NOT REBUILD STOCK FROM HISTORY BRO - HISTORY HAS BOUGHT ONLY, NO SALES BRO - CLOUD STOCK WINS BRO // Deleted rebuildStockFromHistory bro
+  if((!d.stock||!d.stock.length)&&d.history&&d.history.length){ var rb2=rebuildStockFromHistory(d.history); if(rb2.length) d.stock=rb2; }
   var haveLocal=localStock.length>0||localPurch.length>0||localHist.length>0;
   var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
   if(cloudEmpty&&haveLocal&&!clearedNow){ setTimeout(function(){ doSave(); },500); if(typeof bandUpdate==='function') bandUpdate(); return; }
@@ -2622,7 +2601,7 @@ window.applyCloudData=function(d){
     if(d.stock) setStock(JSON.parse(JSON.stringify(d.stock)));
     if(d.purchaseLog) setPurch(JSON.parse(JSON.stringify(d.purchaseLog)));
     // Wallet: latest updatedAt wins
-    try{ if(d.manualDate && navigator.onLine){ window.manualDate=d.manualDate; try{ localStorage.setItem('TERIKANO_MANUAL_DATE',d.manualDate); }catch(e){} } }catch(e){}     if(d.wallet) try{ if(!d.history || !history || d.history.length>=history.length) wallet=d.wallet; }catch(e){}     try{ if(d.credits && credits){ var _m={}; credits.concat(d.credits).forEach(function(x){ var _id=x._id||(x.name+'|'+x.amount+'|'+(x.date||'')); if(!_m[_id]){ giveId(x); _m[x._id||_id]=x; } }); d.credits=Object.values(_m); } }catch(e){}     try{ if(d.debits && debits){ var _m2={}; debits.concat(d.debits).forEach(function(x){ var _id2=x._id||(x.name+'|'+x.amount+'|'+(x.date||'')); if(!_m2[_id2]){ giveId(x); _m2[x._id||_id2]=x; } }); d.debits=Object.values(_m2); } }catch(e){}
+    if(d.wallet) try{ wallet=d.wallet; }catch(e){}
     if(d.credits) try{ credits=d.credits; }catch(e){}
     if(d.debits) try{ debits=d.debits; }catch(e){}
     if(d.history) try{ history=d.history; }catch(e){}
@@ -2645,8 +2624,6 @@ window.applyCloudData=function(d){
 var _saving=false, _saveT=null, _listenerOn=false;
 function doSave(){
   if(!window._cloudLoadedOnce){ setTimeout(doSave,2000); return; }
-  if(Date.now() < (window._noSaveUntil||0)) return;
-  if(window._cloudHadData && window.history && window._lastCloudHistLen && window.history.length < window._lastCloudHistLen) return;
   try{ var myEmpty=(!window.stock||!window.stock.length)&&(!window.history||!window.history.length); if(window._cloudHadData&&myEmpty&&!getClearedAt()) return; }catch(e){}
   _saving=true;
   try{
@@ -2693,11 +2670,9 @@ function installListener(){
       if(window.stock&&cloud.stock) cloud.stock=mergeStock(window.stock,cloud.stock);
       if(cloud.wallet&&(!window.wallet||(window.history||[]).length<(cloud.history||[]).length)) window.wallet=cloud.wallet;
     }catch(e){}
-        window._noSaveUntil=Date.now()+15000;
-    try{ if(cloud && cloud.history) window._lastCloudHistLen=cloud.history.length; }catch(e){}
     try{ window.applyCloudData(cloud); }catch(e){}
     if(typeof bandUpdate==='function') bandUpdate();
-    clearTimeout(_saveT); _saveT=setTimeout(function(){ if(!_saving) doSave(); },16000);
+    clearTimeout(_saveT); _saveT=setTimeout(function(){ if(!_saving) doSave(); },2000);
   });
 }
 function tryLogin(){ try{ if(window.firebase&&firebase.auth&&!firebase.auth().currentUser&&navigator.onLine) firebase.auth().signInAnonymously().catch(function(){ setTimeout(tryLogin,8000); }); }catch(e){} }
@@ -3059,17 +3034,17 @@ console.log('TERIKANO ONE CLEAN v2 LOADED BRO ✅ - Cloud Boss + Clear Sync + No
           var bs = JSON.parse(localStorage.getItem('terikano_stock_backup')||'[]');
           if(bs.length && (!cloud.stock || !cloud.stock.length)) cloud.stock = bs;
         }
-       // FIX BRO - CLOUD WINS BRO, DO NOT FORCE LOCAL BRO
-        // Deleted bro: if(localNotes) cloud.notes = localNotes;
-        // Deleted bro: if(localPurch) cloud.purchaseLog = localPurch;
-        // Deleted bro: if(localStock) cloud.stock = localStock;
+        // If local HAS data, force Cloud to use local - else return gets undone
+        if(localNotes) cloud.notes = localNotes;
+        if(localPurch) cloud.purchaseLog = localPurch;
+        if(localStock) cloud.stock = localStock;
       }
     }catch(e){}
     var r = _origApplyNotes ? _origApplyNotes(cloud) : null;
-    // FIX BRO - CLOUD WINS BRO, DO NOT PUT LOCAL BACK BRO
-    // Deleted bro: window.notes = localNotes
-    // Deleted bro: window.purchaseLog = localPurch
-    // Deleted bro: window.stock = localStock  <-- THIS WAS KILLING VIEWING PHONE BRO
+    // After Cloud apply, put local back again - Cloud must not overwrite
+    try{ if(localNotes) window.notes = localNotes; }catch(e){}
+    try{ if(localPurch) window.purchaseLog = localPurch; }catch(e){}
+    try{ if(localStock) window.stock = localStock; }catch(e){}
     try{ if(window.notes && window.notes.length) localStorage.setItem('terikano_notes_backup', JSON.stringify(window.notes)); }catch(e){}
     try{ if(window.purchaseLog && window.purchaseLog.length) localStorage.setItem('terikano_purchaseLog_backup', JSON.stringify(window.purchaseLog)); }catch(e){}
     try{ if(window.stock && window.stock.length) localStorage.setItem('terikano_stock_backup', JSON.stringify(window.stock)); }catch(e){}
