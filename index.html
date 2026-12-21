@@ -5364,9 +5364,17 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   }
   start();
 })();
-</script>
-  <button onclick="cleanBadDebtsDup()" style="width:100%;padding:12px;background:#ffcc00;font-weight:bold;">🧹 CLEAN DUPLICATE BAD DEBTS - KEEP 1 EACH</button>
 <script>
+// CLEAN BUTTON BRO - STAYS AFTER LOGIN BRO, NOT INSIDE LOGIN BOX BRO
+(function(){
+  if(document.getElementById('cleanBadBtn')) return;
+  var b=document.createElement('button');
+  b.id='cleanBadBtn';
+  b.innerText='🧹 CLEAN DUPLICATE BAD DEBTS - KEEP 1 EACH';
+  b.style.cssText='position:fixed;bottom:10px;left:10px;right:10px;z-index:99999;padding:12px;background:#ffcc00;font-weight:bold;border:2px solid black;';
+  b.onclick=function(){ cleanBadDebtsDup(); };
+  document.body.appendChild(b);
+})();
 function cleanBadDebtsDup(){
   if(!confirm('Clean duplicates? Keep 1 of each Customer+Item+Amount? Cash/Bank NOT touched.')) return;
   var seen={}, clean=[];
