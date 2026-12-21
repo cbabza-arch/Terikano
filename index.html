@@ -5365,5 +5365,21 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   start();
 })();
 </script>
+  <button onclick="cleanBadDebtsDup()" style="width:100%;padding:12px;background:#ffcc00;font-weight:bold;">🧹 CLEAN DUPLICATE BAD DEBTS - KEEP 1 EACH</button>
+<script>
+function cleanBadDebtsDup(){
+  if(!confirm('Clean duplicates? Keep 1 of each Customer+Item+Amount? Cash/Bank NOT touched.')) return;
+  var seen={}, clean=[];
+  (badDebts||[]).forEach(function(b){
+    var k=(b.name||b.customer||'')+'|'+(b.item||'')+'|'+(b.amount||0);
+    if(!seen[k]){seen[k]=1; clean.push(b);}
+  });
+  var before=(badDebts||[]).length;
+  badDebts=clean;
+  try{ save(); }catch(e){}
+  try{ render(); }catch(e){}
+  alert('Cleaned bro: '+before+' -> '+clean.length+' . Cash/Bank NOT touched. Now press SYNC NOW.');
+}
+</script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
