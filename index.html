@@ -5365,16 +5365,22 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   start();
 })();
 <script>
+// FULL FIX BRO - CLEAN DUPLICATE CREDITS - PASTE ONCE BRO
 (function(){
-  if(document.getElementById('cleanBadBtn')) return;
+  try{
+    // Remove old hidden buttons bro
+    var olds=document.querySelectorAll('#cleanBadBtn,#cleanCreditsBtn2,#cleanCreditsBtn');
+    olds.forEach(function(o){ try{o.remove();}catch(e){} });
+  }catch(e){}
+  // Make new button bro - always visible after login bro
   var b=document.createElement('button');
-  b.id='cleanBadBtn';
+  b.id='cleanCreditsBtnFINAL';
   b.innerText='🧹 CLEAN DUPLICATE CREDITS - KEEP 1 EACH';
-  b.style.cssText='position:fixed;bottom:10px;left:10px;right:10px;z-index:99999;padding:12px;background:#ffcc00;font-weight:bold;border:2px solid black;';
-  b.onclick=function(){ cleanBadDebtsDup(); };
+  b.style.cssText='position:fixed;bottom:10px;left:10px;right:10px;z-index:999999;padding:14px;background:#ffcc00;font-weight:bold;border:2px solid black;';
+  b.onclick=function(){ cleanCreditsFinal(); };
   document.body.appendChild(b);
 })();
-function cleanBadDebtsDup(){
+function cleanCreditsFinal(){
   if(!confirm('Clean DUPLICATE CREDITS? Keep 1 of each Customer+Item+Amount? Cash/Bank NOT touched.')) return;
   var seen={}, clean=[];
   (credits||[]).forEach(function(c){
@@ -5383,7 +5389,6 @@ function cleanBadDebtsDup(){
   });
   var before=(credits||[]).length;
   credits=clean;
-  // Also clean badDebts same way bro
   var seen2={}, clean2=[];
   (badDebts||[]).forEach(function(c){
     var k=(c.name||c.customer||'')+'|'+(c.item||'')+'|'+(c.amount||0);
