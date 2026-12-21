@@ -2580,7 +2580,7 @@ window.applyCloudData=function(d){
   if(d.stock||localStock.length) d.stock=mergeStock(localStock,d.stock||[]);
   if(clearedNow){ d.history=filterAfterClear(d.history,clearedNow); d.purchaseLog=filterAfterClear(d.purchaseLog,clearedNow); }
   // If still empty stock but history has Bought, rebuild from Cloud History
-  if((!d.stock||!d.stock.length)&&d.history&&d.history.length){ var rb2=rebuildStockFromHistory(d.history); if(rb2.length) d.stock=rb2; }
+  // FIX BRO - DO NOT REBUILD STOCK FROM HISTORY BRO - HISTORY HAS BOUGHT ONLY, NO SALES BRO - CLOUD STOCK WINS BRO // Deleted rebuildStockFromHistory bro
   var haveLocal=localStock.length>0||localPurch.length>0||localHist.length>0;
   var cloudEmpty=(!d.stock||!d.stock.length)&&(!d.purchaseLog||!d.purchaseLog.length)&&(!d.history||!d.history.length);
   if(cloudEmpty&&haveLocal&&!clearedNow){ setTimeout(function(){ doSave(); },500); if(typeof bandUpdate==='function') bandUpdate(); return; }
