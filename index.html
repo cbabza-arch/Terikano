@@ -2445,7 +2445,7 @@ window._fbConnected=false;
 window._fbLastSyncAt=0;
 window._fbAuthOk=false;
 window._cloudHadStock=false;
-function idOf(x){ if(!x) return ''; if(x._id) return String(x._id); if(x.id) return String(x.id); if(x._ts) return 'ts-'+x._ts+'|'+JSON.stringify(x); return JSON.stringify(x); } function giveId(h){ if(!h) return h; if(!h._id) h._id=(window._deviceId||'dev')+'-'+Date.now()+'-'+Math.floor(Math.random()*99999); if(!h._ts) h._ts=Date.now(); return h; }
+function idOf(x){ if(!x) return ''; return (x.date||x.time||'')+'|'+(x.detail||x.item||x.name||x.customer||'')+'|'+(x.amount||x.total||''); } function giveId(h){ if(!h) return h; if(!h._id) h._id=(window._deviceId||'dev')+'-'+Date.now()+'-'+Math.floor(Math.random()*99999); if(!h._ts) h._ts=Date.now(); return h; }
 function getDel(k){ try{ return JSON.parse(localStorage.getItem(k)||'[]'); }catch(e){ return []; } }
 function addDel(k,id){ var a=getDel(k); if(a.indexOf(id)===-1) a.push(id); try{ localStorage.setItem(k,JSON.stringify(a)); }catch(e){} try{ if(window.firebase) firebase.database().ref('shop/'+k).set(a); }catch(e){} }
 function getStock(){ try{ if(typeof stock!=='undefined'&&stock&&stock.length) return stock; }catch(e){} try{ return window.stock||[]; }catch(e){ return []; } }
