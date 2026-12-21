@@ -20,37 +20,6 @@
 </style>
 </head>
 <body>
-  <script>
-window.addEventListener('load', function(){
-  setTimeout(function(){
-    // Make button AFTER page ready bro
-    try{
-      var olds=document.querySelectorAll('#cleanBadBtn,#cleanCreditsBtn2,#cleanCreditsBtn,#cleanCreditsBtnFINAL');
-      olds.forEach(function(o){ try{o.remove();}catch(e){} });
-    }catch(e){}
-    var b=document.createElement('button');
-    b.id='cleanCreditsBtnFINAL2';
-    b.innerText='🧹 CLEAN DUPLICATE CREDITS - KEEP 1 EACH';
-    b.style.cssText='position:fixed;bottom:10px;left:10px;right:10px;z-index:999999;padding:14px;background:#ffcc00;font-weight:bold;border:2px solid black;';
-    b.onclick=function(){ cleanCreditsFinal2(); };
-    document.body.appendChild(b);
-    alert('CLEAN BUTTON LOADED BRO - Login, then press yellow button at bottom');
-  }, 1000);
-});
-function cleanCreditsFinal2(){
-  if(!confirm('Clean DUPLICATE CREDITS? Keep 1 of each? Cash/Bank NOT touched.')) return;
-  var seen={}, clean=[];
-  (credits||[]).forEach(function(c){
-    var k=(c.name||c.customer||'')+'|'+(c.item||'')+'|'+(c.amount||0);
-    if(!seen[k]){seen[k]=1; clean.push(c);}
-  });
-  var before=(credits||[]).length;
-  credits=clean;
-  try{ save(); }catch(e){}
-  try{ render(); }catch(e){}
-  alert('Cleaned CREDITS bro: '+before+' -> '+clean.length+' . Now turn ON internet, press SYNC NOW.');
-}
-  </script>
   <div id="activationScreen" class="loginBox">
   <h1>🏪 TERIKANO STORE</h1>
   <div style="color:#ff3b30;font-weight:bold;margin:10px 0">🔒 ACTIVATION LOCKED</div>
@@ -5396,9 +5365,5 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   start();
 })();
 </script>
-  <script>
-  🧹 CLEAN DUPLICATE CREDITS - KEEP 1 EACH
-  
-    </script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
