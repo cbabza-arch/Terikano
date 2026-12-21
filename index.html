@@ -318,25 +318,42 @@ function calcChange(){
   if(ch<0)el.innerText='Need $'+Math.abs(ch).toFixed(2)+' more!';
   else el.innerText='Change: $'+ch.toFixed(2);
 }
-  function checkoutCart(){ 
-  if(cart.length===0){alert('Cart empty!');return;}
-  let tot=getCartTotal(),pay=document.getElementById('s_pay').value,
-  cname=document.getElementById('creditName').value.trim()||'Unknown',
-  given=parseFloat(document.getElementById('cashGiven').value)||0,
-  ch=given-tot,tips=parseFloat(document.getElementById('tipsAmt').value)||0;
-  if(pay==='cash'&&given<tot){alert('Need $'+(tot-given).toFixed(2)+' more!');return;}
-  if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;if(g1/3+g2/4+0.001<tot){alert('Coco not enough!');return;}}
-  if(pay==='credit' && (!cname || cname==='Unknown')){alert('STOP BRO - MUST enter Customer Name!');return;}
-  let noCoins=document.getElementById('noCoinsCheck').checked,cartDesc=cart.map(c=>c.qty+' x '+c.name).join(', ');
-  cart.forEach(c=>{let it=stock.find(x=>x.name===c.name);if(it){it.qty-=c.qty;if(it.qty===0)stock=stock.filter(x=>x!==it);}});
-  if(tips>0){wallet.cash+=tips;addHist('TIPS','Tips Income - $'+tips.toFixed(2)+' from CART: '+cartDesc,tips);}
-  if(pay==='cash'){wallet.cash+=tot;addHist('SALE','Sold CART: '+cartDesc+' - CASH'+(noCoins&&ch>0?' - CHANGE OWE $'+ch.toFixed(2):''),tot);if(noCoins&&ch>0){addNoteAuto('OWE CHANGE $'+ch.toFixed(2)+' - TO: '+cname+' - Cart: '+cartDesc);alert('No Coins! $'+ch.toFixed(2)+' to Notepad!');}else if(ch>0)alert('Give Change $'+ch.toFixed(2));else alert('Exact! Done!');}
-  else if(pay==='bank'){wallet.bank+=tot;addHist('SALE','Sold CART: '+cartDesc+' - BANK',tot);alert('Bank +$'+tot.toFixed(2));}
-  else if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;wallet.g1+=g1;wallet.g2+=g2;addHist('SALE','Sold CART: '+cartDesc+' - COCO G1:'+g1+' G2:'+g2,g1/3+g2/4);document.getElementById('cocoG1').value=0;document.getElementById('cocoG2').value=0;alert('Coco Done!');}
-  else if(pay==='credit'){credits.push({name:cname,item:cartDesc,amount:tot});addHist('CREDIT','Sold CART: '+cartDesc+' on CREDIT to '+cname,tot);alert(cname+' owes $'+tot.toFixed(2));}
-  cart=[];document.getElementById('cashGiven').value='';document.getElementById('tipsAmt').value='0';document.getElementById('noCoinsCheck').checked=false;document.getElementById('cocoG1').value=0;document.getElementById('cocoG2').value=0;document.getElementById('searchItem').value='';document.getElementById('s_qty').value='1';document.getElementById('s_price').value='';document.getElementById('saleClearanceHint').innerText='';document.getElementById('s_pay').value='cash';showPayBox();save();render();updateWallet();renderHist();renderLedger();renderStaffLedger();fillPersonList();renderCart();renderDashboard();
-  document.getElementById('creditName').value='';window._savedCash='';
-  }function doDrawings(){let a=parseFloat(document.getElementById('drawAmt').value)||0,f=document.getElementById('drawFrom').value,r=document.getElementById('drawReason').value.trim()||'Own Use';if(a<=0){alert('Enter Amount');return;}if(wallet[f]<a){alert('Not enough '+f);return;}wallet[f]-=a;addHist('DRAWINGS','DRAWINGS - '+r+' from '+f.toUpperCase(),-a);save();updateWallet();render();}
+  function checkoutCart(){
+  try{
+    if(cart.length===0){alert('Cart empty!');return;}
+    let tot=getCartTotal(),pay=document.getElementById('s_pay').value;
+    let cname=(document.getElementById('creditName').value||'').trim()||'Unknown';
+    let given=parseFloat(document.getElementById('cashGiven').value)||0;
+    let ch=given-tot,tips=parseFloat(document.getElementById('tipsAmt').value)||0;
+    if(pay==='cash'&&given<tot){alert('Need $'+(tot-given).toFixed(2)+' more!');return;}
+    if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;if(g1/3+g2/4+0.001<tot){alert('Coco not enough!');return;}}
+    if(pay==='credit' && (!cname || cname==='Unknown')){alert('STOP BRO - MUST enter Customer Name!');return;}
+    let noCoins=document.getElementById('noCoinsCheck').checked;
+    let cartDesc=cart.map(c=>c.qty+' x '+c.name).join(', ');
+    cart.forEach(c=>{let it=stock.find(x=>x.name===c.name);if(it){it.qty-=c.qty;if(it.qty===0)stock=stock.filter(x=>x!==it);}});
+    if(tips>0){wallet.cash+=tips;try{addHist('TIPS','Tips Income - $'+tips.toFixed(2)+' from CART: '+cartDesc,tips);}catch(e){}}
+    if(pay==='cash'){wallet.cash+=tot;addHist('SALE','Sold CART: '+cartDesc+' - CASH',tot);alert(noCoins&&ch>0?'No Coins! $'+ch.toFixed(2)+' to Notepad!':ch>0?'Give Change $'+ch.toFixed(2):'Exact! Done!');}
+    else if(pay==='bank'){wallet.bank+=tot;addHist('SALE','Sold CART: '+cartDesc+' - BANK',tot);alert('Bank +$'+tot.toFixed(2));}
+    else if(pay==='coco'){let g1=parseInt(document.getElementById('cocoG1').value)||0,g2=parseInt(document.getElementById('cocoG2').value)||0;wallet.g1+=g1;wallet.g2+=g2;addHist('SALE','Sold CART: '+cartDesc+' - COCO G1:'+g1+' G2:'+g2,g1/3+g2/4);alert('Coco Done!');}
+    else if(pay==='credit'){credits.push({name:cname,item:cartDesc,amount:tot});addHist('CREDIT','Sold CART: '+cartDesc+' on CREDIT to '+cname,tot);alert(cname+' owes $'+tot.toFixed(2));}
+  }catch(e){ alert('CHECKOUT ERROR BRO: '+e.message); }
+  // CLEAR ALWAYS BRO, EVEN IF ERROR BRO
+  try{
+    cart=[];
+    document.getElementById('cashGiven').value='';
+    document.getElementById('tipsAmt').value='0';
+    document.getElementById('noCoinsCheck').checked=false;
+    document.getElementById('cocoG1').value=0;
+    document.getElementById('cocoG2').value=0;
+    document.getElementById('searchItem').value='';
+    document.getElementById('s_qty').value='1';
+    document.getElementById('s_price').value='';
+    document.getElementById('creditName').value='';
+    document.getElementById('s_pay').value='cash';
+    showPayBox(); save(); render(); updateWallet(); renderHist(); renderLedger(); renderStaffLedger(); fillPersonList(); renderCart(); renderDashboard();
+  }catch(e2){ alert('CLEAR ERROR: '+e2.message); }
+}
+    function doDrawings(){let a=parseFloat(document.getElementById('drawAmt').value)||0,f=document.getElementById('drawFrom').value,r=document.getElementById('drawReason').value.trim()||'Own Use';if(a<=0){alert('Enter Amount');return;}if(wallet[f]<a){alert('Not enough '+f);return;}wallet[f]-=a;addHist('DRAWINGS','DRAWINGS - '+r+' from '+f.toUpperCase(),-a);save();updateWallet();render();}
 function doExpense(){let a=parseFloat(document.getElementById('expAmt').value)||0,f=document.getElementById('expFrom').value,t=document.getElementById('expType').value,n=document.getElementById('expNote').value.trim()||'';if(a<=0){alert('Enter Amount');return;}if(wallet[f]<a){alert('Not enough');return;}wallet[f]-=a;addHist('EXPENSE','EXPENSE - '+t+' - '+n+' from '+f.toUpperCase(),-a);save();updateWallet();render();}
 function updateDrawExpTotals(){let d=0,e=0;history.filter(h=>h.date===todayStr()).forEach(h=>{if(h.type==='DRAWINGS')d+=Math.abs(h.amount);if(h.type==='EXPENSE')e+=Math.abs(h.amount);});let dd=document.getElementById('drawTotalInfo');if(dd)dd.innerText='Drawings Today: $'+d.toFixed(2);let ee=document.getElementById('expTotalInfo');if(ee)ee.innerText='Expenses Today: $'+e.toFixed(2);}
 function daysToExpiry(exp){if(!exp)return 9999;let t=new Date();t.setHours(0,0,0,0);let e=new Date(exp+'T00:00:00');return Math.ceil((e-t)/(1000*60*60*24));}
