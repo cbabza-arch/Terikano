@@ -2584,6 +2584,12 @@ function doSave(){
   _saving=true;
   try{
     var data=buildFullData();
+    try{
+      (data.stock||[]).forEach(function(s){
+        var src=(window.stock||[]).find(function(x){ return (x.name||'').trim().toLowerCase()===(s.name||'').trim().toLowerCase(); });
+        if(src && src._ts) s._ts=src._ts;
+      });
+    }catch(e){}
     // FIX NO EMPTY WIPE: if my stock empty but Cloud had stock and I did NOT clear, do NOT save empty
     if((!data.stock.length)&&window._cloudHadStock&&!getClearedAt()){ _saving=false; return; }
     if(!data.stock.length&&!data.purchaseLog.length&&!data.history.length&&!getClearedAt()) { _saving=false; return; }
