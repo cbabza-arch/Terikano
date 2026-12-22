@@ -1270,6 +1270,7 @@ setInterval(function(){
       if(typeof render==='function') render();
       if(typeof renderHist==='function') renderHist();
       if(typeof renderLedger==='function') renderLedger();
+      if(typeof renderDashboard==='function') renderDashboard();
       if(typeof renderPurchaseLog==='function') renderPurchaseLog();
       alert('✅ Deleted + Reversed!\nStock + Money fixed.');
     }catch(e){ alert('Delete failed: '+e.message); }
@@ -2493,63 +2494,6 @@ function rebuildStockFromHistory(hist){
   });
   return Object.values(byName);
 }
-// ---------- 1. BUILD FULL DATA ----------
-function buildFullData(){
-  var d={};
-  try{
-    var s=getStock(), p=getPurch(); setStock(s); setPurch(p);
-    d.stock=s;
-    d.wallet=(typeof wallet!=='undefined'?wallet:{cash:0,bank:0,g1:0,g2:0});
-    d.credits=(typeof credits!=='undefined'?JSON.parse(JSON.stringify(credits)):[]);
-    d.debits=(typeof debits!=='undefined'?debits:[]);
-    d.history=(typeof history!=='undefined'?history:[]);
-    d.notes=(typeof notes!=='undefined'?JSON.parse(JSON.stringify(notes)):[]);
-    d.badDebts=(typeof badDebts!=='undefined'?JSON.parse(JSON.stringify(badDebts)):[]);
-    d.storeName=(typeof storeName!=='undefined'?storeName:'TERIKANO STORE');
-    d.openingStockVal=(typeof openingStockVal!=='undefined'?openingStockVal:0);
-    d.ownerPass=(typeof ownerPass!=='undefined'?ownerPass:'1234');
-    d.staffPass=(typeof staffPass!=='undefined'?staffPass:'1111');
-    d.purchaseLog=p;
-    d.clearedAt=getClearedAt();
-    // FIX CLEAR: never send old data before clear
-    if(d.clearedAt){
-      d.history=filterAfterClear(d.history,d.clearedAt);
-      d.purchaseLog=filterAfterClear(d.purchaseLog,d.clearedAt);
-      d.credits=filterAfterClear(d.credits,d.clearedAt);
-      d.debits=filterAfterClear(d.debits,d.clearedAt);
-      d.notes=filterAfterClear(d.notes,d.clearedAt);
-      d.badDebts=filterAfterClear(d.badDebts,d.clearedAt);
-      // If history is empty after clear, stock is old -> wipe it, do not resurrect
-      if(!d.history.length && !d.purchaseLog.length && d.stock.length) d.stock=[];
-    }
-    try{
-      if((!d.history||!d.history.length)){ var ph=JSON.parse(localStorage.getItem('terikano_history')||'[]'); if(ph.length) d.history=filterAfterClear(ph,d.clearedAt); }
-      if((!d.credits||!d.credits.length)){ var pc=JSON.parse(localStorage.getItem('terikano_credits')||'[]'); if(pc.length) d.credits=pc; }
-      if((!d.debits||!d.debits.length)){ var pd=JSON.parse(localStorage.getItem('terikano_debits')||'[]'); if(pd.length) d.debits=pd; }
-      if((!d.purchaseLog||!d.purchaseLog.length)){ var pp=JSON.parse(localStorage.getItem('purchaseLog')||'[]'); if(pp.length) d.purchaseLog=filterAfterClear(pp,d.clearedAt); }
-      // FIX EMPTY STOCK: if stock empty but cloud had stock, try backup / rebuild from history, do NOT send empty
-      if((!d.stock||!d.stock.length) && window._cloudHadStock){
-        var bs=JSON.parse(localStorage.getItem('terikano_stock_backup')||'[]');
-        if(bs.length) d.stock=bs;
-        else { var rb=rebuildStockFromHistory(d.history); if(rb.length){ d.stock=rb; d.purchaseLog=rb.map(function(x){ return {name:x.name,item:x.name,cost:x.cost,sell:x.sell,qty:x.qty,total:x.cost*x.qty,_ts:Date.now()}; }); } }
-      }
-      if((!d.purchaseLog||!d.purchaseLog.length) && d.stock.length) d.purchaseLog=d.stock.map(function(x){ return {name:x.name,item:x.name,cost:x.cost,sell:x.sell,qty:x.qty,total:(x.cost||0)*(x.qty||0),_ts:Date.now()}; });
-    }catch(e){}
-       if(!window._clearing && (!d.credits||!d.credits.length)&&window._lastGoodCredits.length) d.credits=JSON.parse(JSON.stringify(window._lastGoodCredits));
-    if(!window._clearing && (!d.badDebts||!d.badDebts.length)&&window._lastGoodBad.length) d.badDebts=JSON.parse(JSON.stringify(window._lastGoodBad));
-    if((!d.storeName)&&window._lastGoodStore) d.storeName=window._lastGoodStore;
-    if(!window._clearing && (!d.debits||!d.debits.length)&&window._lastGoodDebits.length) d.debits=JSON.parse(JSON.stringify(window._lastGoodDebits));
-    if(d.credits&&d.credits.length) window._lastGoodCredits=JSON.parse(JSON.stringify(d.credits));
-    if(d.badDebts&&d.badDebts.length) window._lastGoodBad=JSON.parse(JSON.stringify(d.badDebts));
-    if(d.storeName) window._lastGoodStore=d.storeName;
-    if(d.debits&&d.debits.length) window._lastGoodDebits=JSON.parse(JSON.stringify(d.debits));
-    d.updatedAt=Date.now();
-    try{ localStorage.setItem('TERIKANO_LAST_CLOUD_TIME',String(d.updatedAt)); }catch(e){}
-  }catch(e){}
-  return d;
-}
-window.getAllData=function(){ return buildFullData(); };
-
 // ---------- 2. APPLY CLOUD - CLOUD IS BOSS + CLEAR SYNC + MERGE ----------
 window.applyCloudData=function(d){
   if(!d) return;
@@ -2616,11 +2560,11 @@ window.applyCloudData=function(d){
     if(typeof renderLedger==='function') renderLedger();
     if(typeof renderHist==='function') renderHist();
     if(typeof render==='function') render();
+    if(typeof renderDashboard==='function') renderDashboard();
   }catch(e){}
   // setTimeout(mergeStockFromPurchase,800);
   if(typeof bandUpdate==='function') bandUpdate();
 };
-
 // ---------- 3. ONE LISTENER + ONE SAVE ----------
 var _saving=false, _saveT=null, _listenerOn=false;
 function doSave(){
