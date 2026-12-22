@@ -3699,16 +3699,16 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     try{ if(document.getElementById('r_pay').value==='coco' && window.autoReturnG1) autoReturnG1(); else if(window.updateReturnCocoInfo) updateReturnCocoInfo(); }catch(e){}
   };
 
-  // FIX 3 BRO: doReturn - ONE doReturn bro, parseFloat bro, all flows bro - cash/bank/coco/credit
+  // FIX 3 BRO: doReturn - ONE doReturn bro, WHOLE QTY ONLY bro, ignore decimal bro - cash/bank/coco/credit
   function fixedDoReturn(){
     var item = (document.getElementById('r_item').value||'').trim();
     if(!item){ alert('Select Item'); return; }
     var price = parseFloat(document.getElementById('r_price').value)||0;
-    var qty = parseFloat(document.getElementById('r_qty').value)||0;
+    var qty = Math.trunc(Number(document.getElementById('r_qty').value)||0);
     var tot = price * qty;
     var pay = document.getElementById('r_pay').value;
     var reason = (document.getElementById('r_reason').value||'').trim()||'Return';
-    if(price<=0||qty<=0){ alert('Wrong'); return; }
+    if(price<=0||qty<=0){ alert('Whole number only bro - 1, 2, 3'); return; }
     if(!confirm('RETURN '+qty+' x '+item+' Refund $'+tot.toFixed(2))) return;
     if(pay==='cash' && wallet.cash<tot){ alert('Not enough Cash'); return; }
     if(pay==='bank' && wallet.bank<tot){ alert('Not enough Bank'); return; }
@@ -3749,6 +3749,16 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
     if(window.fillPersonList) fillPersonList();
     if(window.updateReturnTotal) updateReturnTotal();
     alert('RETURN DONE!');
+  }
+
+  // FIX 3b BRO: r_qty input - whole only bro, inside bro
+  function fixQtyInput(){
+    var q=document.getElementById('r_qty');
+    if(!q) return;
+    q.setAttribute('type','number');
+    q.setAttribute('step','1');
+    q.setAttribute('min','1');
+    q.oninput=function(){ if(this.value.includes('.')) this.value=this.value.split('.')[0]; };
   }
 
   // FIX 4 BRO: Notepad Name - use VISIBLE Customer box bro, NOT hidden creditName bro
