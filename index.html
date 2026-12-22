@@ -4828,11 +4828,19 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
 // DATE FIX FINAL V3 - USE BARE history, NOT window.history - VERY LAST
 (function(){
   if(window._dateFixV3) return; window._dateFixV3 = true;
+  function pad(n){ return (n<10?'0':'')+n; }
+  function ddmm(d){ return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear(); }
   function toAU(iso){
     if(!iso) return '';
     var s = String(iso).trim();
     var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if(m) return m[3]+'/'+m[2]+'/'+m[1];
+    // If it is MM/DD/YYYY like 12/22/2026, swap to DD/MM/YYYY 22/12/2026 bro
+    var m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if(m2){
+      var a = parseInt(m2[1],10), b = parseInt(m2[2],10);
+      if(a<=12 && b>12) return pad(b)+'/'+pad(a)+'/'+m2[3];
+    }
     return s;
   }
   function manualISO(){
@@ -4841,12 +4849,12 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   function manualAU(){
     var iso = manualISO();
     if(iso) return toAU(iso);
-    return new Date().toLocaleDateString();
+    return ddmm(new Date());
   }
   function manualNow(){
     var iso = manualISO();
     if(iso) return toAU(iso)+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
-    return new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    return ddmm(new Date())+' '+new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
   }
   window.todayStr = function(){ return manualAU(); };
   window.nowStr = function(){ return manualNow(); };
