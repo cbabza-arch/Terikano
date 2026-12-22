@@ -711,6 +711,7 @@ document.body.appendChild(s);
     saveLog();
     renderPurchaseLog();
     if(typeof render==='function') render();
+    if(typeof renderDashboard==='function') renderDashboard();
     if(typeof updateWallet==='function') updateWallet();
     alert('✅ Returned!\n\nStock -'+p.qty+' '+p.name+'\n'+(p.pay==='debit' ? 'Debit -$'+p.total.toFixed(2) : p.pay.toUpperCase()+' +$'+p.total.toFixed(2)));
   };
