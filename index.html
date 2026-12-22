@@ -2171,7 +2171,7 @@ setTimeout(()=>{
 </script>
 
 <script>
-// v22 - Clear flag - FIXED INSIDE BRO - ALLOW DELETE CASH GIVEN BRO
+// v22 - Clear flag - FIXED INSIDE BRO - ALLOW DELETE CASH GIVEN BRO - WINS LAST BRO
 document.addEventListener('click', function(e){
   let b=e.target.closest('button'); if(!b) return;
   let t=(b.innerText||'').toLowerCase();
@@ -2180,7 +2180,6 @@ document.addEventListener('click', function(e){
     document.getElementById('searchItem').value='';
     setTimeout(()=>{
       filterSaleList();
-      // ONLY clear Cash Given AFTER checkout bro, NOT on Add to Cart bro
       if(t.includes('checkout')){
         document.querySelectorAll('input').forEach(i=>{
           if((i.parentElement?.innerText||'').toLowerCase().includes('cash given')) i.value='';
@@ -2190,22 +2189,24 @@ document.addEventListener('click', function(e){
   }
 }, true);
 
-// FIX INSIDE BRO - Cash Given allow empty / delete bro, NO force back bro
+// FIX INSIDE BRO - Cash Given allow empty / delete bro - WINS LAST BRO
 document.addEventListener('input', function(e){
   let inp = e.target;
   if(!inp || inp.tagName!=='INPUT') return;
   let label = (inp.parentElement?.innerText||'').toLowerCase();
   if(!label.includes('cash given')) return;
-  // If user deletes to empty bro, KEEP empty bro, DO NOT put 0 or 2 back bro
-  if(inp.value==='') return;
-  // Keep only numbers + 1 dot bro
+  if(inp.value===''){
+    // Fighter puts 2 back bro AFTER us bro - so we clear AGAIN bro AFTER fighter bro
+    setTimeout(function(){ inp.value=''; }, 10);
+    setTimeout(function(){ inp.value=''; }, 50);
+    return;
+  }
   let v = inp.value.replace(/[^0-9.]/g,'');
   let parts = v.split('.');
   if(parts.length>2) v = parts[0]+'.'+parts.slice(1).join('');
   if(v!==inp.value) inp.value=v;
 }, true);
 </script>
-
 <script>
 // ===== ACTIVATION LOCK - BY TIIB'AA =====
 var VALID_CODES = ["TERIKANO-2026", "TIIBAA-2026"];
