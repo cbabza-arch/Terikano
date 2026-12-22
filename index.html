@@ -1020,8 +1020,13 @@ document.body.appendChild(s);
   console.log('FINAL FIX NO-DELAY SAVE LOADED');
 })();
 </script>
-  <script>
-if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js'); }
+ <script>
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.getRegistrations().then(function(rs){
+    rs.forEach(function(r){ try{ r.unregister(); }catch(e){} });
+  });
+  try{ caches.keys().then(function(ks){ ks.forEach(function(k){ caches.delete(k); }); }); }catch(e){}
+}
 // PENDING SYNC WARNING BRO
 setInterval(function(){
   let el=document.getElementById('syncBanner');
