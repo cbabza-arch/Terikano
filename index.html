@@ -5378,13 +5378,5 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   start();
 })();
 </script>
-<script>
-setTimeout(function(){
- if(localStorage.getItem('FIX42'))return;
- history.unshift({date:todayStr(),time:nowStr(),type:'CAPITAL',detail:'Capital adjustment bro - Cash $31 Bank $11 missing history',amount:42});
- localStorage.setItem('FIX42','1'); save(); renderPL(); renderBalanceSheet();
- alert('FIX42 DONE BRO - delete script now bro');
-},3000);
-</script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
