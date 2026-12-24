@@ -5379,9 +5379,13 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
 })();
 </script>
   <script>
+alert('DEBUG START BRO');
 setTimeout(function(){
- var t={}; history.forEach(function(h){t[h.type]=(t[h.type]||0)+(+h.amount||0);});
- alert('TYPES BRO\n'+Object.keys(t).map(function(k){return k+' = $'+t[k].toFixed(2);}).join('\n')+'\n\nWALLET cash $'+wallet.cash.toFixed(2)+' bank $'+wallet.bank.toFixed(2)+' g1 '+wallet.g1+' g2 '+wallet.g2+'\nCREDIT $'+credits.reduce(function(s,c){return s+c.amount;},0).toFixed(2)+' DEBIT $'+debits.reduce(function(s,c){return s+c.amount;},0).toFixed(2));
+ try{
+  var d=(typeof getAllData==='function')?getAllData():JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
+  var t={}; (d.history||[]).forEach(function(h){t[h.type]=(t[h.type]||0)+(+h.amount||0);});
+  alert('TYPES BRO\n'+Object.keys(t).map(function(k){return k+' = $'+t[k].toFixed(2);}).join('\n'));
+ }catch(e){alert('DEBUG ERR '+e.message);}
 },3000);
   </script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
