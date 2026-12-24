@@ -5380,12 +5380,10 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
 </script>
 <script>
 setTimeout(function(){
- var d=getAllData(),t={};
- d.history.forEach(function(h){
-  var k=h.type+' '+(h.detail.match(/CASH|BANK|COCO|paid \w+|to \w+|via \w+/i)||[''])[0].toUpperCase();
-  t[k]=(t[k]||0)+(+h.amount||0);
- });
- alert(Object.keys(t).map(function(k){return k+' = $'+t[k].toFixed(2);}).join('\n')+'\nWALLET cash $'+d.wallet.cash+' bank $'+d.wallet.bank);
+ if(localStorage.getItem('FIX42'))return;
+ history.unshift({date:todayStr(),time:nowStr(),type:'CAPITAL',detail:'Capital adjustment bro - Cash $31 Bank $11 missing history',amount:42});
+ localStorage.setItem('FIX42','1'); save(); renderPL(); renderBalanceSheet();
+ alert('FIX42 DONE BRO - delete script now bro');
 },3000);
 </script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
