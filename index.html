@@ -5378,15 +5378,15 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   start();
 })();
 </script>
-  <script>
-alert('DEBUG START BRO');
+<script>
 setTimeout(function(){
- try{
-  var d=(typeof getAllData==='function')?getAllData():JSON.parse(localStorage.getItem('Terikano_REAL_BACKUP')||'{}');
-  var t={}; (d.history||[]).forEach(function(h){t[h.type]=(t[h.type]||0)+(+h.amount||0);});
-  alert('TYPES BRO\n'+Object.keys(t).map(function(k){return k+' = $'+t[k].toFixed(2);}).join('\n'));
- }catch(e){alert('DEBUG ERR '+e.message);}
+ var d=getAllData(),t={};
+ d.history.forEach(function(h){
+  var k=h.type+' '+(h.detail.match(/CASH|BANK|COCO|paid \w+|to \w+|via \w+/i)||[''])[0].toUpperCase();
+  t[k]=(t[k]||0)+(+h.amount||0);
+ });
+ alert(Object.keys(t).map(function(k){return k+' = $'+t[k].toFixed(2);}).join('\n')+'\nWALLET cash $'+d.wallet.cash+' bank $'+d.wallet.bank);
 },3000);
-  </script>
+</script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
