@@ -5409,5 +5409,14 @@ try{ if(typeof setStock==='function') setStock(getStockList()); }catch(e){}
   start();
 })();
 </script>
+  <script>
+setTimeout(function(){
+ if(!credits.some(c=>c.name==='Emma'&&c.amount===7)){
+  credits.push({name:'Emma',item:'3.5 x Bentin',amount:7});
+  save(); render(); updateWallet();
+  alert('Emma $7 added bro');
+ }
+},2000);
+</script>
 </body>                                                                                                                                                                                                                                                                                                                                                               
 </html>
